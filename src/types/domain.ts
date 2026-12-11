@@ -31,7 +31,18 @@ export const LANGUAGE_CODES = ["en", "hi", "mr", "gu"] as const;
 
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
-/** Platform roles used for authorization planning. */
-export const USER_ROLES = ["student", "parent", "teacher", "reviewer", "admin"] as const;
+/**
+ * Platform roles. Administrative roles (Phase 5A) are granted only by trusted
+ * server operations (bootstrap/callables) — never by client registration.
+ */
+export const USER_ROLES = [
+  "student",
+  "parent",
+  "teacher",
+  "reviewer",
+  "admin",
+  "super-admin",
+  "editor",
+] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];

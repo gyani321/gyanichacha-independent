@@ -170,7 +170,13 @@ export function AccountProvisioning() {
           <Icon name="check" size={18} className="text-success" />
           {t("provisionedTitle")}
         </h2>
-        <Badge variant="success">{isParent ? t("parentRole") : t("studentRole")}</Badge>
+        <Badge variant="success">
+          {isParent
+            ? t("parentRole")
+            : account.role === "student"
+              ? t("studentRole")
+              : (account.role ?? t("studentRole"))}
+        </Badge>
       </div>
       <p className="mt-1.5 text-sm leading-6 text-muted">
         {isParent ? t("provisionedParentBody") : t("provisionedStudentBody")}

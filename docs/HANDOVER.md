@@ -1,13 +1,29 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-11 (Phase 4B.6 security audit in progress)
-**Current phase:** Phase 4B.6 — security validation & cloud readiness (emulator-first).
-Audit fixes so far: security headers (CSP et al., env-aware) added; client self-create of
-`users`/`studentProfiles` rules removed (server provisioning only) + regression test.
-Git is untouched by owner direction (no init/commit/push); setup documented post-phase.
-**Current phase:** Phase 4B.5 — protected personalized dashboards **complete**
-(`docs/PHASE_04B5_REPORT.md`, `docs/DASHBOARD_ARCHITECTURE.md`). Emulator-only; no fake
-metrics/lessons. Do not start Phase 4B.6 without approval.
+**Last updated:** 2026-12-11 (Phase 5A complete)
+**Current phase:** Phase 5A — secure admin foundation **complete**
+(`docs/PHASE_05A_REPORT.md`, `docs/ADMIN_ARCHITECTURE.md`, `docs/ADMIN_SETUP.md`).
+Emulator-only, read-only admin; no curriculum CRUD yet. Do not start Phase 5B.
+
+## Phase 5A status (2026-12-11) — complete
+
+- Permission model: super-admin/admin/editor/reviewer extending existing roles; server
+  callables (context/overview/users/audit) recheck verified+active+stored-role permission.
+- Bootstrap: `npm run admin:bootstrap -- --email <synthetic> --role <role>` — demo-only
+  guard, verified identity required, idempotent, audited; live refusal verified (exit 1).
+- UI: `/[locale]/admin` shell (sidebar/topbar/logout/lang), Overview/Users/Audit pages,
+  `/admin/login`; other modules labelled coming-soon. No public admin registration.
+- Verified: lint/typecheck ✓ · unit 93/93 ✓ · emulator tests 84/84 ✓ · build ✓ · browser
+  admin drive 8/8 · screenshots `docs/screenshots/phase5a/`. Uncommitted (owner handles git).
+- Pending owner decisions: 5B curriculum scope, cloud deployment approvals, ADC/App Check.
+
+## Phase 4B.6 status (2026-12-11) — complete
+
+- Security audit (`docs/SECURITY_AUDIT.md`): no critical/high defects; fixed security
+  headers/CSP and client self-create rules (regression-tested). Cloud readiness plan in
+  `docs/CLOUD_DEPLOYMENT_PLAN.md` (preserve current architecture). Production remains
+  blocked on deployment approvals, real guardian verification, App Check, ADC, revocation.
+- v0.8.0 pushed to private GitHub by owner (commit 8b3a7bc); tree clean at 5A start.
 
 ## Phase 4B.5 status (2026-12-11) — complete
 
@@ -153,14 +169,14 @@ metrics/lessons. Do not start Phase 4B.6 without approval.
 
 ## Next implementation step
 
-Owner decisions: (a) Git/GitHub setup (private remote, secret scan, first commit — deferred
-until now by owner direction; no init/commit/push was performed in 4B.6); (b) cloud path per
-`docs/CLOUD_DEPLOYMENT_PLAN.md` (recommended: stay emulator-first until Blaze deployment is
-approved); (c) real guardian-verification method + legal review before any minor onboarding;
-(d) session-revocation/cache/deletion design. Do not start Phase 5 without approval.
-Day-to-day: emulator is the default (`npm run dev:local`). Re-checks: `npm run lint`,
-`npm run typecheck`, `npm run test`, `npm run test:firebase:run` (emulator env vars),
-`npm run build`, `node scripts/dashboard-check.mjs http://localhost:3001`.
+Owner decisions: (a) Phase 5B scope (curriculum admin modules); (b) commit/push 5A changes
+(owner handles git; tree currently uncommitted); (c) cloud path per
+`docs/CLOUD_DEPLOYMENT_PLAN.md`; (d) real guardian-verification + legal review before any
+minor onboarding; (e) session-revocation/cache/deletion design. Do not start 5B without
+approval. Day-to-day: emulator is the default (`npm run dev:local`); admin at `/en/admin`
+after `npm run admin:bootstrap`. Re-checks: `npm run lint`, `npm run typecheck`,
+`npm run test`, `npm run test:firebase:run` (emulator env vars), `npm run build`,
+`node scripts/admin-check.mjs http://localhost:3001`.
 
 ## Constraints reminder
 

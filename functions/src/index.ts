@@ -35,3 +35,9 @@ export {
   updateAcademicPreferences,
 } from "./modules/accounts/onboarding";
 export { getPersonalizedDashboard } from "./modules/accounts/dashboard";
+export {
+  getAdminContext,
+  getAdminOverview,
+  listAdminAuditLogs,
+  listAdminUsers,
+} from "./modules/admin/admin";

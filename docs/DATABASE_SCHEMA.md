@@ -78,27 +78,27 @@ private account document, not the student's learning profile.
 
 **Fields:**
 
-| Field                        | Type           | Required | Notes                                                                                                     |
-| ---------------------------- | -------------- | -------- | --------------------------------------------------------------------------------------------------------- |
-| `uid`                        | string         | yes      | Matches document ID                                                                                       |
-| `email`                      | string \| null | no       | Private; required for email auth                                                                          |
-| `emailVerified`              | boolean        | yes      | Mirrors auth state; server-updated                                                                        |
-| `phoneNumber`                | string \| null | no       | Private                                                                                                   |
-| `displayName`                | string         | no       | Account-level name                                                                                        |
-| `photoURL`                   | string \| null | no       | Account avatar, not necessarily a child photo                                                             |
-| `role`                       | string         | yes      | `student`, `parent`, `teacher`, `reviewer`, `admin`                                                       |
-| `accountKind`                | string         | yes      | Phase 4B.3: `adult-learner` (role student) or `parent`; server-set at provisioning, never client-assigned |
-| `adminScopes`                | array<string>  | no       | Fine-grained admin permissions                                                                            |
-| `accountStatus`              | string         | yes      | `active`, `suspended`, `deletion_pending`, `deleted`                                                      |
-| `authProviders`              | array<string>  | yes      | Provider IDs                                                                                              |
-| `preferredInterfaceLanguage` | string         | yes      | `en`, `hi`, ...                                                                                           |
-| `preferredContentLanguage`   | string         | yes      | Independent from interface language                                                                       |
-| `mfaEnabled`                 | boolean        | yes      | Required for staff before launch                                                                          |
-| `lastLoginAt`                | timestamp      | no       | Server-written                                                                                            |
-| `deletionRequestedAt`        | timestamp      | no       | Account deletion workflow                                                                                 |
-| `createdAt`                  | timestamp      | yes      | Server timestamp                                                                                          |
-| `updatedAt`                  | timestamp      | yes      | Server timestamp                                                                                          |
-| `schemaVersion`              | number         | yes      | Starting at 1                                                                                             |
+| Field                        | Type           | Required | Notes                                                                                                                                                       |
+| ---------------------------- | -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uid`                        | string         | yes      | Matches document ID                                                                                                                                         |
+| `email`                      | string \| null | no       | Private; required for email auth                                                                                                                            |
+| `emailVerified`              | boolean        | yes      | Mirrors auth state; server-updated                                                                                                                          |
+| `phoneNumber`                | string \| null | no       | Private                                                                                                                                                     |
+| `displayName`                | string         | no       | Account-level name                                                                                                                                          |
+| `photoURL`                   | string \| null | no       | Account avatar, not necessarily a child photo                                                                                                               |
+| `role`                       | string         | yes      | `student`, `parent`, `teacher`, `reviewer`, `admin`, `super-admin`, `editor` (Phase 5A admin roles; server-granted only — see `docs/ADMIN_ARCHITECTURE.md`) |
+| `accountKind`                | string         | yes      | Phase 4B.3: `adult-learner` (role student) or `parent`; server-set at provisioning, never client-assigned                                                   |
+| `adminScopes`                | array<string>  | no       | Fine-grained admin permissions                                                                                                                              |
+| `accountStatus`              | string         | yes      | `active`, `suspended`, `deletion_pending`, `deleted`                                                                                                        |
+| `authProviders`              | array<string>  | yes      | Provider IDs                                                                                                                                                |
+| `preferredInterfaceLanguage` | string         | yes      | `en`, `hi`, ...                                                                                                                                             |
+| `preferredContentLanguage`   | string         | yes      | Independent from interface language                                                                                                                         |
+| `mfaEnabled`                 | boolean        | yes      | Required for staff before launch                                                                                                                            |
+| `lastLoginAt`                | timestamp      | no       | Server-written                                                                                                                                              |
+| `deletionRequestedAt`        | timestamp      | no       | Account deletion workflow                                                                                                                                   |
+| `createdAt`                  | timestamp      | yes      | Server timestamp                                                                                                                                            |
+| `updatedAt`                  | timestamp      | yes      | Server timestamp                                                                                                                                            |
+| `schemaVersion`              | number         | yes      | Starting at 1                                                                                                                                               |
 
 **Relationships:** `studentProfiles` shares the same ID for students. `parentLinks`, `consents`,
 `attempts`, ledgers, notifications and audit logs reference `uid`.

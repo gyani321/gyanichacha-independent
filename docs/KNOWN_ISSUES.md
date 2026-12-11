@@ -281,6 +281,19 @@ transitives. Registration also inherently reveals existing emails
 (`email-already-in-use`); login/reset remain anti-enumeration (KNOWN_ISSUES #30 covers the
 related client-gating limitation).
 
+### 36. Admin foundation is read-only and emulator-only — Expected (Phase 5A)
+
+Admin callables refuse outside the demo emulator by backend guard; there is no production
+admin provisioning path yet (ADC + deployment approvals pending), no role-editing/deletion/
+impersonation endpoints (deliberately omitted), and curriculum admin modules are
+coming-soon placeholders. The bootstrap script promotes only explicitly designated,
+already-verified synthetic emulator identities and refuses live projects.
+
+## Resolved during Phase 5A
+
+- **Admin bootstrap** — CLI promotion verified incl. idempotent re-run and live-project
+  refusal (exit 1); browser drive 8/8 under the 4B.6 CSP.
+
 ## Resolved during Phase 4B.6
 
 - **Security headers** — CSP/nosniff/referrer/frame/permissions headers added (HSTS prod);

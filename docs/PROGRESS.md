@@ -19,6 +19,7 @@ describe proposed architecture; do not confuse the two.
 | Phase 4B.4 — Academic onboarding & personalization      | Complete 2026-12-11; emulator-only, themes resolved (see §4f)          |
 | Phase 4B.5 — Protected personalized dashboards          | Complete 2026-12-11; emulator-only, no fake metrics (see §4g)          |
 | Phase 4B.6 — Security validation & cloud readiness      | Complete 2026-12-11; audit fixes applied, production blocked (see §4h) |
+| Phase 5A — Secure admin foundation                      | Complete 2026-12-11; emulator-only, read-only admin (see §4i)          |
 | Phases 4–12                                             | Not started                                                            |
 
 Phase 2 was explicitly authorized by the owner for emulator-first work only. It did not create a
@@ -323,6 +324,25 @@ Emulator-only audit; see `docs/SECURITY_AUDIT.md`, `docs/CLOUD_DEPLOYMENT_PLAN.m
 - **Deferred production controls:** token revocation on withdrawal, cache purge, deletion/
   retention, real guardian verification, App Check enforcement, ADC credentials.
 
+## 4i. Implemented in Phase 5A (admin foundation)
+
+Emulator-only; see `docs/ADMIN_ARCHITECTURE.md`, `docs/ADMIN_SETUP.md`,
+`docs/PHASE_05A_REPORT.md`.
+
+- **Permissions:** super-admin/admin/editor/reviewer extending existing roles
+  (`USER_ROLES` += `super-admin`, `editor`); pure permission matrix, unit-tested.
+- **Callables:** `getAdminContext`, `getAdminOverview` (bounded counts + recent audit),
+  `listAdminUsers` (paginated, role/status filters, no email/tokens/evidence),
+  `listAdminAuditLogs` — all recheck verified+active+stored-role permission server-side.
+- **Bootstrap:** `npm run admin:bootstrap` — demo-guard refuses live projects (verified
+  exit 1), promotes only a designated verified synthetic identity, idempotent, audited.
+- **UI:** `/[locale]/admin` shell (collapsible sidebar, mobile drawer, identity/role,
+  language switcher, logout), `/admin/login` (no public registration), Overview/Users/
+  Audit pages; remaining modules labelled coming-soon. No curriculum CRUD yet.
+- **Tests:** 4 permission unit tests, 9 admin integration tests, browser drive 8/8
+  (bootstrap promote+idempotent, overview, directory field-exclusion, audit, student
+  denial, overflow 0). Totals: 93 unit, 84 emulator tests.
+
 ### Phase 3 tests
 
 - 30 new unit tests: theme presentation distinctness, English/Hindi message parity, synthetic
@@ -441,6 +461,9 @@ Run on 2026-12-10 (Phase 3) and 2026-12-11 (Phase 3.1 rows marked †) in the pr
 | `npm run test:firebase:run` (4B.6) † | Passed | 75 tests (74 + 1 self-create regression)                             |
 | Browser regression (4B.6) †          | Passed | auth 15/15 · parent 9/9 · onboarding 4/4 · dashboard 14/14 · cloud ✓ |
 | `npm audit --omit=dev` †             | Passed | 0 vulnerabilities (root + Functions); dev-tree 14 documented         |
+| `npm run test` (5A) †                | Passed | 93 tests (89 + 4 permission-model)                                   |
+| `npm run test:firebase:run` (5A) †   | Passed | 84 tests (75 + 9 admin integration)                                  |
+| Browser admin drive †                | Passed | 8/8 checks incl. CLI bootstrap + live-refusal, student denial        |
 | Development smoke test               | Passed | `/en`, `/hi`, previews, class 99 (404), robots/sitemap OK            |
 | Production smoke test                | Passed | `/` returned HTTP 200; `/dev/firebase` returned HTTP 404             |
 | Emulator seed/reset                  | Passed | Seed and reset both executed; re-seed after reset succeeded          |

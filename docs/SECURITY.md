@@ -104,6 +104,15 @@ audit findings via `firebase-tools` (production audits clean). Production remain
 on deployment approvals, real guardian verification, App Check, ADC credentials, and
 session-revocation/cache/deletion design.
 
+Administrative access (Phase 5A, emulator-only): roles `super-admin`/`admin`/`editor`/
+`reviewer` extend the existing role identifiers; permissions are evaluated server-side
+from the stored `users` role on every callable (verified email + active account required;
+client claims never trusted alone). Privileges are granted only by the guarded bootstrap
+script (demo project only, verified synthetic identity, audited) — student/parent
+registration can never self-grant them, and no public admin signup exists. The user
+directory returns minimal fields (no emails/tokens/evidence). Production provisioning
+requires ADC-backed deployment approvals (see `docs/ADMIN_ARCHITECTURE.md`).
+
 Still planned / required:
 
 - Approved methods only; the exact mix (email/password, phone OTP, parent-managed accounts) requires

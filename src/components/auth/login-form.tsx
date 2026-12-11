@@ -21,7 +21,7 @@ import {
   signInWithGoogle,
 } from "@/services/auth";
 
-export function LoginForm() {
+export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
   const t = useTranslations("auth.login");
   const te = useTranslations("auth.errors");
   const router = useRouter();
@@ -53,7 +53,7 @@ export function LoginForm() {
     setBusy("email");
     try {
       const user = await signInWithEmail(email, password, { remember });
-      router.push(user.emailVerified ? "/account" : "/verify-email");
+      router.push(user.emailVerified ? (afterLoginPath ?? "/account") : "/verify-email");
     } catch (caught) {
       showError(mapAuthError(caught).category);
     } finally {
@@ -66,7 +66,7 @@ export function LoginForm() {
     setBusy("google");
     try {
       const user = await signInWithGoogle({ remember });
-      router.push(user.emailVerified ? "/account" : "/verify-email");
+      router.push(user.emailVerified ? (afterLoginPath ?? "/account") : "/verify-email");
     } catch (caught) {
       const mapped = caught instanceof AuthServiceError ? caught : mapAuthError(caught);
       if (mapped.category !== "popup-closed") {

@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [0.9.0] — 2026-12-11
+
+### Added
+
+- Phase 5A secure admin foundation (emulator-only): permission model
+  (super-admin/admin/editor/reviewer extending existing roles), guarded bootstrap CLI
+  (`npm run admin:bootstrap`, demo-only, idempotent, audited), read-only admin callables
+  (context, overview aggregates, paginated user directory without emails/tokens, audit
+  log), and a bilingual `/[locale]/admin` shell (Overview/Users/Audit Logs implemented;
+  curriculum modules labelled coming-soon). No public admin registration; no curriculum CRUD.
+- Tests: 4 permission unit tests, 9 admin integration tests, browser drive 8/8;
+  screenshots in `docs/screenshots/phase5a/`. Docs: `ADMIN_ARCHITECTURE.md`,
+  `ADMIN_SETUP.md`, `PHASE_05A_REPORT.md`.
+
+### Security
+
+- Privileges granted only by trusted server operations; every callable rechecks verified
+  email, active provisioned account and stored-role permission. No deployments/cloud use.
+
 ## [0.8.0] — 2026-12-11
 
 ### Security

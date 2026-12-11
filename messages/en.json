@@ -615,7 +615,12 @@
       "onboardingSubtitle": "Tell us about the learner's studies. You can resume anytime.",
       "dashboardTitle": "My dashboard",
       "profileTitle": "Profile settings",
-      "profileSubtitle": "Update academic preferences. The dashboard theme follows the saved class."
+      "profileSubtitle": "Update academic preferences. The dashboard theme follows the saved class.",
+      "adminLoginTitle": "Administrator sign-in",
+      "adminLoginSubtitle": "Authorized administrators only. There is no public admin registration.",
+      "adminTitle": "Admin overview",
+      "adminUsersTitle": "Users",
+      "adminAuditTitle": "Audit logs"
     },
     "common": {
       "showPassword": "Show password",
@@ -842,6 +847,69 @@
       "completed": "Onboarding complete. Your academic profile is saved.",
       "alreadyCompleted": "Onboarding was already complete — nothing was changed.",
       "resumableHint": "Progress saves on this device's account as you go — you can leave and resume later."
+    },
+    "admin": {
+      "title": "GyaniChacha Admin",
+      "tagline": "Administration",
+      "navLabel": "Admin navigation",
+      "loading": "Checking administrator access…",
+      "denied": "This account does not have administrator permission. Student and parent accounts cannot access the admin area.",
+      "verifyFirst": "Verify your email first — administrator access requires a verified account.",
+      "verifyCta": "Verify email",
+      "openAccount": "Open my account",
+      "devBadge": "Dev · emulator",
+      "comingSoon": "Soon",
+      "collapse": "Collapse",
+      "openMenu": "Open admin menu",
+      "logout": "Log out",
+      "nav": {
+        "overview": "Overview",
+        "users": "Users",
+        "boards": "Educational boards",
+        "classes": "Classes & streams",
+        "subjects": "Subjects",
+        "chapters": "Chapters & topics",
+        "videos": "Educational videos",
+        "notes": "Notes & resources",
+        "questions": "Question bank",
+        "review": "Content review",
+        "import": "Bulk import",
+        "auditLogs": "Audit logs",
+        "settings": "Settings"
+      },
+      "overview": {
+        "loading": "Loading overview…",
+        "loadError": "Overview could not be loaded.",
+        "syntheticNotice": "Development data: counts reflect emulator records only (seeded/synthetic where present) — never invent statistics.",
+        "learners": "Learner accounts",
+        "parents": "Parent accounts",
+        "administrators": "Administrator accounts",
+        "boards": "Boards",
+        "curricula": "Curricula",
+        "published": "Published curricula",
+        "pendingReviews": "Pending reviews",
+        "recentActivity": "Recent administrative activity",
+        "noActivity": "No administrative activity recorded yet."
+      },
+      "users": {
+        "loading": "Loading users…",
+        "loadError": "User directory could not be loaded.",
+        "filterRole": "Role",
+        "allRoles": "All roles",
+        "filterStatus": "Status",
+        "allStatuses": "All statuses",
+        "empty": "No accounts match these filters.",
+        "verified": "Verified",
+        "unverified": "Unverified",
+        "loadMore": "Load more"
+      },
+      "audit": {
+        "loading": "Loading audit logs…",
+        "loadError": "Audit logs could not be loaded.",
+        "empty": "No audit activity recorded yet.",
+        "loadMore": "Load more",
+        "note": "Audit entries are written by server operations only and cannot be modified from the client."
+      }
     },
     "dashboard": {
       "loading": "Loading your dashboard…",
