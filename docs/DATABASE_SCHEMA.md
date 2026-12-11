@@ -1403,6 +1403,22 @@ provider secrets, API keys or private student data here.
 
 **Queries/indexes:** Direct get by document ID.
 
+### 4.29 `gradeConfigs` and `streams` (Phase 5B, implemented emulator-only)
+
+- `gradeConfigs/{boardId}_g{grade}`: `boardId`, `grade` (1–12), `displayOrder`,
+  `labelEn/labelHi`, `streamIds[]` (references), `status` (`active`/`archived`),
+  server timestamps. Created only by callables; default-deny for clients.
+- `streams/{code}`: `code` slug, `nameEn/nameHi`, descriptions, `sortOrder`,
+  `status` (`active`/`archived`), server timestamps. Senior-secondary only in
+  validation (curricula require stream for 11–12, forbid ≤10); stream choice never
+  implies age eligibility.
+- Admin-created `boards`/`subjects`/`curricula` keep seeded field shapes and add
+  `code`, localized name/description fields, `category`/`region` (boards), `streamId`
+  (curricula). New records default to private drafts. Composite indexes for
+  `users`, `gradeConfigs`, `curricula` admin queries are declared in
+  `firestore.indexes.json` (local only, not deployed). See
+  `docs/CURRICULUM_ARCHITECTURE.md`.
+
 ## 5. Sensitive-data separation summary
 
 | Data class                       | Location                           | Client exposure                      |

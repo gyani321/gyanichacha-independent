@@ -19,13 +19,13 @@ import { hasPermission, permissionsForRole, type AdminPermission } from "./permi
  * deletion, impersonation or export endpoints exist in this subphase.
  */
 
-interface AdminCaller {
+export interface AdminCaller {
   uid: string;
   role: string;
   permissions: readonly AdminPermission[];
 }
 
-async function requireAdmin(
+export async function requireAdmin(
   request: CallableRequest,
   permission: AdminPermission,
 ): Promise<AdminCaller> {

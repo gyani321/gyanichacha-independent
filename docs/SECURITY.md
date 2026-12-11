@@ -113,6 +113,13 @@ registration can never self-grant them, and no public admin signup exists. The u
 directory returns minimal fields (no emails/tokens/evidence). Production provisioning
 requires ADC-backed deployment approvals (see `docs/ADMIN_ARCHITECTURE.md`).
 
+Curriculum writes (Phase 5B): boards/streams/subjects/grade-configs/curricula mutate only
+through callables requiring verified email, active account and `content.write`
+(super-admin/editor); reads require `content.read`. Slug IDs are immutable, creation is
+transactional create-if-absent, archives are dependency-guarded, and every mutation is
+audited. New collections (`gradeConfigs`, `streams`) sit behind the default-deny wildcard;
+draft/private records are never client-readable. No hard deletes exist.
+
 Still planned / required:
 
 - Approved methods only; the exact mix (email/password, phone OTP, parent-managed accounts) requires

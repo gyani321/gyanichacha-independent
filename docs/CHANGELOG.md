@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [0.10.0] — 2026-12-11
+
+### Added
+
+- Phase 5B curriculum structure management (emulator-only): server callables for boards,
+  grade configurations, streams, subjects and curriculum relationships (create/update/
+  archive/restore, no deletes) under the 5A permission matrix (writes: super-admin/editor),
+  transactional slug-ID uniqueness, reference/archive guards and audit logging; bilingual
+  admin pages at `/[locale]/admin/boards|classes|streams|subjects|curriculum`.
+  New `gradeConfigs`/`streams` collections on existing schema; composite indexes prepared
+  locally (not deployed). No chapters/topics/content yet.
+- Tests: 10 curriculum integration tests; browser drive 7/7; screenshots in
+  `docs/screenshots/phase5b/`. Docs: `CURRICULUM_ARCHITECTURE.md`, `PHASE_05B_REPORT.md`.
+
 ## [0.9.0] — 2026-12-11
 
 ### Added

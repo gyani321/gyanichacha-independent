@@ -289,6 +289,18 @@ impersonation endpoints (deliberately omitted), and curriculum admin modules are
 coming-soon placeholders. The bootstrap script promotes only explicitly designated,
 already-verified synthetic emulator identities and refuses live projects.
 
+### 37. Curriculum admin records are drafts until a publishing workflow exists — Expected (Phase 5B)
+
+Boards/subjects/curricula created in admin start as private drafts and never reach
+students; onboarding/dashboards still read static config. Chapter/topic/resource
+management and any publishing workflow are later subphases. Search filters apply within
+the fetched page (bounded), documented in `CURRICULUM_ARCHITECTURE.md`.
+
+## Resolved during Phase 5B
+
+- **Curriculum writes** — permission-scoped, transactional CRUD-lite with duplicate/
+  dependency guards proven by integration + browser tests; seeded records untouched.
+
 ## Resolved during Phase 5A
 
 - **Admin bootstrap** — CLI promotion verified incl. idempotent re-run and live-project

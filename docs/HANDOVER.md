@@ -1,9 +1,21 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-11 (Phase 5A complete)
-**Current phase:** Phase 5A — secure admin foundation **complete**
-(`docs/PHASE_05A_REPORT.md`, `docs/ADMIN_ARCHITECTURE.md`, `docs/ADMIN_SETUP.md`).
-Emulator-only, read-only admin; no curriculum CRUD yet. Do not start Phase 5B.
+**Last updated:** 2026-12-11 (Phase 5B complete)
+**Current phase:** Phase 5B — curriculum structure management **complete**
+(`docs/PHASE_05B_REPORT.md`, `docs/CURRICULUM_ARCHITECTURE.md`). Emulator-only; boards,
+grade configs, streams, subjects, curricula manageable by super-admin/editor. No
+chapters/topics/content yet. Do not start Phase 5C.
+
+## Phase 5B status (2026-12-11) — complete
+
+- Callables: list/get/create/update/archive/restore for boards, gradeConfigs, streams,
+  subjects, curricula — `content.write` (super-admin/editor), `content.read` for reads;
+  transactional slug uniqueness, reference + archive-dependency guards, audit entries.
+- UI: `/admin/boards|classes|streams|subjects|curriculum` live with search/filter/forms/
+  archive-confirmation; chapters→settings remain coming-soon. New records private drafts.
+- Verified: lint/typecheck ✓ · unit 93/93 ✓ · emulator tests 94/94 ✓ · build ✓ · browser
+  curriculum drive 7/7 · screenshots `docs/screenshots/phase5b/`. Uncommitted (owner git).
+- Pending owner decisions: 5C scope (chapters/topics), commit/push, cloud approvals.
 
 ## Phase 5A status (2026-12-11) — complete
 
@@ -169,14 +181,14 @@ Emulator-only, read-only admin; no curriculum CRUD yet. Do not start Phase 5B.
 
 ## Next implementation step
 
-Owner decisions: (a) Phase 5B scope (curriculum admin modules); (b) commit/push 5A changes
-(owner handles git; tree currently uncommitted); (c) cloud path per
+Owner decisions: (a) Phase 5C scope (chapters/topics/resources); (b) commit/push 5A+5B
+changes (owner handles git; tree currently uncommitted); (c) cloud path per
 `docs/CLOUD_DEPLOYMENT_PLAN.md`; (d) real guardian-verification + legal review before any
-minor onboarding; (e) session-revocation/cache/deletion design. Do not start 5B without
+minor onboarding; (e) session-revocation/cache/deletion design. Do not start 5C without
 approval. Day-to-day: emulator is the default (`npm run dev:local`); admin at `/en/admin`
 after `npm run admin:bootstrap`. Re-checks: `npm run lint`, `npm run typecheck`,
 `npm run test`, `npm run test:firebase:run` (emulator env vars), `npm run build`,
-`node scripts/admin-check.mjs http://localhost:3001`.
+`node scripts/curriculum-check.mjs http://localhost:3001`.
 
 ## Constraints reminder
 

@@ -59,7 +59,16 @@ Existing schema is preserved (`boards`, `curricula`, `subjects`, `chapters`, `to
 boards, classes, streams, subjects, chapters, topics, multilingual resources, academic
 years and curriculum versions on that schema; nothing was duplicated in 5A.
 
-## 5. Testing evidence
+## 5. Curriculum modules (Phase 5B)
+
+Boards, Classes & streams, Streams, Subjects and Curriculum sidebar modules are live
+(`docs/CURRICULUM_ARCHITECTURE.md`): server callables enforce the same permission matrix
+(writes = `content.write` for super-admin/editor; admin role remains read-only here,
+reviewer read-only), transactional slug uniqueness, archive dependency guards and audit
+logging. Chapters/topics/videos/notes/question-bank/review/import/settings remain
+coming-soon placeholders for later subphases.
+
+## 6. Testing evidence
 
 Unit permission matrix (4 tests); emulator integration (9 tests: unauthenticated,
 student denial, unverified rejection, super-admin context, editor permission-scoping,

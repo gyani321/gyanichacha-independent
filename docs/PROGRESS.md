@@ -6,21 +6,22 @@ describe proposed architecture; do not confuse the two.
 
 ## 1. Phase summary
 
-| Phase                                                   | Status                                                                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Phase 0 — Documentation and architecture                | Complete                                                               |
-| Phase 1 — Next.js initialization and project foundation | Complete                                                               |
-| Phase 2 — Firebase, emulators and security rules        | Complete for emulator-first scope; no live Firebase project            |
-| Phase 3 — Brand identity, design system, four previews  | Complete (owner-approved); brand is provisional pending owner review   |
-| Phase 3.1 — Refinement (overflow, charts, dashboards)   | Complete 2026-12-11; validated (see §4b); brand still provisional      |
-| Phase 4B.1 — Live Firebase integration preparation      | Complete 2026-12-11; cloud-dev only, nothing deployed (see §4c)        |
-| Phase 4B.2 — Authentication system (emulator-first)     | Complete 2026-12-11; cloud creation disabled in app (see §4d)          |
-| Phase 4B.3 — Parent accounts, eligibility, consent      | Complete 2026-12-11; emulator-only synthetic verification (see §4e)    |
-| Phase 4B.4 — Academic onboarding & personalization      | Complete 2026-12-11; emulator-only, themes resolved (see §4f)          |
-| Phase 4B.5 — Protected personalized dashboards          | Complete 2026-12-11; emulator-only, no fake metrics (see §4g)          |
-| Phase 4B.6 — Security validation & cloud readiness      | Complete 2026-12-11; audit fixes applied, production blocked (see §4h) |
-| Phase 5A — Secure admin foundation                      | Complete 2026-12-11; emulator-only, read-only admin (see §4i)          |
-| Phases 4–12                                             | Not started                                                            |
+| Phase                                                   | Status                                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Phase 0 — Documentation and architecture                | Complete                                                                    |
+| Phase 1 — Next.js initialization and project foundation | Complete                                                                    |
+| Phase 2 — Firebase, emulators and security rules        | Complete for emulator-first scope; no live Firebase project                 |
+| Phase 3 — Brand identity, design system, four previews  | Complete (owner-approved); brand is provisional pending owner review        |
+| Phase 3.1 — Refinement (overflow, charts, dashboards)   | Complete 2026-12-11; validated (see §4b); brand still provisional           |
+| Phase 4B.1 — Live Firebase integration preparation      | Complete 2026-12-11; cloud-dev only, nothing deployed (see §4c)             |
+| Phase 4B.2 — Authentication system (emulator-first)     | Complete 2026-12-11; cloud creation disabled in app (see §4d)               |
+| Phase 4B.3 — Parent accounts, eligibility, consent      | Complete 2026-12-11; emulator-only synthetic verification (see §4e)         |
+| Phase 4B.4 — Academic onboarding & personalization      | Complete 2026-12-11; emulator-only, themes resolved (see §4f)               |
+| Phase 4B.5 — Protected personalized dashboards          | Complete 2026-12-11; emulator-only, no fake metrics (see §4g)               |
+| Phase 4B.6 — Security validation & cloud readiness      | Complete 2026-12-11; audit fixes applied, production blocked (see §4h)      |
+| Phase 5A — Secure admin foundation                      | Complete 2026-12-11; emulator-only, read-only admin (see §4i)               |
+| Phase 5B — Curriculum structure management              | Complete 2026-12-11; emulator-only boards/grades/streams/subjects (see §4j) |
+| Phases 4–12                                             | Not started                                                                 |
 
 Phase 2 was explicitly authorized by the owner for emulator-first work only. It did not create a
 cloud project, enable billing or deploy anything. Phase 3 was owner-approved and is complete as a
@@ -343,6 +344,23 @@ Emulator-only; see `docs/ADMIN_ARCHITECTURE.md`, `docs/ADMIN_SETUP.md`,
   (bootstrap promote+idempotent, overview, directory field-exclusion, audit, student
   denial, overflow 0). Totals: 93 unit, 84 emulator tests.
 
+## 4j. Implemented in Phase 5B (curriculum structure management)
+
+Emulator-only; see `docs/CURRICULUM_ARCHITECTURE.md` and `docs/PHASE_05B_REPORT.md`.
+
+- **Callables:** CRUD-lite (create/update/archive/restore, no deletes) for boards,
+  gradeConfigs, streams, subjects, curricula + generic record read. Writes require
+  `content.write` (super-admin/editor); reads `content.read`. Transactional slug-ID
+  create-if-absent (concurrent-duplicate safe), reference validation, archive dependency
+  guards, audit entries. Seeded shapes preserved; new records are private drafts.
+- **Schema:** existing collections extended; new `gradeConfigs`/`streams` (default-deny);
+  composite indexes prepared locally (not deployed).
+- **UI:** `/admin/boards|classes|streams|subjects|curriculum` activated with search,
+  filters, add/edit forms, archive confirmation, permission-aware controls (EN/HI).
+- **Tests:** 10 curriculum integration tests (permissions, concurrency, stream rules,
+  archive guards, audit, unpublished exposure); browser drive 7/7. Totals: 93 unit,
+  94 emulator tests. Screenshots in `docs/screenshots/phase5b/`.
+
 ### Phase 3 tests
 
 - 30 new unit tests: theme presentation distinctness, English/Hindi message parity, synthetic
@@ -464,6 +482,8 @@ Run on 2026-12-10 (Phase 3) and 2026-12-11 (Phase 3.1 rows marked †) in the pr
 | `npm run test` (5A) †                | Passed | 93 tests (89 + 4 permission-model)                                   |
 | `npm run test:firebase:run` (5A) †   | Passed | 84 tests (75 + 9 admin integration)                                  |
 | Browser admin drive †                | Passed | 8/8 checks incl. CLI bootstrap + live-refusal, student denial        |
+| `npm run test:firebase:run` (5B) †   | Passed | 94 tests (84 + 10 curriculum integration/rules)                      |
+| Browser curriculum drive †           | Passed | 7/7 checks incl. editor writes + 4 created records via UI            |
 | Development smoke test               | Passed | `/en`, `/hi`, previews, class 99 (404), robots/sitemap OK            |
 | Production smoke test                | Passed | `/` returned HTTP 200; `/dev/firebase` returned HTTP 404             |
 | Emulator seed/reset                  | Passed | Seed and reset both executed; re-seed after reset succeeded          |
