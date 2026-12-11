@@ -1,0 +1,171 @@
+# Handover — GyaniChacha
+
+**Last updated:** 2026-12-11 (Phase 4B.6 security audit in progress)
+**Current phase:** Phase 4B.6 — security validation & cloud readiness (emulator-first).
+Audit fixes so far: security headers (CSP et al., env-aware) added; client self-create of
+`users`/`studentProfiles` rules removed (server provisioning only) + regression test.
+Git is untouched by owner direction (no init/commit/push); setup documented post-phase.
+**Current phase:** Phase 4B.5 — protected personalized dashboards **complete**
+(`docs/PHASE_04B5_REPORT.md`, `docs/DASHBOARD_ARCHITECTURE.md`). Emulator-only; no fake
+metrics/lessons. Do not start Phase 4B.6 without approval.
+
+## Phase 4B.5 status (2026-12-11) — complete
+
+- `getPersonalizedDashboard` callable: discriminated server authorization (unverified /
+  not-provisioned / forbidden / consent-required / onboarding-incomplete / ok), rechecked
+  per load incl. focus; returns only render fields + stored economy (zeroed) + availability.
+- Routes: `/[locale]/dashboard` (adult own / guardian `?learnerId=`), `/[locale]/profile`
+  (settings + major-change confirmation; theme follows saved grade), `/parent` extended
+  with per-learner dashboard links. Learner switching clears state; withdrawal blocks on
+  refetch (detection-on-refetch limits documented, KNOWN_ISSUES #33).
+- Verified: lint/typecheck ✓ · unit 89/89 ✓ · emulator tests 74/74 ✓ · build ✓ · browser
+  dashboard drive 14/14 (grades 2/5/8/11 themes, grade-change re-theme, guardian +
+  withdrawal, overflow 0) · screenshots `docs/screenshots/phase4b5/`.
+- Note: workstation disk hit ~0.3 GB free mid-validation (ENOSPC/cache cleared, builds
+  re-passed after cleanup; KNOWN_ISSUES #34). Disk now ~10 GB free after restart cleanup.
+- Pending owner decisions: 4B.6 scope, cloud deployment approvals, revocation design.
+
+## Phase 4B.4 status (2026-12-11) — complete
+
+- Callables: getOnboardingState / saveOnboardingProgress (resumable) / completeOnboarding
+  (idempotent) / updateAcademicPreferences — per-call auth + consent rechecks, strict
+  validation (boards/grades/streams/languages/preferences), server timestamps/years.
+- UI: `/[locale]/onboarding` wizard (pathway→board/class→stream→languages→preferences→
+  review), guardian learner selection, completion summary + theme preview. Competitive
+  programs coming-soon only; content honesty = CBSE 6–8 MVP badge logic in config.
+- Verified: lint/typecheck ✓ · unit 88/88 ✓ · emulator tests 68/68 ✓ · build ✓ · browser
+  onboarding drive 4/4 (adult 11+Science→Future Achievers; guardian Class 2→Little
+  Explorers; overflow 0 @320 EN/HI) · screenshots `docs/screenshots/phase4b4/`.
+- React Bits/Motion deferred to later UI-refinement phase (recorded in docs).
+- Pending owner decisions: 4B.5 scope, cloud deployment approvals, real verification.
+
+## Phase 4B.3 status (2026-12-11) — complete
+
+- Callables (Admin SDK, backend emulator-guarded): idempotent provisioning, guarded learner
+  creation (deterministic IDs), synthetic verify fixture, grant/decline/withdraw consent,
+  server-computed guardian dashboard. Consent machine + audit history; pending/declined/
+  withdrawn/expired never grant access (callables + strengthened rules, local only).
+- UI EN+HI: eligibility (adult learner / parent / minor→guardian), `/account` provisioning
+  panel, `/parent` dashboard foundation with synthetic labelling.
+- Verified: lint/typecheck ✓ · unit 83/83 ✓ · emulator tests 60/60 ✓ · build ✓ · browser
+  parent drive 9/9 · screenshots `docs/screenshots/phase4b3/`. Dev server in emulator mode.
+- Pending owner decisions: real guardian-verification method (legal review), production
+  deployment of functions/rules, ADC, App Check, session-revocation/deletion design.
+
+## Phase 4B.2 status (2026-12-11) — complete
+
+- Service: register/login/Google/verify (60s resend cooldown)/reset/logout, safe error mapping,
+  remember-me persistence, cloud-mode refusal. Context: `AuthProvider`/`useAuth`
+  (initializing/unauthenticated/authenticated/verification-required/error).
+- Routes EN+HI: `/login`, `/register`, `/forgot-password`, `/verify-email`, `/account`
+  (temporary, guard-redirecting). Header/mobile sign-in placeholders are live links now.
+- Eligibility: adult synthetic-test-account declaration gates registration + Google; minors see
+  guardian-coming-soon (no child data, no fake consent, no age inferred; not proof of age).
+- Verified: lint/typecheck ✓ · unit 76/76 ✓ · emulator tests 44/44 ✓ (incl. 7 auth integration)
+  · production build ✓ · browser drive 15/15 (incl. Google popup + emulator verification link)
+  · cloud refusal verified (no account created) · auth overflow 21/21 · screenshots in
+  `docs/screenshots/phase4b2/`. Dev server restored to emulator mode on 3001.
+- Pending owner/Console actions: enable cloud auth providers (when approving cloud testing),
+  rules deployment approval, App Check, Admin ADC. Phase 4B.3 (guardian consent) not started.
+
+## Phase 4B.1 status (2026-12-11) — complete
+
+- Cloud web config retrieved read-only; default Firestore database exists. Nothing created,
+  billed or deployed. Live values only in git-ignored `.env.cloud.local`.
+- Modes: `npm run dev:local` (emulator, default) / `npm run dev:cloud` (explicit, project-locked
+  `gyanichacha-913e9`, Auth+Firestore only) on port 3001 — never simultaneously (launcher clears
+  `.next/dev`; Next itself refuses a second dev server).
+- Verified: cloud probe Auth/Firestore init ok, read permission-denied (expected pre-rules);
+  emulator probe succeeded; prod diagnostics 404. Lint/typecheck ✓, unit 71/71 ✓, emulator
+  tests 37/37 ✓, production build ✓. Screenshots: `docs/screenshots/phase4b1/`.
+- Owner actions pending: approve rules/index deployment, Admin ADC approach, auth providers,
+  App Check, Storage/Functions (Blaze) decisions. Competitive-exam expansion is documented
+  future scope only (schema §8), not implemented.
+
+## Phase 3.1 status (2026-12-11) — complete
+
+- Overflow root causes fixed (nowrap star row 622px, sidebar nav ~518px min-content, header
+  lockup at 320px, EN header actions at 1024px) via wrapping + `min-w-0`/`minmax(0, …)` tracks +
+  compact logo + `xl` header breakpoint. No page-level `overflow-x: hidden` added.
+- `npm run test:overflow`: **84/84 checks pass** (12 routes × 320/360/390/430/768/1024/1440, EN+HI)
+  on the production build. `npm run screenshots`: 13 PNGs in `docs/screenshots/phase3-refined/`.
+- Chart bars fixed (definite-height flex track); Class 10 “Science stream” label removed; demo vs
+  first-release subjects badged; Classes 1–3 illustrated cards + star week strip; Classes 4–6
+  adventure map + text-list equivalent; Classes 7–9 podium + challenge dots; Classes 10–12 study
+  calendar (no invented exam dates) + weak-topic bars; full-body mascot via the same generator;
+  landing hero enriched and repeated preview badges reduced.
+- Validation 2026-12-11: lint ✓, typecheck ✓, unit tests 65/65 ✓, Firebase emulator tests 36/36 ✓
+  (untouched code, running emulators), production build ✓, overflow 84/84 ✓.
+- `playwright-core` is a devDependency (no browser download; system Chrome via
+  `PLAYWRIGHT_CHROMIUM_PATH` fallback, default standard Windows Chrome path).
+
+## Completed tasks
+
+- Design tokens rewritten with semantic colors, typography, radii, shadows, motion, and four theme override classes (`src/styles/tokens.css`, `src/app/globals.css`).
+- Self-hosted fonts via `@fontsource-variable/*` (Plus Jakarta Sans, Inter, Noto Sans Devanagari).
+- Brand assets generated by `scripts/generate-brand-assets.mjs` into `public/assets/brand/` (icon, logo, wordmark, OG cover, 5 mascot expressions) plus `src/app/icon.svg`.
+- React brand components: `src/components/brand/{logo,mascot}.tsx`; original SVG icon set `src/components/ui/icons.tsx`.
+- Shared UI primitives: badge, button, card, section-heading, progress, stat-card, status-badge, tooltip, modal, empty/loading/error states, achievement-badge, xp-display, learning-activity-chart, learning-path, subject-card.
+- i18n: `next-intl` 4.17.2, `src/i18n/{routing,request,navigation,content}.ts`, `src/proxy.ts` (Next 16 middleware rename), `messages/en.json` + `messages/hi.json` (full parity).
+- Routes restructured to `src/app/[locale]/` with `(public)` and `(dashboard)` groups; public header/footer/mobile-nav/language-switcher; localized error/not-found.
+- Landing page sections A–L implemented (`src/components/landing/*`), FAQ JSON-LD mirroring visible text.
+- Theme engine extended with `ThemePresentation` (`src/themes/types.ts`, `learning-themes.ts`); grade mapping unchanged.
+- Preview data layer `src/data/preview/dashboard-data.ts` (synthetic only; leaderboard rank derived by `getChampionLeaderboard()`).
+- Four distinct dashboards in `src/components/preview/dashboards/` behind `PreviewShell` + toolbar/footer; routes `/[locale]/preview` and `/[locale]/preview/class/[grade]` (grades 1–12 statically generated, invalid grades 404).
+- SEO: `src/app/robots.ts`, `src/app/sitemap.ts`, localized metadata, preview `noindex`, OG/Twitter cards. `/dev/firebase` preserved under `[locale]`, 404 in production.
+- Tests: 65 unit tests passing (`tests/themes/`, `tests/i18n/`, `tests/preview/`, `tests/config/`).
+- Previous session verified: lint pass, typecheck pass, production build pass (41 static pages), runtime route checks pass, screenshots captured in `docs/screenshots/phase3/` (9 images: landing EN desktop/mobile, landing HI desktop, preview index, classes 1/6/7/10 desktop, class 6 mobile).
+- Firebase Phase 2 code, rules, functions, emulator/seed scripts untouched by Phase 3 preview work (previews never call Firebase).
+
+## Incomplete tasks
+
+1. ~~Re-run full validation after takeover~~ — done 2026-12-10: lint, typecheck, 65 unit tests,
+   `functions:build`, production build, format-then-relint/re-test, runtime smoke, and all 36
+   emulator tests against the running Emulator Suite all passed (see `docs/PHASE_03_REPORT.md` §10).
+2. ~~Write docs~~ — done: `BRAND_GUIDELINES.md`, `DESIGN_SYSTEM.md`, `THEME_ARCHITECTURE.md`,
+   `PHASE_03_REPORT.md`; updated `PROGRESS`, `ROADMAP`, `UI_UX_GUIDELINES`, `ARCHITECTURE`,
+   `DECISIONS` (ADR-028–031), `CHANGELOG` (0.3.0), `KNOWN_ISSUES` (#22–23), `README`.
+3. Deliver the 17-section Phase 3 report to the owner and stop before Phase 4.
+4. Phase 3.1 refinement (above) — validated 2026-12-11.
+5. Phase 4B.1 cloud integration preparation — validated 2026-12-11 (see report).
+6. Phase 4B.2 authentication — validated 2026-12-11 (see report). Owner decisions on cloud
+   provider enablement / rules deployment / App Check are the next gate. **← current step**
+
+## Recently modified files (Phase 3, previous session)
+
+- `src/styles/tokens.css`, `src/app/globals.css`
+- `src/i18n/*`, `src/proxy.ts`, `messages/en.json`, `messages/hi.json`
+- `src/themes/types.ts`, `src/themes/learning-themes.ts`
+- `src/config/{app,features,navigation}.ts`
+- `src/components/{brand,ui,layout,landing,preview}/**`
+- `src/app/[locale]/**`, `src/app/{robots,sitemap}.ts`, `src/app/icon.svg`
+- `src/data/preview/dashboard-data.ts`, `scripts/generate-brand-assets.mjs`, `public/assets/brand/*`
+- `tests/{i18n,preview,config,themes/presentation.test.ts}`
+
+## Known errors / watch items
+
+- No known code errors at handover. Previous fixes: removed `dynamicParams` (incompatible with `cacheComponents`), removed manual cookie write in language switcher (ESLint immutability), corrected `GRADE_IDS` import source.
+- `next-intl` + `cacheComponents` static rendering works via `next/root-params`; keep an eye out in build logs.
+- `firebase-tools` v16 will require Java 25 later; Java 22 works now.
+- Legal/privacy review remains a launch blocker for real student data (documentation-level, not code).
+- `npm audit` previously reported dev-tree vulnerabilities (13 moderate, 1 high) after adding font packages; production audit was clean previously — recheck during validation.
+- Dev server runs on `http://localhost:3001/`; Firebase Emulator UI on `http://localhost:4000/`. All changes are uncommitted; no remote/push. Do not commit unless asked.
+
+## Next implementation step
+
+Owner decisions: (a) Git/GitHub setup (private remote, secret scan, first commit — deferred
+until now by owner direction; no init/commit/push was performed in 4B.6); (b) cloud path per
+`docs/CLOUD_DEPLOYMENT_PLAN.md` (recommended: stay emulator-first until Blaze deployment is
+approved); (c) real guardian-verification method + legal review before any minor onboarding;
+(d) session-revocation/cache/deletion design. Do not start Phase 5 without approval.
+Day-to-day: emulator is the default (`npm run dev:local`). Re-checks: `npm run lint`,
+`npm run typecheck`, `npm run test`, `npm run test:firebase:run` (emulator env vars),
+`npm run build`, `node scripts/dashboard-check.mjs http://localhost:3001`.
+
+## Constraints reminder
+
+- No auth UI/logic, payments, AI, deployment, Blaze billing, or Phase 4 work without approval.
+- Previews are synthetic/read-only and must never read or write Firebase.
+- Preserve Firebase rules/functions/emulator scripts and emulator tests; never weaken rules to
+  make a cloud connection test pass. Seed/reset are emulator-only and refuse cloud-dev.
+- Keep the frontend on port 3001; never run dev:local and dev:cloud simultaneously.

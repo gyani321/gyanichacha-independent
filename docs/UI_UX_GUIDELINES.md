@@ -1,8 +1,8 @@
 # UI/UX Guidelines
 
-**Status:** Directional guidelines for future phases. Phase 1 contains only a temporary development
-landing page and provisional tokens. Final branding, logo, mascot and permanent palette are not
-approved.
+**Status:** Phase 3 implemented a provisional brand and design system (see `BRAND_GUIDELINES.md`,
+`DESIGN_SYSTEM.md`, `THEME_ARCHITECTURE.md`). The palette, logo and mascot remain provisional pending
+final owner approval; the rules below describe the implemented system.
 
 ## 1. Design principles
 
@@ -41,18 +41,18 @@ configurations, not separate applications.
 
 ## 3. Current design tokens
 
-`src/styles/tokens.css` defines provisional tokens: canvas, surface, ink, muted, border, brand, brand
-strong and accent. They exist to keep the foundation coherent, not to finalize branding.
+`src/styles/tokens.css` defines the Phase 3 semantic tokens. See `docs/DESIGN_SYSTEM.md` for the
+component inventory and accessibility rules, and `docs/BRAND_GUIDELINES.md` for brand values.
 
-Phase 3 will define:
+Implemented in Phase 3:
 
-- Permanent colour palette with contrast pairs and semantic roles.
-- Typography scale and font loading strategy.
+- Permanent-for-this-phase colour palette with contrast pairs and semantic roles, plus four theme
+  token sets sharing semantic names.
+- Typography scale and self-hosted font loading (Plus Jakarta Sans, Inter, Noto Sans Devanagari).
 - Spacing, radius, shadow and elevation scales.
-- Four theme token sets with shared semantic names.
-- Illustration and mascot direction.
-- Motion tokens and reduced-motion variants.
-- Dark-mode decision (not assumed).
+- Original logo and mascot direction (provisional artwork in `public/assets/brand/`).
+- Motion tokens and reduced-motion variants (CSS only; no Framer Motion).
+- Dark-mode decision: not adopted in Phase 3; revisit only with owner approval.
 
 ## 4. Layout and responsive behaviour
 

@@ -1,36 +1,55 @@
 # Project Progress
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-11
 **Authoritative status:** This file records what is implemented and tested. Other documents may
 describe proposed architecture; do not confuse the two.
 
 ## 1. Phase summary
 
-| Phase                                                   | Status                                  |
-| ------------------------------------------------------- | --------------------------------------- |
-| Phase 0 — Documentation and architecture                | Complete                                |
-| Phase 1 — Next.js initialization and project foundation | Complete                                |
-| Phase 2 — Firebase, emulators and security rules        | Not started — blocked on owner approval |
-| Phases 3–12                                             | Not started                             |
+| Phase                                                   | Status                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Phase 0 — Documentation and architecture                | Complete                                                               |
+| Phase 1 — Next.js initialization and project foundation | Complete                                                               |
+| Phase 2 — Firebase, emulators and security rules        | Complete for emulator-first scope; no live Firebase project            |
+| Phase 3 — Brand identity, design system, four previews  | Complete (owner-approved); brand is provisional pending owner review   |
+| Phase 3.1 — Refinement (overflow, charts, dashboards)   | Complete 2026-12-11; validated (see §4b); brand still provisional      |
+| Phase 4B.1 — Live Firebase integration preparation      | Complete 2026-12-11; cloud-dev only, nothing deployed (see §4c)        |
+| Phase 4B.2 — Authentication system (emulator-first)     | Complete 2026-12-11; cloud creation disabled in app (see §4d)          |
+| Phase 4B.3 — Parent accounts, eligibility, consent      | Complete 2026-12-11; emulator-only synthetic verification (see §4e)    |
+| Phase 4B.4 — Academic onboarding & personalization      | Complete 2026-12-11; emulator-only, themes resolved (see §4f)          |
+| Phase 4B.5 — Protected personalized dashboards          | Complete 2026-12-11; emulator-only, no fake metrics (see §4g)          |
+| Phase 4B.6 — Security validation & cloud readiness      | Complete 2026-12-11; audit fixes applied, production blocked (see §4h) |
+| Phases 4–12                                             | Not started                                                            |
+
+Phase 2 was explicitly authorized by the owner for emulator-first work only. It did not create a
+cloud project, enable billing or deploy anything. Phase 3 was owner-approved and is complete as a
+frontend-only phase: provisional brand, design system, bilingual landing page and four synthetic,
+read-only class previews. No authentication, lessons, assessments, rewards, payments or AI were
+built, and previews never read or write Firebase. See `docs/PHASE_03_REPORT.md` and
+`docs/HANDOVER.md`.
 
 ## 2. Environment used
 
-| Item                | Value                           |
-| ------------------- | ------------------------------- |
-| OS                  | Windows 11 Home Single Language |
-| Node.js             | v24.15.0                        |
-| npm                 | 11.12.1                         |
-| Git                 | 2.55.0                          |
-| Next.js             | 16.5.1                          |
-| React               | 19.3.1                          |
-| TypeScript          | 5.x strict                      |
-| Tailwind CSS        | 4.3.3                           |
-| ESLint              | 10.16.0                         |
-| Prettier            | 3.10.2                          |
-| Vitest              | 5.1.2                           |
-| `@types/node`       | 24.19.5                         |
-| Firebase            | Not installed or connected      |
-| npm vulnerabilities | 0 reported at install time      |
+| Item                | Value                                                |
+| ------------------- | ---------------------------------------------------- |
+| OS                  | Windows 11 Home Single Language                      |
+| Node.js             | v24.15.0                                             |
+| npm                 | 11.12.1                                              |
+| Git                 | 2.55.0                                               |
+| Java                | 22.0.1                                               |
+| Next.js             | 16.5.1                                               |
+| React               | 19.3.1                                               |
+| TypeScript          | 5.x strict                                           |
+| Tailwind CSS        | 4.3.3                                                |
+| ESLint              | 10.16.0                                              |
+| Prettier            | 3.10.2                                               |
+| Vitest              | 5.1.2                                                |
+| Firebase CLI        | `firebase-tools` 15.39.0 (local)                     |
+| Firebase project    | `demo-gyanichacha` (emulator only)                   |
+| npm vulnerabilities | 0 reported by `npm audit --omit=dev` at install time |
+
+`firebase-tools` warns that a future major version will require Java 25. Java 22 is sufficient for the
+emulators used in Phase 2.
 
 ## 3. Implemented in Phase 1
 
@@ -45,136 +64,448 @@ describe proposed architecture; do not confuse the two.
 - Provisional semantic design tokens in `src/styles/tokens.css`.
 - Reduced-motion media query, visible focus styles and accessible skip navigation.
 
-### Configuration
+### Configuration and themes
 
-- `src/config/app.ts` — identity, domain, tagline, phase and copyright year.
-- `src/config/grades.ts` — all 12 class definitions.
-- `src/config/boards.ts` — CBSE, ICSE, Maharashtra and MP board definitions with availability flags.
-- `src/config/languages.ts` — English, Hindi, Marathi and Gujarati with independent interface/content
-  availability and MVP flags.
-- `src/config/mvp.ts` — CBSE, Classes 6–8, Mathematics/Science, English/Hindi.
-- `src/types/domain.ts` — compile-time unions for grades, themes, boards, languages and roles.
+- `src/config/app.ts`, `grades.ts`, `boards.ts`, `languages.ts`, `mvp.ts`.
+- `src/types/domain.ts` with compile-time unions for grades, themes, boards, languages and roles.
+- Four theme definitions and an exhaustive `Record<Grade, LearningThemeId>` mapping.
+- Runtime grade parsing, strict throwing lookup, nullable lookup and type guards.
+- No visual theme system yet; that belongs to Phase 3.
 
-### Theme system foundation
+### Tooling and documentation
 
-- Four theme definitions: Little Explorers (1–3), Young Explorers (4–6), Knowledge Champions (7–9),
-  Future Achievers (10–12).
-- Exhaustive `Record<Grade, LearningThemeId>` mapping.
-- Runtime grade parsing for numbers and numeric strings.
-- Strict lookup throws `RangeError` on invalid input; nullable lookup returns `null`.
-- Type guards for grades and theme IDs.
-- No visual theme system yet; that is Phase 3.
+- ESLint, Prettier, Vitest, strict TypeScript and npm validation scripts.
+- Full `docs/` suite, `AGENTS.md`, `README.md`, `.env.example` and hardened `.gitignore`.
+- Project-local Git repository with no remote and no push.
+- 35 unit tests covering the grade-to-theme mapping.
 
-### Tooling
+## 4. Implemented in Phase 2
 
-- ESLint with Next.js core-web-vitals and TypeScript configs.
-- Prettier with format scripts and ignore rules.
-- Vitest with path alias and `.mts` config.
-- npm scripts: `dev`, `build`, `start`, `lint`, `lint:fix`, `typecheck`, `test`, `test:watch`,
-  `format`, `format:check`, `validate`.
-- `engines.node >=20.9.0`.
+### Firebase packages and project configuration
 
-### Documentation and repository hygiene
+- Root dependencies: `firebase` 13.5.0, `firebase-admin` 14.6.0, `zod` 4.6.7 and `server-only`.
+- Root dev dependencies: `firebase-tools` 15.39.0, `@firebase/rules-unit-testing` 6.0.0, `tsx` and
+  `cross-env`.
+- Separate `functions/` package with `firebase-functions` 7.4.0.
+- `firebase.json` with Auth 9099, Firestore 8080, Functions 5001, Storage 9199 and UI 4000.
+- `.firebaserc` pinned to `demo-gyanichacha`.
+- Firestore and Storage emulator data is in memory; no persistence or exports are committed.
 
-- Full `docs/` suite required by the assignment.
-- `AGENTS.md` with phase, security, testing and documentation rules.
-- `README.md`, `.env.example` and hardened `.gitignore`.
-- Project-local Git repository; no remote and no push.
+### Environment separation
 
-## 4. Grade-to-theme mapping
+- `.env.example` template with empty placeholders.
+- `.env.emulator.example` with synthetic emulator values.
+- Local `.env.local` with synthetic values only; excluded from Git.
+- Lazy environment resolution in `src/lib/firebase/config.ts`.
+- Emulator mode requires the demo project, development environment, emulator flag and loopback hosts.
+- Emulator mode is rejected in production.
+- Production/staging requires complete client configuration and a non-demo project.
+- Admin credentials, AI keys and payment secrets must remain server-only.
 
-| Grade | Range     | Theme               |
-| ----- | --------- | ------------------- |
-| 1–3   | inclusive | Little Explorers    |
-| 4–6   | inclusive | Young Explorers     |
-| 7–9   | inclusive | Knowledge Champions |
-| 10–12 | inclusive | Future Achievers    |
+### Client and Admin SDK foundations
 
-Valid: integers 1–12 and numeric strings such as `"7"` or `" 12 "`.
+- Browser-only, lazily initialized client SDK with a hot-reload guard.
+- Client connections to Auth, Firestore, Storage and Functions emulators.
+- `server-only` Admin SDK entry point for Next.js server code.
+- `admin-core.ts` implementation for trusted `tsx` scripts, with ADC and optional explicit
+  credentials.
+- Partial explicit Admin credentials are rejected.
+- Typed serializer, validation and error helpers.
+- Minimal services for auth, published curriculum, users and approved public storage reads.
+- No authentication UI, CMS, assessment, gamification, payment or AI feature was built.
 
-Rejected: `0`, `13`, negative numbers, fractions, `NaN`, `Infinity`, empty/whitespace strings,
-non-numeric strings, `null`, `undefined`, objects, arrays and booleans.
+### Firestore and Storage rules
+
+- Deny-by-default rules in `firestore.rules` and `storage.rules`.
+- Published public curriculum is readable; drafts are admin-only; curriculum writes are denied.
+- Owner, linked-parent, assigned-teacher and admin access boundaries are enforced.
+- Roles, account status, XP, coins, levels, streaks, relationships, consents, ledgers, rewards,
+  subscriptions, entitlements and audit logs are not client-writable.
+- `questionKeys` are unreadable and unwritable by every client, including admins.
+- Public curriculum Storage files are read-only; private, premium, draft and unapproved paths are
+  protected; all client uploads are denied.
+- Composite index proposals include `status`, `visibility` and the main curriculum/relationship query
+  shapes. They are not deployed.
+
+### Cloud Functions foundation
+
+- `functions/` package with strict TypeScript and CommonJS output to `functions/lib`.
+- Exactly two callables:
+  - `healthCheck` — unauthenticated liveness response with no secrets.
+  - `getAuthenticatedContext` — authenticated UID, validated role, email-verified flag and auth time.
+- Shared runtime safety, error, logging, validation and authentication middleware.
+- No future business function, trigger, scheduled job or external integration.
+
+### Seed and reset tooling
+
+- Emulator guard rejecting production, non-demo projects, disabled emulator mode and non-loopback
+  hosts.
+- Deterministic seed of 6 synthetic Auth users with custom claims and 71 Firestore documents.
+- Synthetic CBSE Classes 6–8 Mathematics/Science samples, one private draft, a question key,
+  relationships, consent, entitlement, ledgers, leaderboard, reward catalogue, notification, platform
+  setting and audit record.
+- Idempotent reset of seeded collections and demo Auth users.
+- Storage objects are not deleted by reset, and the script states this.
+- All seed content is fictional, development-only and not curriculum-verified.
+
+### App Check and diagnostics
+
+- Optional reCAPTCHA Enterprise App Check foundation.
+- App Check is disabled in emulator mode and unenforced in Phase 2.
+- Development-only `/dev/firebase` configuration page; returns 404 in a production build.
+- The page does not expose credentials or student data and does not claim a live connection.
+
+## 4a. Implemented in Phase 3
+
+### Brand and design system
+
+- Provisional brand identity: “GyaniChacha”, tagline “Har Class Ka Smart Learning Partner”, purple
+  primary with amber accent, open-book-and-star mark, and an original mascot (“Chacha”) in five
+  expressions. Assets are generated reproducibly by `scripts/generate-brand-assets.mjs` into
+  `public/assets/brand/`; the same artwork is mirrored by React components in
+  `src/components/brand/`. Brand approval remains an owner decision before launch.
+- Semantic design tokens in `src/styles/tokens.css` (canvas/surface/ink/muted, brand, accent,
+  success/warning/danger, chart accents, radius, shadow, motion) with four theme override classes.
+- Self-hosted typography via `@fontsource-variable` packages: Plus Jakarta Sans (display), Inter
+  (body), Noto Sans Devanagari (Hindi fallback with taller line-height).
+- Reusable component set in `src/components/ui/` (original SVG icon set, badges, buttons, cards,
+  progress, charts with screen-reader tables, modal on native `<dialog>`, tooltip, XP display,
+  learning path, subject cards, empty/loading/error states) plus `Logo`/`Mascot` brand components.
+  No Framer Motion; lightweight CSS motion is disabled under `prefers-reduced-motion`.
+
+### Internationalization
+
+- `next-intl` 4.17.2 with `localePrefix: "always"`, locales `en`/`hi`, default `en`, `NEXT_LOCALE`
+  cookie, `src/proxy.ts`, and full English/Hindi dictionaries in `messages/en.json` and
+  `messages/hi.json` with enforced key parity. Static rendering uses `next/root-params`.
+
+### Public site and previews
+
+- Localized routes under `src/app/[locale]/`: `(public)` group (header, mobile menu, language
+  switcher, footer, full landing page with sections A–L, FAQ JSON-LD) and `(dashboard)` group
+  (preview index + `/preview/class/1..12`).
+- Four genuinely distinct dashboards (picture-grid, mission-map, sidebar dashboard, compact
+  workspace) selected by the typed theme configuration in `src/themes/`; the exhaustive
+  grade-to-theme mapping is unchanged.
+- Preview toolbar with class selector, previous/next class, and an accessible details dialog;
+  every preview is labelled synthetic/read-only and never calls Firebase.
+- SEO foundation: localized metadata, canonicals/alternates, OG/Twitter cards, `robots.ts`,
+  `sitemap.ts`; previews are `noindex`. `/dev/firebase` remains development-only (404 in production).
+
+## 4c. Implemented in Phase 4B.1 (live Firebase integration preparation)
+
+Owner-directed; the live Spark project `gyanichacha-913e9` already existed (owner-created).
+No cloud resources were created, nothing was deployed, no accounts were created/imported.
+
+- **Config retrieved read-only** via `npx firebase apps:sdkconfig WEB … --project
+gyanichacha-913e9` and `firestore:databases:list` (default database, STANDARD/FIRESTORE_NATIVE).
+  Web values live only in git-ignored `.env.cloud.local`; `.env.cloud.example` is the committed
+  placeholder template.
+- **Two explicit dev modes** (`scripts/dev-mode.mjs`, port 3001, never simultaneous):
+  `npm run dev:local` (emulator default, `.env.local`, `demo-gyanichacha`) and
+  `npm run dev:cloud` (`.env.cloud.local`, requires `NEXT_PUBLIC_FIREBASE_CLOUD_DEV=true`,
+  `development`, project-locked). The launcher clears `.next/dev` at startup (client chunks inline
+  `NEXT_PUBLIC_*` per mode). Mode resolution in `src/lib/firebase/{emulators,config}.ts` rejects
+  conflicting flags, foreign projects, and flag-less cloud targeting — no silent fallback.
+- **Spark scope:** Auth + Firestore initialize in cloud-dev; Storage/Functions accessors throw a
+  clear deferred error; Storage bucket not required; `measurementId` preserved, Analytics never
+  initialized. Seed/reset scripts explicitly refuse cloud-dev (emulator guard + demo locks).
+- **Diagnostics:** `/[locale]/dev/firebase` now shows mode/app env/emulator/cloud-dev/project/
+  endpoint/analytics status and runs a browser probe separating SDK initialization, network
+  outcome and rules decisions. Verified live 2026-12-11: cloud probe → Auth/Firestore init ok,
+  read **permission-denied** (reachable; no rules deployed yet — expected); emulator probe →
+  request succeeded. Production route still 404 (verified on prod build).
+- **Bug found & fixed during verification:** dynamic `process.env[key]` reads defeated Turbopack
+  client inlining (empty browser config in cloud-dev). Config now reads env via static accesses
+  (`getFirebaseEnvRecord`) in browser paths.
+- **Tests:** 6 new mode-resolution unit tests (`tests/config/firebase-mode.test.ts`) + 1 cloud-dev
+  refusal test in the emulator guard suite. Totals: 71 unit, 37 emulator tests.
+- **Docs:** competitive-examination expansion recorded as future, unimplemented scope
+  (`DATABASE_SCHEMA.md` §8, `ROADMAP.md`); schema only — no courses/theme/Mission Achievers code.
+
+## 4d. Implemented in Phase 4B.2 (authentication system)
+
+Emulator-first, bilingual; see `docs/AUTHENTICATION.md` and `docs/PHASE_04B2_REPORT.md`.
+
+- **Service** (`src/services/auth/`): email registration (optional display name, verification
+  send), login, Google popup sign-in, verification resend/refresh, generic password reset,
+  logout, auth-state subscription, remember-me persistence. Safe error taxonomy (credential
+  failures generic; reset anti-enumeration). No tokens/passwords stored manually; no Firestore
+  profiles or roles created.
+- **Context:** `AuthProvider`/`useAuth` (initializing/unauthenticated/authenticated/
+  verification-required/error; onboarding reserved for 4B.3), 60s resend cooldown, unsubscribe
+  on unmount, no protected-content flash. Mounted in `(public)` + `(auth)` layouts only.
+- **Pages EN+HI:** `/login`, `/register`, `/forgot-password`, `/verify-email`, `/account`
+  (temporary, guard-redirecting). Header/mobile sign-in placeholders replaced with live links.
+- **Eligibility:** adult synthetic-test-account confirmation gates registration + Google;
+  minors get a guardian-coming-soon panel (no child data, no fake consent, no age inferred).
+  Client gating limitation documented (direct API bypass needs launch controls).
+- **Cloud restriction:** credential operations refuse outside emulator mode; verified live in
+  cloud-dev (notice + refusal, no account created).
+- **Tests:** 5 unit (error mapping/policy) + 7 Auth-Emulator integration; browser drive 15/15
+  (register→verify→account, persistence, logout/guard, generic errors, Google popup, reset);
+  auth overflow 21/21. Totals: 76 unit, 44 emulator tests. Screenshots in
+  `docs/screenshots/phase4b2/`.
+
+## 4e. Implemented in Phase 4B.3 (provisioning, guardians, consent)
+
+Emulator-only; see `docs/ACCOUNT_ARCHITECTURE.md`, `docs/PARENTAL_CONSENT.md`,
+`docs/PHASE_04B3_REPORT.md`.
+
+- **Server provisioning callables** (Admin SDK, backend emulator-guarded):
+  `requestAccountProvisioning` (idempotent by UID, verified email required, strict schemas,
+  server-set student/parent claims only), `getMyAccount`, `createGuardianLearnerProfile`
+  (deterministic learner ID from parent+idempotency key; atomic profile+link+consent+audit),
+  `syntheticVerifyGuardian` (emulator-only fixture, no client verified flag),
+  `grant/decline/withdrawLearnerConsent`, `getGuardianDashboard` (server-computed effective
+  access). Learner profile IDs are independent of Auth UIDs; minors have no Auth identity.
+- **Consent state machine:** `pending_verification → pending_consent → granted`, decline from
+  pending states, withdraw/expire terminal from granted; append-only history + audit logs;
+  365-day dev expiry. Pending/declined/withdrawn/expired never grant access.
+- **Rules:** `hasActiveParentLink` now also requires granted, unexpired consent
+  (`consent_{studentId}`); client writes to roles/links/consents/profiles remain denied.
+  Rules changed locally only — not deployed.
+- **UI EN+HI:** eligibility extended (adult learner / parent / minor→guardian-managed),
+  `/account` provisioning panel, `/parent` dashboard foundation (add fictional learner,
+  synthetic verify, grant/decline/withdraw, effective-access display; all labelled synthetic).
+- **Tests:** 7 state-machine/guard unit tests; 10 provisioning callable integration tests;
+  6 consent rules tests; browser parent drive 9/9. Totals: 81 unit, 60 emulator tests.
+
+## 4f. Implemented in Phase 4B.4 (academic onboarding)
+
+Emulator-only; see `docs/ACADEMIC_ONBOARDING.md` and `docs/PHASE_04B4_REPORT.md`.
+
+- **Callables:** `getOnboardingState`, `saveOnboardingProgress`, `completeOnboarding`
+  (idempotent), `updateAcademicPreferences` — server rechecks auth, verified email,
+  provisioning, link + granted/unexpired consent on every call; strict allowlists reject
+  invalid boards/grades/streams/languages and privilege injection.
+- **Schema:** `studentProfiles` extended with program/board/grade/stream/languages/
+  preferences/academicYear + `onboarding{status,schemaVersion,currentStep,timestamps}`.
+- **UI:** `/[locale]/onboarding` wizard (pathway incl. coming-soon competitive programs →
+  board/class → stream 11–12 → languages → preferences → review), resumable server saves,
+  completion summary with existing theme resolution (grade → 4 themes) + preview link.
+- **Curriculum honesty:** `src/config/onboarding.ts` (+ Functions mirror, parity-tested);
+  content-available badge only for CBSE 6–8 MVP. React Bits/Motion deferred (recorded).
+- **Tests:** 5 config/validation unit tests, 8 onboarding integration tests, browser drive
+  4/4 (adult 11+Science → Future Achievers; guardian Class 2 → Little Explorers; overflow 0).
+  Totals: 88 unit, 68 emulator tests. Screenshots in `docs/screenshots/phase4b4/`.
+
+## 4g. Implemented in Phase 4B.5 (protected personalized dashboards)
+
+Emulator-only; see `docs/DASHBOARD_ARCHITECTURE.md` and `docs/PHASE_04B5_REPORT.md`.
+
+- **`getPersonalizedDashboard` callable:** discriminated server authorization
+  (unverified/not-provisioned/blocked/forbidden/learner-required/consent-required/
+  onboarding-incomplete/ok), rechecked every load incl. focus refetch; returns only
+  render fields + stored economy counters (zeroed) + curriculum availability + theme ID.
+- **Routes:** `/[locale]/dashboard` (adult own / guardian `?learnerId=`), `/[locale]/profile`
+  (settings via `updateAcademicPreferences`, major-change confirmation, theme follows grade),
+  `/parent` extended with per-learner dashboard links. Public previews unchanged.
+- **Learner switching:** state keyed/cleared per uid+learner, in-flight cancellation,
+  withdrawal detected on refetch drops displayed data (documented cache limits).
+- **Tests:** +1 unit (server theme/availability parity), +6 dashboard integration,
+  browser drive 14/14 (4 grade themes, profile re-theme, guardian + withdrawal).
+  Totals: 89 unit, 74 emulator tests. Screenshots in `docs/screenshots/phase4b5/`.
+
+## 4h. Phase 4B.6 security audit (findings & fixes)
+
+Emulator-only audit; see `docs/SECURITY_AUDIT.md`, `docs/CLOUD_DEPLOYMENT_PLAN.md`,
+`docs/PHASE_04B6_REPORT.md`. No critical/high defects in the implemented system.
+
+- **Fixed (Medium):** missing security headers — env-aware CSP + nosniff / Referrer-Policy /
+  X-Frame-Options / Permissions-Policy (HSTS in production) in `next.config.ts`; Google
+  sign-in allowances (`apis.google.com`) verified in-browser after an initial CSP breakage.
+- **Fixed (Low):** `users`/`studentProfiles` client self-create rules removed (server
+  provisioning only) + regression test in `consent.rules.test.ts`.
+- **Accepted/documented:** registration email enumeration (Firebase-inherent); display-only
+  read inconsistency window in `getGuardianDashboard`; dev-tree audit findings via
+  `firebase-tools` (production audits 0; no `--force` fixes applied).
+- **Deferred production controls:** token revocation on withdrawal, cache purge, deletion/
+  retention, real guardian verification, App Check enforcement, ADC credentials.
+
+### Phase 3 tests
+
+- 30 new unit tests: theme presentation distinctness, English/Hindi message parity, synthetic
+  preview-data integrity, and honest feature-status rules. Total root suite: 65 tests.
 
 ## 5. Tests
 
-`tests/themes/grade-theme.test.ts` — 35 tests covering:
+### Unit tests
 
-- All 12 grade mappings.
-- Boundary grades (1, 3, 4, 6, 7, 9, 10, 12).
-- Exact single-theme coverage for every grade.
-- Agreement between theme ranges and the explicit map.
-- Full theme definition lookup.
-- Numeric-string parsing.
-- Invalid numeric inputs.
-- Invalid non-numeric inputs.
-- Grade/theme type guards.
+`tests/themes/grade-theme.test.ts` — 35 tests covering all grade mappings, boundaries, theme ranges,
+numeric strings, invalid inputs and type guards.
 
-Additional planned tests are listed in [TESTING_STRATEGY.md](TESTING_STRATEGY.md). They are not
+Phase 3 additions (30 tests):
+
+- `tests/themes/presentation.test.ts` — palette/navigation/focus/achievement distinctness, contiguous
+  grade ranges, hex swatches, leaderboard policy.
+- `tests/i18n/messages.test.ts` — English/Hindi key, array-length and type-shape parity; no empty
+  strings; real translation of visible copy.
+- `tests/preview/preview-data.test.ts` — synthetic subject/leaderboard/mock-score integrity.
+- `tests/config/features.test.ts` — only implemented frontend capabilities marked "available".
+
+## 4b. Implemented in Phase 3.1 (refinement)
+
+Owner-requested fixes after reviewing the Phase 3 screenshots; frontend-only, no Firebase changes.
+
+- **Mobile overflow (measured, not masked):** a Playwright audit (`scripts/overflow-check.mjs`,
+  `playwright-core` + system Chrome) found scrollWidth > viewport at 320px (header lockup),
+  1024px (EN header actions), and on Classes 1 (622px: nowrap star row) and 6 (518px: sidebar
+  nav min-content) dashboards below 768px. Fixed by wrapping the star row and preview navigation,
+  adding `min-w-0`/`minmax(0, …)` to grid and flex tracks, compacting the small-screen logo
+  (tagline hidden below `md`), and moving the desktop header to the `xl` breakpoint. Re-audit on
+  the production build: **84/84 route × width (320/360/390/430/768/1024/1440) × locale checks pass**
+  with `scrollWidth == clientWidth`. No `overflow-x: hidden` was added to the page.
+- **Charts:** `LearningActivityChart` bars collapsed because percentage heights resolved against
+  an auto-height parent; bars now sit in a definite-height flex track with a baseline and per-bar
+  palette tones. Classes 1–3 replaced the minute bars with a pictorial My Week strip.
+- **Dashboard whitespace:** reduced by the chart fix and tighter card composition in Classes 1,
+  10–12 (see screenshots).
+- **Class 10 stream label:** “Science stream preview” removed; the header shows the routed grade
+  plus “Academic workspace”, with a note that stream selection applies to Classes 11–12 only.
+- **Demo vs MVP subjects:** `SubjectSupportBadge` marks subjects as “First release subject”
+  (CBSE Classes 6–8 Mathematics/Science only) or “Demo subject”, with an explanatory note per
+  dashboard. All preview data remains synthetic.
+- **Classes 1–3:** original illustrated subject scenes (`subject-scene.tsx`), star-based progress
+  instead of percentages, larger CTAs, rainbow hero scenery, no rankings (unchanged policy).
+- **Classes 4–6:** chapter cards replaced by `AdventureMap` — a winding SVG trail with scenery,
+  four checkpoint buttons (done/current/upcoming, `aria-current="step"`), a legend, and a
+  `<details>` text-list equivalent with the same states.
+- **Classes 7–9:** top-three podium (presentational, `aria-hidden`, above the canonical table),
+  visible XP-next-level text in `XpDisplay`, weekly-challenge day dots (3/5).
+- **Classes 10–12:** mock chart fixed; compact study-calendar preview (20-day sample grid, study/
+  practice-test legend, explicitly no official exam dates); weak-topic confidence bars; revision
+  “Focus” tags.
+- **Mascot:** redrawn full-body in `scripts/generate-brand-assets.mjs` (kurta, trousers, shoes;
+  book-held, thumbs-up, both-arms-up and hand-on-chin poses). Same component API and asset paths.
+- **Landing page:** hero illustration enriched (scenery SVG, subject chips, full-body mascot),
+  repeated per-card preview badges removed while keeping honest status copy, accent-topped steps
+  in “How it works”. Logo, palette and typography unchanged.
+- **Screenshots:** `npm run screenshots` captured 13 production screenshots (homepage EN/HI,
+  preview index, Classes 1/6/7/10 desktop + mobile, Class 6 HI mobile) in
+  `docs/screenshots/phase3-refined/`, after fonts/hydration with reduced-motion emulation.
+
+### Firebase emulator tests
+
+`npm run test:firebase` — 4 files, 36 tests:
+
+| File                                           | Tests | Focus                             |
+| ---------------------------------------------- | ----- | --------------------------------- |
+| `tests/firebase/firestore.rules.test.ts`       | 19    | Firestore allow/deny policies     |
+| `tests/firebase/storage.rules.test.ts`         | 9     | Storage public/private policies   |
+| `tests/firebase/functions.integration.test.ts` | 3     | Callable auth and secret exposure |
+| `tests/firebase/emulator-guard.test.ts`        | 5     | Seed/reset environment safety     |
+
+Rules tests seed their own synthetic data with security rules disabled and clear Firestore/Storage
+between tests. They do not depend on `firebase:seed`.
+
+Still planned: list-query rule filters, batch/transaction abuse, App Check enforcement, signed URLs,
+upload validation, accessibility automation, component tests and Playwright journeys. These are not
 implemented and must not be reported as passing.
 
 ## 6. Validation results
 
-Run on 2026-12-10 in the project workspace.
+Run on 2026-12-10 (Phase 3) and 2026-12-11 (Phase 3.1 rows marked †) in the project workspace.
 
-| Command                | Result | Notes                                                               |
-| ---------------------- | ------ | ------------------------------------------------------------------- |
-| `npm run lint`         | Passed | ESLint 10 with `eslint-config-next` 16.5.1                          |
-| `npm run typecheck`    | Passed | `tsc --noEmit`, strict TypeScript                                   |
-| `npm run test`         | Passed | 1 test file, 35 tests                                               |
-| `npm run build`        | Passed | Static `/` and `/_not-found`; Cache Components enabled              |
-| `npm run format:check` | Passed | All matched files use Prettier style                                |
-| Production smoke test  | Passed | HTTP 200 on port 3100; name, tagline and development notice present |
+| Command                              | Result | Notes                                                                |
+| ------------------------------------ | ------ | -------------------------------------------------------------------- |
+| `npm run lint`                       | Passed | ESLint 10, no errors or warnings (Phase 3 re-run)                    |
+| `npm run typecheck`                  | Passed | Root and Functions strict TypeScript                                 |
+| `npm run test`                       | Passed | 5 files, 65 tests (35 Phase 1 + 30 Phase 3)                          |
+| `npm run test:firebase`              | Passed | 4 files, 36 tests against running emulators*                         |
+| `npm run functions:build`            | Passed | `functions/src` compiled to `functions/lib`                          |
+| `npm run build`                      | Passed | Localized `/en`, `/hi`, previews, `robots.txt`, `sitemap.xml`        |
+| `npm run format:check`               | Passed | Prettier applied to Phase 3 sources and tests                        |
+| `npm run test:overflow` †            | Passed | 84 checks (12 routes × 7 widths, EN+HI), 0 overflow, prod build      |
+| `npm run screenshots` †              | Passed | 13 PNGs in `docs/screenshots/phase3-refined/`, all routes ok         |
+| `npm run test` †                     | Passed | 65 tests (unchanged count; i18n parity covers new keys)              |
+| Cloud-dev probe †                    | Passed | Auth/Firestore init ok; read permission-denied (expected)            |
+| Emulator probe †                     | Passed | Request succeeded against seeded emulator data                       |
+| `npm run test` (4B.1) †              | Passed | 71 tests (65 + 6 mode-resolution)                                    |
+| `npm run test:firebase:run` (4B.1) † | Passed | 37 tests (36 + 1 cloud-dev guard refusal)                            |
+| Prod `/en/dev/firebase` †            | 404    | Diagnostics route correctly unavailable in production                |
+| `npm run test` (4B.2) †              | Passed | 76 tests (71 + 5 auth error/policy)                                  |
+| `npm run test:firebase:run` (4B.2) † | Passed | 44 tests (37 + 7 Auth Emulator integration)                          |
+| Browser auth drive †                 | Passed | 15/15 checks incl. Google popup + verification link                  |
+| Cloud auth refusal †                 | Passed | Notice + refusal in cloud-dev; no account created                    |
+| Auth overflow †                      | Passed | 21/21 route×width checks, 0 overflow                                 |
+| `npm run test` (4B.3) †              | Passed | 83 tests (76 + 5 consent state-machine + 2 emulator-guard)           |
+| `npm run test:firebase:run` (4B.3) † | Passed | 60 tests (44 + 10 provisioning + 6 consent rules)                    |
+| Browser parent drive †               | Passed | 9/9 checks incl. grant/withdraw + mobile/HI overflow 0               |
+| `npm run test` (4B.4) †              | Passed | 88 tests (83 + 5 onboarding config)                                  |
+| `npm run test:firebase:run` (4B.4) † | Passed | 68 tests (60 + 8 onboarding integration)                             |
+| Browser onboarding drive †           | Passed | 4/4 checks incl. theme resolution + overflow 0 @320                  |
+| `npm run test` (4B.5) †              | Passed | 89 tests (88 + 1 server theme/availability parity)                   |
+| `npm run test:firebase:run` (4B.5) † | Passed | 74 tests (68 + 6 dashboard integration)                              |
+| Browser dashboard drive †            | Passed | 14/14 checks incl. 4 themes + withdrawal-on-refetch                  |
+| `npm run test:firebase:run` (4B.6) † | Passed | 75 tests (74 + 1 self-create regression)                             |
+| Browser regression (4B.6) †          | Passed | auth 15/15 · parent 9/9 · onboarding 4/4 · dashboard 14/14 · cloud ✓ |
+| `npm audit --omit=dev` †             | Passed | 0 vulnerabilities (root + Functions); dev-tree 14 documented         |
+| Development smoke test               | Passed | `/en`, `/hi`, previews, class 99 (404), robots/sitemap OK            |
+| Production smoke test                | Passed | `/` returned HTTP 200; `/dev/firebase` returned HTTP 404             |
+| Emulator seed/reset                  | Passed | Seed and reset both executed; re-seed after reset succeeded          |
 
-The initial production build failed because `new Date()` was read during prerender. It was replaced
-with an explicit copyright-year configuration value, after which the build passed. The full
-`npm run validate` chain (lint → typecheck → test → build) was then run successfully.
+\* `npm run test:firebase` (`emulators:exec`) cannot start a second emulator set while emulators
+are already running on ports 4000/5001/8080/9099/9199; the suite was therefore run with
+`npm run test:firebase:run` against the running emulators with emulator host env vars set. All 36
+tests passed. Phase 3 did not modify Firebase configuration, rules, functions or seed scripts.
 
 ## 7. Explicitly not implemented
 
-- Firebase project, SDKs, emulators, rules, indexes and Cloud Functions.
-- Authentication, registration, parent consent and onboarding.
-- Final design system, shadcn/ui, Lucide, Framer Motion, logo, mascot and permanent palette.
-- Curriculum content, video ingestion, notes, translations and CMS.
+- Deployment of rules/indexes/functions/hosting, Blaze billing, production domain, remote Git
+  repository or push. (The owner's Spark project exists and cloud-dev can connect to it, but
+  nothing is deployed to it; see §4c.)
+- Production App Check provider, monitoring or enforcement.
+- Authentication UI, registration, session flows, parental consent and onboarding.
+- Final (owner-approved) brand identity: the Phase 3 palette, logo and mascot are provisional
+  /preview assets pending owner review; shadcn/ui and Storybook were not adopted.
+- Production curriculum content, video ingestion, notes, translations and CMS.
 - Assessments, answer-key delivery, attempts, scoring and mistake notebook.
-- XP, GyaniCoins, badges, levels, leaderboards and anti-farming logic.
-- Premium plans, rewards, entitlements, Razorpay and payment webhooks.
+- XP, GyaniCoins, badges, levels, leaderboards and anti-farming business logic.
+- Premium plans, rewards, entitlement issuance, Razorpay and payment webhooks.
 - AI tutor, recommendations, study planner and safety controls.
 - PWA, offline support, Flutter app, FCM, analytics and monitoring.
-- Playwright, component tests, accessibility automation and Firebase rules tests.
-- CI/CD, deployment, production domain, remote Git repository and billing.
+- Full Playwright E2E journeys, component tests and accessibility automation. (Phase 3.1 added
+  `playwright-core` overflow/screenshot scripts only; they need a running server and system Chrome
+  and are not part of `npm run validate` — see KNOWN_ISSUES #27.) Signed URLs also not implemented.
+- CI/CD and automated dependency/secret scanning.
 
-## 8. Phase 0 and Phase 1 completion checklist
+## 8. Phase 0–2 completion checklist
 
 - [x] Project documentation exists.
 - [x] `AGENTS.md` exists.
-- [x] Next.js is initialized in the project root (no nested project folder).
+- [x] Next.js is initialized in the project root.
 - [x] TypeScript strict mode is configured.
 - [x] Tailwind CSS is configured and builds.
 - [x] Initial `src/` project structure exists.
-- [x] Central application configuration exists.
 - [x] Grades, boards, languages and MVP scope are configuration-driven.
-- [x] Grade-to-theme mapping works and is tested, including invalid grades.
-- [x] Environment variable template exists with placeholders only.
+- [x] Grade-to-theme mapping works and is tested.
+- [x] Environment templates exist with placeholders only.
 - [x] Git is initialized for the project.
 - [x] Development landing page renders.
-- [x] Lint, typecheck, tests, build and formatting pass.
-- [x] `PROGRESS.md` and `CHANGELOG.md` are updated.
-- [x] No Firebase project, credentials, billing, deployment or remote push occurred.
+- [x] Firebase client and Admin SDK foundations exist.
+- [x] Emulator Suite configuration works for Auth, Firestore, Functions and Storage.
+- [x] Deny-by-default Firestore and Storage rules exist.
+- [x] Rules and callable functions are covered by emulator tests.
+- [x] Minimal `healthCheck` and `getAuthenticatedContext` functions work.
+- [x] Synthetic seed and guarded reset scripts work.
+- [x] App Check foundation exists and is unenforced.
+- [x] Lint, typecheck, unit tests, Firebase tests, Functions build, production build and formatting pass.
+- [x] No live Firebase project, credentials, billing, deployment or remote push occurred.
 
-## 9. Current blockers and next action
+## 9. Current blockers and risks
 
-There is no technical blocker to completing Phase 2, but Phase 2 is **not approved**. The owner must
-explicitly authorize it. Before Phase 2, the owner should also review:
+There is no blocker to the completed Phase 2 scope. Open items and risks:
 
-- Proposed database schema and index assumptions.
-- Consent and child-privacy approach.
-- Whether to pin ESLint 9 or keep ESLint 10.
-- Leaderboard participation policy and the proposed no-public-rank rule for Classes 1–3.
+- Legal and privacy review remains a launch blocker for real student data and parental consent.
+- Rules and indexes are emulator-validated only; they have not been deployed or checked against live
+  query plans.
+- App Check is not enforced, so attestation is not part of the current security posture.
+- Parent/teacher private Storage access and upload validation require future work.
+- A future `firebase-tools` major version will require Java 25.
 
-## 10. Next phase — Phase 2 (awaiting approval)
+## 10. Next phase — Phase 4 (not started)
 
-Scope: Firebase project configuration with approval, Emulator Suite, environment separation, App Check
-planning, deny-by-default Firestore/Storage rules, rules tests, initial indexes and Admin SDK
-isolation.
-
-Do not start until the owner explicitly approves Phase 2.
+Phase 3 is complete. Phase 4 (authentication, parental consent and onboarding) has **not** been
+started and requires explicit owner approval before any work begins. See
+`docs/PHASE_03_REPORT.md` for the recommended gate decisions.

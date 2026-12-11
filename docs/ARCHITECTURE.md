@@ -1,8 +1,9 @@
 # Architecture
 
-**Status:** Foundation architecture. Only the current repository structure and grade/theme/configuration
-layer are implemented. Firebase, authentication, content, assessment, gamification and payments are
-proposed designs for later phases.
+**Status:** Foundation architecture. The repository structure, configuration/theme layer and the
+emulator-first Firebase foundation (client/Admin SDK boundaries, rules, two callables and tests) are
+implemented. Authentication, content, assessments, gamification business logic, payments and AI remain
+proposed designs for later phases. No live Firebase project is deployed.
 
 ## 1. Architectural goals
 
@@ -51,6 +52,7 @@ src/
   app/
     layout.tsx          Root layout, metadata, header/footer
     page.tsx            Temporary development landing page
+    dev/firebase/       Development-only configuration diagnostics (404 in production)
     error.tsx           Route error boundary
     not-found.tsx       404 page
     globals.css         Tailwind import + global base styles
@@ -66,7 +68,15 @@ src/
     mvp.ts              First-release scope
     index.ts            Public config barrel
   lib/
+    errors.ts           Typed application errors
+    firebase/           Client, Admin, config, emulators, App Check, serializers
+    validation/         Zod schemas for curriculum and account documents
     utils.ts            `cn`, grade-range formatting
+  services/
+    auth/               Foundational auth operations (no UI)
+    curriculum/         Published curriculum reads
+    storage/            Approved public file reads
+    users/              Typed account/profile reads
   styles/
     tokens.css          Provisional design tokens
   themes/
@@ -76,13 +86,33 @@ src/
     index.ts            Theme barrel
   types/
     domain.ts           Shared unions (Grade, BoardId, LanguageCode, ...)
+    curriculum.ts       Curriculum document types
+    firebase.ts         Client SDK bundle type
+    user.ts             Account/profile types
+functions/
+  src/
+    index.ts            healthCheck + getAuthenticatedContext
+    config/             Runtime/environment helpers
+    middleware/         Authentication and role checks
+    modules/            Implemented callables
+    types/              Functions-local role types
+    utils/              Errors, logging, validation
+scripts/
+  seed-emulator.ts      Deterministic synthetic seed
+  reset-emulator.ts     Guarded emulator reset
+  lib/                  Emulator guard and seed data
 tests/
   themes/               Vitest unit tests
+  firebase/             Rules, function and guard tests
+firestore.rules         Deny-by-default Firestore policy
+storage.rules           Deny-by-default Storage policy
+firestore.indexes.json  Composite index proposals
 docs/                   Product and engineering documentation
 ```
 
-Not present yet: `features/`, `hooks/`, `services/`, Firebase config, Cloud Functions, `messages/`,
-`public/assets`, Playwright tests, emulator configuration. These are added with their first real use.
+Firebase configuration, Cloud Functions, `services/`, validation schemas and emulator tests now exist.
+Still deferred: `features/`, `hooks/`, `messages/`, `public/assets`, Playwright tests and any future
+business functions.
 
 ## 4. Planned feature-module layout
 
@@ -121,8 +151,8 @@ expose a narrow public API through an `index.ts`. Avoid a global dumping ground.
 - **TanStack Query** is planned for client-side asynchronous data where caching, retries and
   invalidation are useful. Do not mirror server state into Zustand.
 - **Zustand** is planned only for local UI/session state that genuinely needs a global client store.
-- **Firebase client SDK** is planned for authentication state and rules-protected reads. Do not place
-  Admin SDK code in client bundles.
+- **Firebase client SDK** is used for emulator-connected client initialization and is the planned path
+  for authentication state and rules-protected reads. Do not place Admin SDK code in client bundles.
 
 Proposed read path for a topic:
 
@@ -138,10 +168,12 @@ Route /learn/[board]/[grade]/[subject]/[chapter]/[topic]
 - `src/types/domain.ts` defines compile-time unions.
 - `src/config/*` defines runtime metadata: grades, boards, languages, MVP scope, app identity.
 - `src/themes/*` defines age-adaptive presentation metadata and mapping.
-- `.env.example` is the only committed environment template.
-- Public Firebase configuration may use `NEXT_PUBLIC_*`; Admin credentials, AI keys and payment secrets
-  must remain server-only.
-- No live Firebase project exists yet. Phase 2 will add emulator-first configuration.
+- `.env.example` is the committed template; `.env.emulator.example` documents synthetic emulator values;
+  `.env.local` is local-only and ignored.
+- Public Firebase configuration uses `NEXT_PUBLIC_*`; Admin credentials, AI keys and payment secrets
+  remain server-only.
+- Firebase is emulator-first. Client initialization is lazy and browser-only; Admin initialization is
+  guarded by `server-only`. The demo project `demo-gyanichacha` is rejected outside emulator mode.
 
 Invalid or missing profile grades must be handled by onboarding, not by guessing a theme. The
 mapping function throws on invalid input; route and form boundaries are responsible for validating
@@ -223,15 +255,16 @@ server-side. No card data is stored.
 
 ## 11. Internationalization
 
-Planned `next-intl` integration with:
+Implemented in Phase 3 with `next-intl` 4.17.2:
 
-- Interface language (navigation, labels, errors).
-- Content language (notes, questions, explanations).
-- Locale-aware formatting for dates and numbers.
-- Translation dictionaries in `src/messages/`.
-- Fallback rules when content is unavailable in the preferred language.
-
-The two language preferences are stored independently on the student profile.
+- Interface language (navigation, labels, errors) in English and Hindi via `messages/en.json` and
+  `messages/hi.json`, `localePrefix: "always"`, `NEXT_LOCALE` cookie, `src/proxy.ts`.
+- Static rendering under `cacheComponents` resolves locale from `next/root-params`
+  (`src/i18n/request.ts`); unknown locales 404.
+- Content language (notes, questions, explanations) remains a separate future concern; Hindi lesson
+  content is planned, not implemented. Interface/content preferences are still designed to be stored
+  independently on the student profile in a later phase.
+- Locale-aware formatting uses the `Asia/Kolkata` time zone in the request config.
 
 ## 12. Theme system
 
@@ -259,7 +292,7 @@ overrides can be layered on top without changing business logic. See
 ## 14. Testing
 
 - Vitest unit tests for pure logic (current).
-- Firebase Emulator Suite for rules and integration tests (Phase 2+).
+- Firebase Emulator Suite tests for rules, two callables and script safety (current).
 - Playwright for critical journeys (Phase 10, or earlier if approved).
 - Security-rules tests for every collection and privileged callable.
 - Accessibility and performance checks before production.
@@ -278,7 +311,10 @@ See [TESTING_STRATEGY.md](TESTING_STRATEGY.md).
 
 ## 16. Current phase boundaries
 
-Implemented: foundation shell, configuration and mapping tests.
+Implemented: foundation shell, configuration and mapping tests, emulator-first Firebase SDK
+boundaries, deny-by-default rules, two minimal callables, synthetic seed/reset tooling and
+emulator-backed tests.
 
-Not implemented: Firebase, auth, content, assessments, gamification, payments, AI, PWA, deployment.
-Do not treat proposed diagrams in this document as existing integrations.
+Not implemented: live Firebase project, deployment, authentication flows, production content,
+assessments, gamification business logic, payments, AI, PWA and analytics. Do not treat proposed
+diagrams in this document as existing integrations.

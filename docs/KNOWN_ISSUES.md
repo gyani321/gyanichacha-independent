@@ -43,37 +43,64 @@ The scaffold enabled `cacheComponents` and `partialPrefetching`. They changed pr
 **Mitigation:** Follow the bundled Next.js 16 docs and the framework's upgrade reminders. Run the
 production build after adding any time-, request- or cache-dependent code.
 
-### 5. Firebase integration is absent — Expected
+### 5. Live project exists but nothing is deployed to it — Expected/Medium
 
-No Firebase project, emulator, SDK, rules or indexes exist. The schema in
-[`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) is proposed, not validated against Firestore.
+Updated 2026-12-11 (Phase 4B.1): the owner's live Spark project `gyanichacha-913e9` exists with
+a default Firestore database, and cloud-dev mode can initialize Auth/Firestore against it. No
+rules/indexes/functions/hosting have been deployed, no Blaze billing is enabled, and cloud reads
+correctly return permission-denied until rules are deployed. The schema in
+[`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) remains a proposed design; rules/indexes are
+emulator-tested only.
 
-**Impact:** No authentication, data persistence, security rules or backend functions are available.
+**Impact:** The app has no persistent cloud data path yet. Emulator data is lost when the suite
+stops, and no production security posture has been verified.
+
+**Mitigation:** Keep development emulator-first by default. Before production, review and deploy
+rules/indexes with explicit owner approval, re-run tests against a staging project and review
+query plans. See `docs/PHASE_04B1_REPORT.md`.
 
 ### 6. Documentation statements about future systems — Expected
 
 Architecture, API, security and database documents describe proposed systems. They are not evidence
 that an integration exists. See [PROGRESS.md](PROGRESS.md) for implemented work.
 
-### 7. No internationalization runtime — Expected
+### 7. Internationalization is interface-only — Expected
 
-Language metadata exists, but `next-intl`, translation dictionaries and locale routing are not
-installed. The UI is English-only.
+`next-intl`, dictionaries (`messages/en.json`, `messages/hi.json`) and locale routing are installed
+and the UI is fully available in English and Hindi. Hindi **lesson content** is not implemented;
+content language remains a later-phase concern.
 
-### 8. No final design system or branding — Expected
+### 8. Brand identity is provisional — Expected
 
-The palette is provisional. shadcn/ui, Lucide, Framer Motion, final typography, logo and mascot are not
-implemented. The landing page is not the final marketing site.
+Phase 3 implemented a provisional palette, typography, logo, mascot and component set (original SVG
+icons; no shadcn/ui, Lucide or Framer Motion). Final owner approval of brand values is still pending.
+
+### 22. `test:firebase` needs free emulator ports — Low
+
+`npm run test:firebase` uses `emulators:exec`, which fails with "port taken" while an emulator set
+is already running (e.g. Emulator UI on 4000). In that situation run `npm run test:firebase:run`
+with `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, `FIREBASE_STORAGE_EMULATOR_HOST`,
+`STORAGE_EMULATOR_HOST`, `FUNCTIONS_EMULATOR_HOST` and `GCLOUD_PROJECT=demo-gyanichacha` set. All
+36 tests passed this way on 2026-12-10.
+
+### 23. Dev-mode screenshots may show the Next.js dev indicator — Informational
+
+Phase 3 screenshots in `docs/screenshots/phase3/` were captured against the dev server; some may
+include the floating “Compiling” dev badge. They are review aids only, not marketing assets. The
+Phase 3.1 set in `docs/screenshots/phase3-refined/` was captured from the production build and
+has no dev badge.
 
 ### 9. No PWA/offline support — Expected
 
 There is no service worker, offline cache, install prompt or sync strategy. Do not advertise offline
 learning.
 
-### 10. No E2E, component, rules or accessibility automation — Expected
+### 10. No E2E, component or accessibility automation — Expected
 
-Only unit tests exist. Playwright, Testing Library, Firebase rules tests and axe checks are planned
-for later phases.
+Vitest unit tests and Firebase emulator rules/function tests exist. Phase 3.1 added
+`playwright-core` scripts for layout-overflow checks and screenshots only (`test:overflow`,
+`screenshots`). Full Playwright E2E journeys, Testing Library component tests and axe
+accessibility automation are still planned for later phases.
 
 ### 11. No CI or remote repository — Expected
 
@@ -114,19 +141,183 @@ or dependency update process.
 Scripts use `&&` in npm scripts, which works through npm's Windows command shell. Cross-platform CI
 behaviour has not been tested.
 
-### 18. No favicon or social preview assets — Low
+### 18. Provisional favicon and social assets — Low
 
-The app uses framework defaults. Final icons and Open Graph assets belong to the branding phase.
+Phase 3 added generated brand icons (`public/assets/brand/`, `src/app/icon.svg`) and an OG cover.
+They are provisional and should be replaced if the owner approves different artwork.
 
 ### 19. No error monitoring or analytics — Expected
 
 There is no Sentry, analytics or performance monitoring. Adding them requires a child-data privacy
 review.
 
-### 20. No content or assessment data — Expected
+### 20. No production content or assessment data — Expected
 
-There are no videos, notes, questions, quizzes, badges, rewards or leaderboard records. Any future
-seed data must be synthetic and emulator-only.
+There are no production videos, notes, questions, quizzes, badges, rewards or leaderboard records.
+The emulator seed contains synthetic development-only samples that are not curriculum-verified. They
+must never be imported into a production project or presented as real learning material.
+
+### 21. Emulator reset does not delete Storage objects — Low/Informational
+
+`firebase:reset` clears seeded Firestore collections and demo Auth users but leaves Cloud Storage
+objects in the emulator. Uploads are currently denied, so this only affects test fixtures created with
+rules disabled.
+
+**Mitigation:** Clear Storage through the Emulator UI or add a separate guarded Storage-cleanup step
+before an upload flow exists.
+
+### 22. Parent/teacher private Storage access is not implemented — Medium
+
+Storage rules cannot read Firestore, so they cannot verify a parent link or teacher assignment. Only
+the owning student and admins can read private student files through the current rules. Linked parents
+and assigned teachers require short-lived server-generated signed URLs, which are not built.
+
+**Mitigation:** Add a server-authorized signed-URL flow in a later phase and test revocation and
+relationship checks there.
+
+### 23. App Check is configured but not enforced — Medium
+
+The App Check foundation is optional and disabled in emulator mode. No provider is registered and no
+callable or data access enforces attestation.
+
+**Impact:** A legitimate authenticated client can still script requests. App Check is a defence-in-depth
+control, not a replacement for authorization.
+
+**Mitigation:** Register the production provider, monitor before enforcing, and keep server-side
+validation and rate limiting.
+
+### 24. Rules and indexes are not deployed — Medium
+
+`firestore.rules`, `storage.rules` and `firestore.indexes.json` are emulator-validated only. There is
+no staging or production deployment, and composite indexes have not been checked against live query
+plans.
+
+**Mitigation:** Deploy to a staging project with owner approval, re-run emulator and staging tests, and
+review index usage before production.
+
+### 25. No upload validation or malware scanning — Medium
+
+Client uploads are denied in Phase 2. There is no quarantine path, content-type/size limit or malware
+scan because no upload flow exists. This becomes a launch blocker when student or editorial uploads
+are enabled.
+
+### 26. Future Firebase CLI requires Java 25 — Low
+
+`firebase-tools` 15.39.0 warns that version 16 will require Java 25 or newer. Java 22 currently starts
+all emulators used by this project.
+
+**Mitigation:** Upgrade the JDK before adopting the next Firebase CLI major version.
+
+### 27. Browser overflow/screenshot scripts are not part of `validate` — Low
+
+`npm run test:overflow` and `npm run screenshots` need a running server (any `BASE_URL`, default
+`http://localhost:3001`) and a local Chrome/Edge/Chromium (`PLAYWRIGHT_CHROMIUM_PATH` override,
+otherwise the standard Windows Chrome path). They are deliberately excluded from
+`npm run validate` so CI-less validation stays browser-free; run them against a production build
+(`next start -p 3002`) before each release review. On 2026-12-11 all 84 checks passed.
+
+### 28. No Admin SDK credentials for the live project — Expected/Medium
+
+Firebase CLI login does not provide Admin SDK credentials. No ADC service account or secret-manager
+credential is configured for `gyanichacha-913e9`, so server/Admin paths remain emulator-only.
+Future requirement (separate owner-approved step): Application Default Credentials or a managed
+secret store. Never request or commit a service-account private key in the repo.
+
+### 29. Cloud Storage/Functions and Analytics deferred on Spark — Expected
+
+In cloud-dev mode Storage/Functions accessors throw a clear deferred error and Analytics is never
+initialized (measurementId preserved only). Features needing live Storage/Functions (Blaze) or any
+analytics collection must wait for their approved phases plus a privacy review.
+
+### 30. Client-side auth restrictions are not launch controls — Medium
+
+Phase 4B.2 blocks cloud credential operations in the app and gates registration/Google behind
+an adult test-account declaration. Neither stops direct Firebase Auth API sign-ups if
+email/Google providers are enabled on the live project, and the declaration is not proof of
+age. Before any public sign-up: review provider settings, enforce App Check, add server-side
+provisioning/rate limiting, and complete the consent design (Phase 4B.3). See
+`docs/AUTHENTICATION.md` §3/§7. No cloud providers were enabled by 4B.2.
+
+### 31. Emulator-only profiles and synthetic consent — Expected (updated Phase 4B.3)
+
+Provisioning now creates `users`, guardian-managed `studentProfiles`, `parentLinks` and
+`consents` records **in the emulator only**, via backend-guarded callables. Real guardian
+verification, production provisioning deployment, session revocation on withdrawal,
+cached-data purging and deletion/retention workflows are not implemented. The synthetic
+verification fixture must never be deployed or represented as legal consent (see
+`docs/PARENTAL_CONSENT.md`). The `/parent` page is a foundation, not the academic dashboard.
+
+### 32. Onboarding preferences do not deliver content yet — Expected (Phase 4B.4)
+
+Saved board/grade/stream/language preferences are stored and resolved to themes, but no
+lessons/content are served from them yet (content phases later; protected dashboard is
+Phase 4B.5). Non-MVP board/grade combinations are labelled preview/coming-later in the UI
+and must stay that way until content exists.
+
+### 33. Dashboard revocation is detection-on-refetch only — Medium
+
+Phase 4B.5 rechecks consent on dashboard load/focus/switch and drops displayed learner data
+when access is lost, but data already viewed or copied cannot be recalled, and there is no
+token revocation or cross-device cache purge yet. Production requires session revocation,
+cache-purge and retention design (see `docs/DASHBOARD_ARCHITECTURE.md` §2). Do not claim
+complete revocation guarantees.
+
+### 34. Local disk pressure broke builds once (2026-12-11) — Low/Operational
+
+The workstation C: drive reached ~0.3 GB free during Phase 4B.5 validation (ENOSPC in build
+export and a Turbopack cache failure after deleting `.next` under a running dev server).
+Clearing regenerable caches/logs restored builds. Keep an eye on disk headroom for emulator
+
+- build work; never delete `.next` while `next dev` is running.
+
+### 35. Dev-tree dependency advisories via firebase-tools — Low
+
+`npm audit` (full) reports 14 findings (13 moderate, 1 high), all transitive through the
+dev-only `firebase-tools` dependency (`uuid`, `gaxios`, `tar`, `glob`,
+`@opentelemetry/core`); the only offered remediation is a breaking downgrade
+(`npm audit fix --force`, deliberately not applied). Production audits are clean
+(root `--omit=dev`: 0; Functions: 0). Revisit when firebase-tools ships patched
+transitives. Registration also inherently reveals existing emails
+(`email-already-in-use`); login/reset remain anti-enumeration (KNOWN_ISSUES #30 covers the
+related client-gating limitation).
+
+## Resolved during Phase 4B.6
+
+- **Security headers** — CSP/nosniff/referrer/frame/permissions headers added (HSTS prod);
+  Google-sign-in allowances verified in-browser.
+- **Client self-create** — `users`/`studentProfiles` create rules removed; server
+  provisioning is the only creation path (regression-tested).
+
+## Resolved during Phase 4B.5
+
+- **Protected dashboards** — adult + guardian themes proven live in browser drive (14/14)
+  incl. withdrawal-on-refetch blocking; integration tests cover all consent denials.
+
+## Resolved during Phase 4B.4
+
+- **Academic onboarding** — adult + guardian-managed flows proven in integration tests and
+  browser drive, incl. consent denial (pending/declined/withdrawn/expired) mid-flow.
+
+## Resolved during Phase 4B.2
+
+- **Authentication flows** — register/login/Google/verify/reset/logout proven against the Auth
+  Emulator (browser drive 15/15 + 7 integration tests); EN/HI parity enforced by tests.
+
+## Resolved during Phase 4B.1
+
+- **Cloud config retrieval** — Web config fetched read-only via CLI; default Firestore database
+  verified present. No resources created.
+- **Browser env inlining** — Dynamic `process.env[key]` reads emptied the client config under
+  Turbopack in cloud-dev mode; static-access env record fixes it (verified by live probe).
+
+## Resolved during Phase 3.1
+
+- **Mobile horizontal overflow** — Header lockup at 320px, EN desktop header at 1024px, Class 1
+  star row (622px min-content) and Class 6 sidebar nav (~518px min-content) caused
+  `scrollWidth > clientWidth`. Fixed by wrapping, `min-w-0`/`minmax(0, …)` tracks, compact
+  small-screen logo and an `xl` header breakpoint — no page-level `overflow-x: hidden` added.
+- **Collapsed chart bars (Classes 1 and 10)** — Percentage bar heights against an auto-height
+  parent resolved to ~0. `LearningActivityChart` now uses a definite-height flex track.
 
 ## Resolved during Phase 1
 

@@ -1,0 +1,60 @@
+rules_version = '2';
+
+// GyaniChacha Cloud Storage security rules.
+//
+// Status: Phase 2 foundation. Deny by default.
+//
+// Public curriculum files are readable by anyone but can only be written through
+// trusted server tooling. Drafts, premium assets and student files are private.
+// Storage rules cannot call Firestore, so parent/teacher relationships cannot be
+// verified here. Protected files must be served through server-generated signed
+// URLs after an authorization check in a later phase.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && role() == 'admin';
+    }
+
+    function isStudentId(studentId) {
+      return isSignedIn() && request.auth.uid == studentId;
+    }
+
+    // Explicitly approved, non-sensitive curriculum media.
+    match /public/curriculum/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Draft editorial resources are not public and are never client-writable.
+    match /private/drafts/{allPaths=**} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Premium media must be delivered through a server authorization check.
+    match /private/premium/{allPaths=**} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Student uploads are private. Only the owning student may read; parents and
+    // teachers require a server-generated signed URL in a later phase.
+    match /private/students/{studentId}/{allPaths=**} {
+      allow read: if isStudentId(studentId) || isAdmin();
+      allow write: if false;
+    }
+
+    // Unsupported paths are denied.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

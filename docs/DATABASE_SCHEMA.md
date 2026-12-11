@@ -1,8 +1,9 @@
 # Firestore Database Schema
 
-**Status:** Proposed design. No Firestore project, collection or index has been created. Phase 2 will
-translate this design into emulator configuration, security rules, rules tests and concrete indexes.
-Field names and structures may change after owner review.
+**Status:** Proposed production design. Phase 2 added emulator-only security rules, synthetic seed
+documents and index proposals in `firestore.indexes.json`, but no Firestore production database,
+collection or index has been created or deployed. Field names and structures may still change after
+owner review.
 
 ## 1. Design conventions
 
@@ -25,7 +26,8 @@ Field names and structures may change after owner review.
 - `schemaVersion` is incremented when a document's shape changes in a non-additive way.
 - Firestore has no server-enforced unique indexes. Use deterministic IDs or a transaction with a
   uniqueness-claim document.
-- Composite indexes listed below are proposals for Phase 2, not deployed indexes.
+- Composite indexes listed below are proposals. Phase 2 records them in
+  `firestore.indexes.json`; they are not deployed or validated against live query plans.
 
 ## 2. Relationship overview
 
@@ -76,26 +78,27 @@ private account document, not the student's learning profile.
 
 **Fields:**
 
-| Field                        | Type           | Required | Notes                                                |
-| ---------------------------- | -------------- | -------- | ---------------------------------------------------- |
-| `uid`                        | string         | yes      | Matches document ID                                  |
-| `email`                      | string \| null | no       | Private; required for email auth                     |
-| `emailVerified`              | boolean        | yes      | Mirrors auth state; server-updated                   |
-| `phoneNumber`                | string \| null | no       | Private                                              |
-| `displayName`                | string         | no       | Account-level name                                   |
-| `photoURL`                   | string \| null | no       | Account avatar, not necessarily a child photo        |
-| `role`                       | string         | yes      | `student`, `parent`, `teacher`, `reviewer`, `admin`  |
-| `adminScopes`                | array<string>  | no       | Fine-grained admin permissions                       |
-| `accountStatus`              | string         | yes      | `active`, `suspended`, `deletion_pending`, `deleted` |
-| `authProviders`              | array<string>  | yes      | Provider IDs                                         |
-| `preferredInterfaceLanguage` | string         | yes      | `en`, `hi`, ...                                      |
-| `preferredContentLanguage`   | string         | yes      | Independent from interface language                  |
-| `mfaEnabled`                 | boolean        | yes      | Required for staff before launch                     |
-| `lastLoginAt`                | timestamp      | no       | Server-written                                       |
-| `deletionRequestedAt`        | timestamp      | no       | Account deletion workflow                            |
-| `createdAt`                  | timestamp      | yes      | Server timestamp                                     |
-| `updatedAt`                  | timestamp      | yes      | Server timestamp                                     |
-| `schemaVersion`              | number         | yes      | Starting at 1                                        |
+| Field                        | Type           | Required | Notes                                                                                                     |
+| ---------------------------- | -------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `uid`                        | string         | yes      | Matches document ID                                                                                       |
+| `email`                      | string \| null | no       | Private; required for email auth                                                                          |
+| `emailVerified`              | boolean        | yes      | Mirrors auth state; server-updated                                                                        |
+| `phoneNumber`                | string \| null | no       | Private                                                                                                   |
+| `displayName`                | string         | no       | Account-level name                                                                                        |
+| `photoURL`                   | string \| null | no       | Account avatar, not necessarily a child photo                                                             |
+| `role`                       | string         | yes      | `student`, `parent`, `teacher`, `reviewer`, `admin`                                                       |
+| `accountKind`                | string         | yes      | Phase 4B.3: `adult-learner` (role student) or `parent`; server-set at provisioning, never client-assigned |
+| `adminScopes`                | array<string>  | no       | Fine-grained admin permissions                                                                            |
+| `accountStatus`              | string         | yes      | `active`, `suspended`, `deletion_pending`, `deleted`                                                      |
+| `authProviders`              | array<string>  | yes      | Provider IDs                                                                                              |
+| `preferredInterfaceLanguage` | string         | yes      | `en`, `hi`, ...                                                                                           |
+| `preferredContentLanguage`   | string         | yes      | Independent from interface language                                                                       |
+| `mfaEnabled`                 | boolean        | yes      | Required for staff before launch                                                                          |
+| `lastLoginAt`                | timestamp      | no       | Server-written                                                                                            |
+| `deletionRequestedAt`        | timestamp      | no       | Account deletion workflow                                                                                 |
+| `createdAt`                  | timestamp      | yes      | Server timestamp                                                                                          |
+| `updatedAt`                  | timestamp      | yes      | Server timestamp                                                                                          |
+| `schemaVersion`              | number         | yes      | Starting at 1                                                                                             |
 
 **Relationships:** `studentProfiles` shares the same ID for students. `parentLinks`, `consents`,
 `attempts`, ledgers, notifications and audit logs reference `uid`.
@@ -137,7 +140,12 @@ admin-only backend query. Proposed index: `role ASC, accountStatus ASC, createdA
 
 **Purpose:** Learning-specific profile used for personalization, theming and progress.
 
-**Document ID:** Student `uid`.
+**Document ID:** Student `uid`. **Guardian-managed variant (Phase 4B.3):** the document ID is a
+server-generated learner profile ID (`learner_<hash>`) independent of any Auth UID, with
+`accountKind: guardian-managed-learner`, `guardianUid`, `status`
+(`pending_consent`/`active`/`suspended`), `consentId`, null board/grade/academicYear and
+`ageBand: guardian_managed` (dev marker — no age inferred). Such profiles are created only by
+the provisioning callable; clients cannot create them or set relationship fields.
 
 **Fields:**
 
@@ -202,6 +210,12 @@ ledgers, redemptions, entitlements and leaderboard private mappings.
   "schemaVersion": 1
 }
 ```
+
+**Phase 4B.5 dashboard read:** `getPersonalizedDashboard` (Admin SDK callable) is the only
+dashboard data path — it returns profile/academic fields, curriculum availability, theme ID
+and stored economy counters after server-side authorization (see
+`docs/DASHBOARD_ARCHITECTURE.md`). No new collections; no client reads of learner documents
+for dashboards.
 
 **Access:** Read: self, linked parent (limited fields), assigned teacher (limited fields), admin.
 Write: self may update display name, avatar key and language preferences; grade/board/age band,
@@ -274,6 +288,16 @@ family's links.
 `verificationReference` string (reference only, never raw identity documents), `evidenceAssetPath`
 string optional, `grantedAt` timestamp, `withdrawnAt` timestamp, `expiresAt` timestamp,
 `supersedesId` string optional, `createdAt`, `updatedAt`, `schemaVersion`.
+
+**Phase 4B.3 state machine (implemented, emulator-only):** guardian-managed consent records use
+document ID `consent_{learnerId}` and statuses `pending_verification → pending_consent → granted`,
+with `declined` from either pending state and `withdrawn`/`expired` terminal from `granted`.
+Records carry `consentType: platform_use`, `policyVersion: dev-2026-12-11`, an append-only
+`history[]` (`{status, at, actorUid, method}`), and `expiresAt` (set on grant). Effective access
+requires active link + granted + unexpired consent + active profile — enforced in callables and
+in `hasActiveParentLink` rules. Synthetic verification
+(`verificationMethod: synthetic_emulator_fixture`) is a test fixture only, never legal consent;
+see `docs/PARENTAL_CONSENT.md`.
 
 **Relationships:** Referenced by parent links and onboarding state. Withdrawal creates a new consent
 record that supersedes the previous one; do not erase history.
@@ -1437,3 +1461,61 @@ Phase 2 should create only indexes justified by real queries and emulator tests:
 - Final pricing and entitlement feature identifiers.
 
 These decisions should be recorded in [DECISIONS.md](DECISIONS.md) before Phase 2 implementation.
+
+## 8. Competitive examination programs (proposed — not implemented)
+
+Owner direction (2026-12-11): after the school-education MVP, GyaniChacha may add competitive
+examination preparation — JEE Main, JEE Advanced, NEET UG, foundation courses, Class 11–12
+preparation batches and dropper batches, previous-year questions (PYQs), daily practice problems
+(DPPs), full-length mocks, exam-specific marking schemes, performance analytics, and a future
+**Mission Achievers** dashboard theme. **Nothing in this section is implemented.** It is a schema
+proposal only; the school MVP (board/class/subject, §4) remains unchanged.
+
+### 8.1 Separation principle
+
+Programs are **not** permanently tied to a school grade or board. A program targets an
+examination; courses/batches may optionally reference school `subjects`/`topics` and may carry
+convenience hints (e.g. “typically Class 11”), but enrollment, attempts and scoring must work for
+any learner profile (including droppers with no current class). School curricula (§4.6–4.14) and
+exam programs share question/attempt infrastructure only through explicit references.
+
+### 8.2 Proposed collections
+
+| Collection              | Purpose                                                                    | Key fields                                                                                                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `examPrograms`          | One per exam product (`jee-main`, `jee-advanced`, `neet-ug`, `foundation`) | `code`, `titleByLocale`, `examBody`, `status` (draft/published)                                                                                                                 |
+| `examCourses`           | Structured course inside a program (may span subjects)                     | `programId`, `titleByLocale`, `subjectIds[]`, `topicIds[]` (optional refs), `language`, `status`                                                                                |
+| `examBatches`           | Cohort/batch of a course (Class 11 batch, dropper batch, …)                | `courseId`, `programId`, `cohortLabel`, `startsOn`, `enrollmentStatus`, `capacity`                                                                                              |
+| `examAssessmentConfigs` | Per-exam config: marking scheme + paper pattern                            | `programId`, `markingScheme` (e.g. JEE Main `{correct:4, wrong:-1, unattempted:0}`; NEET UG per official pattern at authoring time), `sections[]`, `durationMinutes`, `version` |
+| `programEnrollments`    | Learner ↔ program/batch                                                    | `uid`, `programId`, `batchId`, `targetExamYear`, `status`, `enrolledAt`                                                                                                         |
+| `programQuestions`      | Exam-tagged questions (PYQ/DPP/mock pools)                                 | `programId`, `courseId?`, `subjectId`, `topicId?`, `kind` (`pyq`/`dpp`/`mock`/`practice`), `sourceYear?`, `status`, `difficulty`                                                |
+| `programQuestionKeys`   | Answer keys/marking for program questions — server-only, mirrors §4.13     | `questionId`, key/rubric fields (never client-readable)                                                                                                                         |
+| `programQuizzes`        | DPP sets, chapter drills, full-length mocks assembled from pools           | `programId`, `batchId?`, `configVersion`, `kind`, `questionIds[]` or pool rule, `status`, `publishedAt`                                                                         |
+| `programAttempts`       | Server-scored attempts with exam marking                                   | `uid`, `programId`, `quizId`, `status`, `score`, `maxScore`, `sectionScores`, `submittedAt` (raw answers server-side only, cf. §4.15)                                           |
+| `programProgress`       | Per-learner program analytics (accuracy, PYQ coverage, mock trend)         | `uid`, `programId`, `subjectStats`, `updatedAt`                                                                                                                                 |
+
+Assessment reuse: `quizzes`/`attempts` (§4.14–4.15) may be extended with optional `programId`, or
+the `program*` pair above may be used when exam scoring differs materially. Decide before any
+implementation; do not overload school fields with exam semantics.
+
+### 8.3 Rules and indexes (future, when implemented)
+
+- Published programs/courses/quizzes readable like public curriculum (`status == "published"`,
+  plus `visibility == "public"` where the content rule requires it); everything else denied.
+- `programQuestionKeys` unreadable/unwritable by every client (same guarantee as `questionKeys`).
+- Attempts/enrollments/progress: owner-only reads; writes via server functions only (scoring is
+  server-authoritative; marking schemes come from the versioned `examAssessmentConfigs` doc,
+  never from the client).
+- Proposed indexes (only with real queries + emulator tests): `programQuestions: programId +
+kind + status`; `programQuizzes: programId + kind + status + publishedAt`;
+  `programAttempts: uid + programId + submittedAt`; `programEnrollments: uid + programId + status`;
+  `examBatches: courseId + enrollmentStatus`.
+
+### 8.4 Open questions before any implementation
+
+- Official marking schemes/patterns must be transcribed from current exam notices at authoring
+  time and versioned (never hard-coded from memory).
+- PYQ licensing/source rights and solution authorship.
+- Whether dropper/batch cohorts need teacher/mentor roles beyond §4 roles.
+- Mission Achievers theme: grade-independent workspace; must not reuse Future Achievers (10–12)
+  assumptions (timetable by class time, stream labels, etc.).

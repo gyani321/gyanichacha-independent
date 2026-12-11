@@ -25,6 +25,13 @@ Format: lightweight ADRs. Status values: **Accepted**, **Proposed** (needs owner
 | ADR-018 | Create planned module folders only on first real use      | Accepted |
 | ADR-019 | Separate improvement-based leaderboard category           | Proposed |
 | ADR-020 | Defer PWA/offline support to a later phase                | Accepted |
+| ADR-021 | Emulator-first Firebase foundation with demo project      | Accepted |
+| ADR-022 | Deny-by-default rules with server-only privileged writes  | Accepted |
+| ADR-023 | Deterministic parent-link IDs and relationship checks     | Accepted |
+| ADR-024 | `server-only` entry point plus script-safe admin core     | Accepted |
+| ADR-025 | Two minimal callable functions and Node.js 24 runtime     | Accepted |
+| ADR-026 | App Check foundation without enforcement in Phase 2       | Accepted |
+| ADR-027 | Deterministic emulator seed and guarded reset scripts     | Accepted |
 
 ---
 
@@ -346,3 +353,200 @@ service worker or offline data model in Phase 1.
 
 **Consequences:** Do not promise offline access in UI copy. Revisit after the core learning loop and
 data model are stable.
+
+---
+
+## ADR-021 — Emulator-first Firebase foundation with demo project
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Phase 2 must establish Firebase configuration, rules and functions without creating a
+live project, enabling billing or risking accidental production access.
+
+**Decision:** Use the Firebase Emulator Suite with the demo project ID `demo-gyanichacha` for all
+development and tests. Pin emulator hosts to loopback, reject production environments in emulator
+scripts and configuration, and do not deploy or create cloud resources.
+
+**Consequences:** Development and CI need Java and a local Firebase CLI. Emulator data is in memory.
+Live project creation, billing and deployment remain separate, owner-approved work.
+
+---
+
+## ADR-022 — Deny-by-default rules with server-only privileged writes
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Firestore rules cannot safely implement scoring, reward caps, payment verification or
+complex state machines. Broad client writes would create escalation and economy-integrity risks.
+
+**Decision:** Deny every unlisted path and all client writes to roles, status, XP, coins, levels,
+streaks, relationships, consents, ledgers, rewards, subscriptions, entitlements, audit logs and answer
+keys. Public reads require both `status == "published"` and `visibility == "public"`. Privileged writes
+go through trusted server code using the Admin SDK.
+
+**Consequences:** Every new collection needs an explicit rule and tests. Server code must repeat
+authorization and business validation because the Admin SDK bypasses rules. Public queries must
+include the same filters the rules evaluate.
+
+---
+
+## ADR-023 — Deterministic parent-link IDs and relationship checks
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Parent access must be verifiable in rules without an unbounded query, and a parent must
+not be able to create a link and immediately read a child's data.
+
+**Decision:** Use `${parentUid}_${studentUid}` as the parent-link document ID. Rules require an
+existing link with `status == "active"` before granting a parent access. Link creation and revocation
+are admin/server workflows.
+
+**Consequences:** Relationship creation requires a trusted workflow. Rules can check one deterministic
+document. Parent and teacher access remains separate from the role claim alone.
+
+---
+
+## ADR-024 — `server-only` entry point plus script-safe admin core
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Admin SDK code must never enter a client bundle, but plain Node/`tsx` scripts cannot load
+the `server-only` package.
+
+**Decision:** Split the Admin SDK into `admin.ts` (imports `server-only`, re-exports the implementation)
+and `admin-core.ts` (plain implementation). Application server code imports `admin.ts`; trusted local
+scripts import `admin-core.ts`.
+
+**Consequences:** Accidental Client Component imports fail the build. Scripts remain runnable. The
+boundary must be preserved in future admin modules.
+
+---
+
+## ADR-025 — Two minimal callable functions and Node.js 24 runtime
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Phase 2 needs a verified Functions foundation, not business logic. The installed Firebase
+CLI supports the Node.js 24 runtime.
+
+**Decision:** Implement only `healthCheck` and `getAuthenticatedContext`. Use the `nodejs24` runtime,
+CommonJS output to `functions/lib/index.js`, strict TypeScript and shared middleware/error/validation
+utilities. Defer scoring, XP, payments, AI and notification functions.
+
+**Consequences:** Emulator tests can verify authentication and safe responses without inventing
+business invariants. Future functions must reuse the middleware and add their own authorization and
+idempotency tests.
+
+---
+
+## ADR-026 — App Check foundation without enforcement in Phase 2
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** App Check requires a provider registration and production configuration that Phase 2 is
+not allowed to create. Enforcing it without a provider would break local development.
+
+**Decision:** Add an optional reCAPTCHA Enterprise foundation that is a no-op in emulator mode and
+outside the browser. Do not enforce App Check on Firestore, Storage or callables in Phase 2.
+
+**Consequences:** Attestation is not part of the current security posture. Monitor first, then enforce
+in a later approved phase, alongside rate limiting and server-side validation.
+
+---
+
+## ADR-027 — Deterministic emulator seed and guarded reset scripts
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Rules and function tests need realistic synthetic documents, but destructive scripts must
+never touch a real project.
+
+**Decision:** Use fixed IDs and timestamps in `scripts/lib/seed-data.ts` so seeding is idempotent.
+Guard seed/reset with an explicit emulator flag, the demo project ID and loopback-only hosts. Never
+use real student data or commit emulator exports.
+
+**Consequences:** Every fresh emulator session must be seeded. Reset clears Firestore and demo Auth
+users but not Storage. Seed content is clearly labelled development-only and not curriculum-verified.
+
+## ADR-028 — Provisional Phase 3 brand with generated SVG assets
+
+**Date:** 2026-12-10
+**Status:** Accepted (provisional; owner approval pending before launch)
+
+**Context:** Phase 3 needs a reviewable brand without pretending it is final launch artwork.
+
+**Decision:** Use a purple/amber palette, Plus Jakarta Sans + Inter + Noto Sans Devanagari, an
+open-book-and-star logo and an original mascot. Generate all brand SVGs with
+`scripts/generate-brand-assets.mjs` so artwork is reproducible and reviewable in diffs.
+
+**Consequences:** Final owner-approved values can replace tokens/assets without layout rewrites.
+Contrast must remain WCAG 2.2 AA; tests guard theme/message integrity.
+
+## ADR-029 — next-intl with always-on locale prefix and root-params resolution
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Next.js 16 with Cache Components requires static-friendly locale resolution; the proxy
+(renamed middleware) handles routing and the `NEXT_LOCALE` cookie.
+
+**Decision:** Use `next-intl` 4.17.2, `localePrefix: "always"`, locales `en`/`hi`, and resolve the
+locale in `src/i18n/request.ts` from `next/root-params` instead of cookies/headers.
+
+**Consequences:** Localized pages stay statically renderable; invalid locales produce the localized 404. Interface language is implemented; content language remains a later concern (ADR-017).
+
+## ADR-030 — Themes as presentation configuration; CSS motion only
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Four age-adaptive experiences must not become four applications, and heavy animation
+libraries are not needed for layout previews.
+
+**Decision:** Extend `ThemePresentation` (palette class, navigation, density, achievement style,
+focus, motion, mascot presence, leaderboard policy) and remap semantic tokens per theme. Use CSS
+keyframes gated by `prefers-reduced-motion`; do not adopt shadcn/ui, Lucide, Framer Motion or
+Storybook in Phase 3.
+
+**Consequences:** Shared components/data contracts; a new theme is configuration plus one dashboard
+component. Leaderboards appear only in Knowledge Champions and are labelled synthetic.
+
+## ADR-031 — Previews are synthetic, read-only and Firebase-free
+
+**Date:** 2026-12-10
+**Status:** Accepted
+
+**Context:** Dashboards must be reviewable before authentication or gamification logic exists.
+
+**Decision:** Preview data lives in `src/data/preview/dashboard-data.ts`, is labelled everywhere,
+and never reads or writes Firebase. Invalid grades 404; no real student data is ever used.
+
+**Consequences:** Phase 2 rules/functions remain the only backend surface and stay untouched.
+Preview actions are `aria-disabled` placeholders, not fake functionality.
+
+## ADR-032 — Layout overflow is gated by a browser check, not CSS masking
+
+**Date:** 2026-12-11
+**Status:** Accepted
+
+**Context:** Phase 3 review screenshots showed clipped content at mobile widths. The causes were
+min-content contributions (nowrap rows, navigation lists, fixed lockups) exceeding small
+viewports — a class of defect unit tests cannot see.
+
+**Decision:** Add `scripts/overflow-check.mjs` (`npm run test:overflow`, `playwright-core` with
+the system browser, no downloaded browser binaries) asserting `document.scrollWidth <=
+clientWidth` for homepage/preview routes in EN+HI at 320/360/390/430/768/1024/1440px, run against
+the production build. Fix overflow by removing min-content pressure (wrapping, `min-w-0`,
+`minmax(0, …)` tracks, responsive breakpoints); never add page-level `overflow-x: hidden`.
+Screenshots for owner review are captured by `scripts/capture-screenshots.mjs` from the same
+production build with reduced-motion emulation.
+
+**Consequences:** Overflow regressions are measurable at each phase review. The scripts need a
+running server and a local browser and stay outside `npm run validate` (KNOWN_ISSUES #27).

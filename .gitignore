@@ -35,15 +35,29 @@ yarn-error.log*
 *.log
 .eslintcache
 
-# env files (keep the safe template)
+# env files (keep the safe templates)
 .env*
 !.env.example
+!.env.emulator.example
+!.env.cloud.example
 
 # firebase
 .firebase/
+google-services.json
+GoogleService-Info.plist
 firebase-debug.log*
 .firebase-debug.log*
+firebase-export-*
+firebase-export/
+emulator-data/
 *service-account*.json
+
+# cloud functions
+/functions/node_modules/
+/functions/lib/
+/functions/.env
+/functions/.env.*
+!/functions/.env.example
 
 # vercel
 .vercel

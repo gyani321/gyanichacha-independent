@@ -2,95 +2,114 @@
 
 **Har Class Ka Smart Learning Partner**
 
-GyaniChacha is a planned age-adaptive, multilingual and gamified learning platform for Indian
-students from Class 1 to Class 12. The first public release is scoped to CBSE Classes 6–8
-Mathematics and Science in English and Hindi.
+GyaniChacha is an age-adaptive, multilingual learning platform for Indian students from
+Class 1 to Class 12, with parents/guardians, teachers and administrators in supporting
+roles. The first public release is scoped to CBSE Classes 6–8 Mathematics and Science in
+English and Hindi. Longer-term direction includes competitive-examination programs
+(JEE/NEET/foundation) as separate learning programs — documented, not implemented.
 
-> **Status:** Phase 0 and Phase 1 foundation. This repository does not yet contain Firebase,
-> authentication, curriculum content, assessments, gamification, payments or AI features. The home
-> page is a temporary development landing page, not the final product.
+> **Status: under development — not production-ready.** Current milestone **v0.8.0**
+> (Phases 0–4B.6 complete, emulator-first). Implemented and tested locally: bilingual
+> (EN/HI) landing page, Firebase Authentication (email/password + Google, verification,
+> reset), server-side account provisioning, parent/guardian accounts with a consent state
+> machine (synthetic emulator verification only — not legal consent), academic onboarding,
+> and protected personalized dashboards for the four age themes. There is **no live
+> deployment**: no cloud rules/functions/hosting deployed, no Blaze billing, no real
+> student accounts or content, and cloud account creation is disabled in the app.
+> Public previews use synthetic data only. See `docs/PHASE_04B6_REPORT.md`,
+> `docs/SECURITY_AUDIT.md` and `docs/HANDOVER.md`.
 
 ## Stack
 
-- Next.js 16 (App Router) and React 19
-- TypeScript in strict mode
-- Tailwind CSS 4 via the Turbopack loader
-- ESLint 10 and Prettier
-- Vitest for unit tests
-- Planned: Firebase, next-intl, shadcn/ui, Zustand, TanStack Query, Playwright, Gemini, Razorpay
+- Next.js 16 (App Router) + React 19, TypeScript strict
+- Tailwind CSS 4 (Turbopack), ESLint 10, Prettier 3, Vitest 5
+- Firebase: Auth, Firestore, Storage rules, Cloud Functions (callables), Emulator Suite
+- next-intl 4 (English/Hindi), self-hosted `@fontsource-variable/*` fonts
+- Playwright-core (system Chrome) for overflow/browser checks and screenshots
 
 ## Local development
 
+Prerequisites: Node.js ≥ 20.9 (24 used), Java 22+ for emulators.
+
 ```bash
 npm install
-npm run dev
+cp .env.emulator.example .env.local   # synthetic demo values (safe default)
+npm run firebase:emulators            # terminal 1 — Emulator UI http://localhost:4000
+npm run firebase:seed                 # terminal 2, once per emulator session
+npm run dev:local                     # terminal 3 — emulator mode, http://localhost:3001
 ```
 
-Open <http://localhost:3000>. Copy `.env.example` to `.env.local` only when an integration needs
-it; Phase 1 does not require any environment values.
+Cloud-dev (explicit, project-locked Spark project, Auth+Firestore only) uses the
+git-ignored `.env.cloud.local` (template: `.env.cloud.example`):
+
+```bash
+npm run dev:cloud                     # http://localhost:3001 — never run with dev:local
+```
+
+Never commit `.env.local`, `.env.cloud.local`, service-account keys or any real
+credentials. Emulator data is in memory only.
 
 ## Scripts
 
-| Command                | Purpose                                       |
-| ---------------------- | --------------------------------------------- |
-| `npm run dev`          | Start the Next.js development server          |
-| `npm run build`        | Create a production build                     |
-| `npm run start`        | Serve the production build                    |
-| `npm run lint`         | Run ESLint                                    |
-| `npm run typecheck`    | Run strict TypeScript checks (`tsc --noEmit`) |
-| `npm run test`         | Run Vitest once                               |
-| `npm run test:watch`   | Run Vitest in watch mode                      |
-| `npm run format`       | Format the repository with Prettier           |
-| `npm run format:check` | Verify formatting without writing             |
-| `npm run validate`     | Lint, typecheck, test and build               |
+| Command                           | Purpose                                                    |
+| --------------------------------- | ---------------------------------------------------------- |
+| `npm run dev:local`               | Dev server (emulator mode) on port 3001 — safe default     |
+| `npm run dev:cloud`               | Dev server (cloud-dev mode) on port 3001 — explicit opt-in |
+| `npm run build`                   | Production build                                           |
+| `npm run lint` / `typecheck`      | ESLint / strict TypeScript (app + Functions)               |
+| `npm run test`                    | Unit tests (emulator-free)                                 |
+| `npm run test:firebase`           | Functions build + emulator integration/rules tests         |
+| `npm run test:overflow`           | Browser layout-overflow checks (needs running server)      |
+| `npm run screenshots`             | Capture review screenshots (needs running server)          |
+| `npm run firebase:emulators`      | Start Auth, Firestore, Functions, Storage and UI emulators |
+| `npm run firebase:seed` / `reset` | Synthetic emulator seed / guarded reset (emulator only)    |
+| `npm run validate`                | Lint + typecheck + unit tests + Functions build + build    |
+
+Browser check scripts: `scripts/auth-check.mjs`, `scripts/parent-check.mjs`,
+`scripts/onboarding-check.mjs`, `scripts/dashboard-check.mjs`,
+`scripts/cloud-auth-check.mjs`, `scripts/probe-check.mjs`.
 
 ## Project structure
 
 ```text
 src/
-  app/            App Router pages, layout, global styles
-  components/
-    layout/       Header and footer
-    shared/       Reusable product-level UI
-    ui/           Low-level presentation primitives
-  config/         App identity, grades, boards, languages, MVP scope
-  lib/            Small framework-agnostic utilities
-  styles/         CSS design tokens
-  themes/         Theme definitions and grade-to-theme mapping
-  types/          Shared domain unions
-docs/             Product, architecture, data, security and delivery docs
-tests/            Vitest unit tests
+  app/[locale]/   Localized routes: (public) landing, (auth) auth/onboarding/
+                  dashboard/profile/parent, (dashboard) public previews, dev diagnostics
+  components/     brand, ui primitives, layout, landing, preview, auth, onboarding, dashboard
+  config/         App identity, grades, boards, languages, MVP scope, onboarding config
+  i18n/           next-intl routing/request/navigation
+  lib/firebase/   Client/Admin SDK boundaries, env modes, emulators, App Check
+  services/       auth/, accounts/ (provisioning, onboarding, dashboard callables)
+  styles/         Design tokens (global palette + four theme overrides)
+  themes/         Four learning themes + exhaustive grade mapping (1–12)
+  types/          Shared domain unions and document types
+functions/        Callable Functions: health/context + provisioning, guardian/consent,
+                  onboarding and dashboard modules (Admin SDK, emulator-guarded)
+messages/         English/Hindi dictionaries (parity-enforced by tests)
+scripts/          Emulator seed/reset, dev-mode launcher, browser checks, brand assets
+tests/            Unit + Firebase emulator tests (89 unit / 75 emulator at v0.8.0)
+docs/             Product, architecture, security, consent and phase reports
+firestore.rules / storage.rules / firestore.indexes.json
 ```
-
-Planned module folders (`features/`, `hooks/`, `services/`) and runtime integration folders will be
-added when their first real use case arrives, not as empty placeholders.
-
-## MVP scope configuration
-
-MVP limits are configured in `src/config/mvp.ts` and are not hardcoded into pages. Grades, boards and
-languages are defined in their respective files under `src/config/`. The grade-to-theme mapping lives
-in `src/themes/grade-theme.ts` and is exhaustively checked by TypeScript plus unit tests.
 
 ## Documentation
 
-Start with:
-
-- [Project context](docs/PROJECT_CONTEXT.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Progress](docs/PROGRESS.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database schema](docs/DATABASE_SCHEMA.md)
-- [Security and child privacy](docs/SECURITY.md)
-
-The full document list is in [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md#documentation-map).
+Start with `docs/HANDOVER.md` (current status), `docs/PROGRESS.md`,
+`docs/PHASE_04B6_REPORT.md` (latest phase), `docs/SECURITY_AUDIT.md`,
+`docs/CLOUD_DEPLOYMENT_PLAN.md`, `docs/AUTHENTICATION.md`,
+`docs/ACCOUNT_ARCHITECTURE.md`, `docs/PARENTAL_CONSENT.md`,
+`docs/ACADEMIC_ONBOARDING.md`, `docs/DASHBOARD_ARCHITECTURE.md`,
+`docs/FIREBASE_SETUP.md` and `docs/DATABASE_SCHEMA.md`.
 
 ## Security
 
-Do not commit secrets, real student data, Firebase Admin credentials, payment secrets or AI keys.
-Do not deploy or enable paid services without explicit approval. Security requirements and unresolved
-legal reviews are documented in [docs/SECURITY.md](docs/SECURITY.md).
+Do not commit secrets, real student data, Firebase Admin credentials, payment secrets or
+AI keys. Do not deploy, enable paid services or create cloud accounts without explicit
+owner approval. Emulator seed/synthetic-verification data is development-only and must
+never be imported into production or presented as legal parental consent. See
+`docs/SECURITY.md` and `docs/SECURITY_AUDIT.md`.
 
 ## License
 
-License and ownership terms are to be decided by the project owner. No open-source license has been
-granted yet.
+License and ownership terms are to be decided by the project owner. No open-source
+license has been granted yet; the intended first GitHub repository is **private**.

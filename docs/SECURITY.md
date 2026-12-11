@@ -1,8 +1,10 @@
 # Security and Child Privacy
 
-**Status:** Security architecture and requirements. No Firebase project, security rules, functions or
-production environment exists yet. This document defines the design constraints for later phases and
-lists unresolved legal questions that require professional review.
+**Status:** Security architecture and requirements. Phase 2 implements deny-by-default Firestore and
+Storage rules, an Admin SDK boundary, emulator safety guards and emulator-backed rules tests. No live
+Firebase project, deployed rule set, production function or production environment exists yet. This
+document defines design constraints for later phases and lists unresolved legal questions that require
+professional review.
 
 ## 1. Security principles
 
@@ -53,9 +55,57 @@ lists unresolved legal questions that require professional review.
 
 ## 4. Authentication
 
-Planned:
+Status (Phase 4B.2, 2026-12-11): Firebase Authentication is implemented emulator-first with
+email/password + Google sign-in, email verification, password reset, logout and SDK-managed
+session persistence (`docs/AUTHENTICATION.md`). **Cloud account creation is disabled through
+the application** until the owner explicitly approves cloud testing; credential operations
+refuse outside emulator mode in the client service layer. Registration assigns no roles or
+claims and creates no Firestore profile. Adult eligibility in this phase is a self-declared
+gate for synthetic test accounts only — not verified proof of age.
 
-- Firebase Authentication as the identity provider.
+**Important limitation:** client-side restrictions (including the eligibility gate and
+cloud-mode refusal) cannot prevent direct Firebase Auth API sign-ups if email/Google providers
+are enabled on the live project. Public launch requires additional reviewed controls:
+provider restriction/allow-listing, App Check enforcement, server-side provisioning and
+monitoring. Do not expose public sign-up until those are decided.
+
+Provisioning and consent (Phase 4B.3, emulator-only): account provisioning is server-side via
+callable functions (Admin SDK; verified email required; strict input schemas; idempotent by
+UID/idempotency key; role claims set only by the server for `student`/`parent`). Guardian-managed
+learner profiles, `parentLinks` and `consents` are created atomically by the server with the
+consent state machine in `docs/PARENTAL_CONSENT.md`. The synthetic guardian-verification fixture
+is backend-gated to the demo emulator, accepts no client “verified” flag, and must never be
+deployed or represented as real verification or legal consent. `hasActiveParentLink` rules now
+require granted, unexpired consent in addition to an active link. Production still requires:
+reviewed guardian verification, session revocation on withdrawal/disablement, cached-data
+purging, deletion/retention workflows — none of which synthetic testing satisfies.
+
+Academic onboarding (Phase 4B.4): profile academic fields are writable only through
+server callables that recheck identity, verified email, provisioning, guardian link and
+consent validity on every operation. Strict allowlists reject invalid boards/grades/
+streams/languages and any privilege/economy field injection. Grade-based theme resolution
+is presentation-only and never an eligibility signal. Emulator-only in this phase.
+
+Personalized dashboards (Phase 4B.5): dashboard data is served only by
+`getPersonalizedDashboard`, which rechecks authenticated identity, verified email,
+provisioned active account, ownership/link and granted-unexpired consent on every call
+(including focus refetches). The client never reads learner documents directly for the
+dashboard; switching learners clears prior state. Revocation is detection-on-refetch —
+already-viewed data cannot be recalled, and production still needs token revocation and
+cache-purge design (KNOWN_ISSUES #33).
+
+Phase 4B.6 audit (2026-12-11, `docs/SECURITY_AUDIT.md`): no critical/high defects in the
+implemented emulator system. Fixed: security headers (env-aware CSP incl. Google sign-in
+allowances, nosniff, Referrer-Policy, X-Frame-Options DENY, Permissions-Policy, HSTS in
+production) and removal of client self-create rules for `users`/`studentProfiles`
+(server provisioning only). Accepted/documented: registration email enumeration
+(Firebase-inherent), display-only read inconsistency in `getGuardianDashboard`, dev-tree
+audit findings via `firebase-tools` (production audits clean). Production remains blocked
+on deployment approvals, real guardian verification, App Check, ADC credentials, and
+session-revocation/cache/deletion design.
+
+Still planned / required:
+
 - Approved methods only; the exact mix (email/password, phone OTP, parent-managed accounts) requires
   owner and legal approval.
 - Email/phone verification before sensitive actions.
@@ -86,7 +136,8 @@ Child-specific:
 
 ## 6. Firestore rules approach
 
-Rules must be written and tested in Phase 2. Requirements:
+Phase 2 rules are implemented in `firestore.rules` and tested against the emulator. They are not
+deployed. Requirements and current policy:
 
 - Default deny for all collections.
 - Public read only for explicitly published curriculum/settings documents.
@@ -102,11 +153,20 @@ Rules must be written and tested in Phase 2. Requirements:
 
 ## 7. Cloud Storage rules approach
 
-- Storage metadata lives in Firestore; rules check ownership and publication state.
-- Public educational assets are readable only when their parent content is published.
+Phase 2 rules are implemented in `storage.rules` and tested against the emulator. They are not
+deployed. Current policy:
+
+- Public curriculum assets are readable without authentication and never client-writable.
+- Drafts are admin-readable; premium assets are denied to every client.
+- Student files are readable only by the owning student or an admin, and never client-writable.
+- Storage rules cannot read Firestore, so parent/teacher access requires future server-generated
+  signed URLs after an authorization check.
+
+Future requirements when uploads are enabled:
+
 - User uploads go to a quarantine path and are not publicly readable before review.
 - Restrict content types, size and path patterns.
-- Never trust file extensions; validate content and scan for malware where uploads are allowed.
+- Never trust file extensions; validate content and scan for malware.
 - Signed URLs for private downloads, with short lifetimes.
 - No directory listing.
 - Delete orphaned assets through controlled jobs.

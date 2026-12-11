@@ -1,7 +1,9 @@
 # API Contracts
 
-**Status:** Proposed contract design. No Cloud Function, route handler or Firebase integration exists
-in Phase 1. These contracts guide Phase 2 onward and must not be treated as implemented endpoints.
+**Status:** Proposed contract design for future business endpoints. Phase 2 implements exactly two
+foundational callables — `healthCheck` and `getAuthenticatedContext` — described in section 9. No
+business callable, route handler, webhook or live Firebase integration exists. These contracts guide
+later phases and must not be treated as implemented business endpoints.
 
 ## 1. Principles
 
@@ -235,7 +237,27 @@ assessments.
 - Error codes are part of the contract; do not silently change their meaning.
 - Deprecations are documented in [CHANGELOG.md](CHANGELOG.md) and [DECISIONS.md](DECISIONS.md).
 
-## 9. Not implemented
+## 9. Implemented foundation endpoints
 
-There are currently no API routes, callable functions, webhooks or Firebase emulators in this
-repository. Phase 1 is a UI/configuration foundation only.
+These two callables exist in `functions/src/` and are exercised by the emulator tests. They are
+foundation endpoints, not business features.
+
+### `healthCheck`
+
+- Authentication: not required.
+- Input: none.
+- Response: `status`, `service`, `version`, `environment`, `emulator`.
+- Exposes no credentials, configuration values or internal infrastructure details.
+
+### `getAuthenticatedContext`
+
+- Authentication: required; unauthenticated calls return an HTTP 401-style
+  `UNAUTHENTICATED` error.
+- Input: none.
+- Response: `uid`, validated `role` or `null`, `emailVerified`, `authTime`.
+- Does not return email, phone, arbitrary custom claims or profile data.
+
+## 10. Not implemented
+
+Every other contract in this document is proposed. There are no business callables, route handlers,
+webhooks, scheduled jobs or Firestore triggers. Phase 3 has not been started.

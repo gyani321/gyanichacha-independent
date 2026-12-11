@@ -7,39 +7,47 @@
 - **Proposed** — architectural placeholder or product idea awaiting approval.
 - **Deferred** — intentionally outside the current horizon.
 
-Only Phase 0–1 items below are implemented. Everything else is planning information.
+Only items marked **Implemented** are present and validated. Phase 2 added the emulator-first Firebase
+foundation; business features and live cloud resources remain planned.
 
 ## Foundation and platform
 
-| Feature                                      | Status      | Phase | Notes                                   |
-| -------------------------------------------- | ----------- | ----- | --------------------------------------- |
-| Next.js App Router shell                     | Implemented | 1     | Responsive development landing page     |
-| Strict TypeScript                            | Implemented | 1     | `strict: true`                          |
-| Tailwind CSS                                 | Implemented | 1     | Tailwind 4 through Turbopack loader     |
-| ESLint and Prettier                          | Implemented | 1     | Lint and format scripts                 |
-| Vitest unit testing                          | Implemented | 1     | Grade-to-theme tests                    |
-| Configuration-driven MVP scope               | Implemented | 1     | `src/config/mvp.ts`                     |
-| Grade, board and language configuration      | Implemented | 1     | Typed definitions                       |
-| Four theme definitions + grade mapping       | Implemented | 1     | Presentation system arrives in Phase 3  |
-| Error and not-found states                   | Implemented | 1     | Basic shell only                        |
-| Environment template                         | Implemented | 1     | Empty placeholders, no live credentials |
-| Project documentation and agent instructions | Implemented | 0–1   | `docs/` and `AGENTS.md`                 |
-| CI pipeline                                  | Proposed    | 10    | No remote or deployment configured      |
-| PWA/offline support                          | Proposed    | 10–11 | Future phase                            |
-| Flutter mobile applications                  | Deferred    | 12    | Future phase                            |
+| Feature                                      | Status      | Phase | Notes                                    |
+| -------------------------------------------- | ----------- | ----- | ---------------------------------------- |
+| Next.js App Router shell                     | Implemented | 1     | Responsive development landing page      |
+| Strict TypeScript                            | Implemented | 1     | `strict: true`                           |
+| Tailwind CSS                                 | Implemented | 1     | Tailwind 4 through Turbopack loader      |
+| ESLint and Prettier                          | Implemented | 1     | Lint and format scripts                  |
+| Vitest unit testing                          | Implemented | 1     | Grade-to-theme tests                     |
+| Firebase client/Admin SDK foundation         | Implemented | 2     | Emulator-first, no live project          |
+| Firebase Emulator Suite                      | Implemented | 2     | Auth, Firestore, Functions, Storage, UI  |
+| Firestore/Storage security rules + tests     | Implemented | 2     | 36 emulator tests, not deployed          |
+| Cloud Functions foundation                   | Implemented | 2     | `healthCheck`, `getAuthenticatedContext` |
+| Synthetic emulator seed/reset                | Implemented | 2     | Guarded and development-only             |
+| App Check foundation                         | Implemented | 2     | Configured, not enforced                 |
+| Live Firebase project/deployment             | Planned     | 11    | Requires approval and billing review     |
+| Configuration-driven MVP scope               | Implemented | 1     | `src/config/mvp.ts`                      |
+| Grade, board and language configuration      | Implemented | 1     | Typed definitions                        |
+| Four theme definitions + grade mapping       | Implemented | 1     | Presentation system arrives in Phase 3   |
+| Error and not-found states                   | Implemented | 1     | Basic shell only                         |
+| Environment template                         | Implemented | 1     | Empty placeholders, no live credentials  |
+| Project documentation and agent instructions | Implemented | 0–1   | `docs/` and `AGENTS.md`                  |
+| CI pipeline                                  | Proposed    | 10    | No remote or deployment configured       |
+| PWA/offline support                          | Proposed    | 10–11 | Future phase                             |
+| Flutter mobile applications                  | Deferred    | 12    | Future phase                             |
 
 ## Identity, consent and onboarding
 
-| Feature                          | Status   | Phase | Notes                                  |
-| -------------------------------- | -------- | ----- | -------------------------------------- |
-| Firebase Authentication          | Planned  | 4     | No Firebase project yet                |
-| Student onboarding               | Planned  | 4     | Class, board, languages                |
-| Parent/guardian accounts         | Planned  | 4     | Linked-student model                   |
-| Verifiable parental consent      | Planned  | 4     | Method requires legal review           |
-| Role-based authorization         | Planned  | 2–4   | Custom claims + rules + backend checks |
-| Account deletion and data export | Planned  | 10    | Retention policy pending               |
-| Teacher accounts                 | Planned  | 5     | Assigned classes and content           |
-| School/institution onboarding    | Proposed | 8+    | Not in MVP                             |
+| Feature                          | Status   | Phase | Notes                                             |
+| -------------------------------- | -------- | ----- | ------------------------------------------------- |
+| Firebase Authentication          | Planned  | 4     | SDK foundation exists; no auth UI or live project |
+| Student onboarding               | Planned  | 4     | Class, board, languages                           |
+| Parent/guardian accounts         | Planned  | 4     | Linked-student model                              |
+| Verifiable parental consent      | Planned  | 4     | Method requires legal review                      |
+| Role-based authorization         | Planned  | 2–4   | Custom claims + rules + backend checks            |
+| Account deletion and data export | Planned  | 10    | Retention policy pending                          |
+| Teacher accounts                 | Planned  | 5     | Assigned classes and content                      |
+| School/institution onboarding    | Proposed | 8+    | Not in MVP                                        |
 
 ## Curriculum and content
 

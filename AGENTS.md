@@ -18,11 +18,13 @@ change scope.
 
 ## 2. Project and phase discipline
 
-GyaniChacha is built incrementally. Phase 0 (documentation and architecture) and Phase 1 (project
-foundation) are the only approved implementation phases so far.
+GyaniChacha is built incrementally. Phase 0 (documentation and architecture), Phase 1 (project
+foundation) and Phase 2 (emulator-first Firebase backend foundation) are complete. Phase 2 did not
+create a live Firebase project, enable billing or deploy anything.
 
-- Do not begin Firebase, authentication, final UI design, curriculum content, assessments,
-  gamification, payments, AI or mobile work without explicit owner approval for that phase.
+- Do not begin Phase 3, live Firebase project creation, billing, deployment, authentication UI,
+  curriculum content, assessments, gamification business logic, payments, AI or mobile work without
+  explicit owner approval for that phase.
 - Do not advance the roadmap on your own.
 - When a phase finishes, update `docs/PROGRESS.md`, `docs/CHANGELOG.md` and `docs/KNOWN_ISSUES.md`.
 - Record meaningful architectural choices in `docs/DECISIONS.md`.
@@ -69,12 +71,12 @@ src/lib/          Framework-agnostic helpers
 src/styles/       Design tokens (provisional until Phase 3)
 src/themes/       Four learning themes + exhaustive grade mapping
 src/types/        Shared domain unions
-tests/            Vitest unit tests
+tests/            Vitest unit and emulator tests
 docs/             Source of truth for product and architecture
 ```
 
-Planned modules such as `features/`, `hooks/`, `services/`, Firebase configuration and Cloud
-Functions do not exist yet. Create them when their first real implementation lands.
+Planned modules such as `features/` and `hooks/` do not exist yet. Create them when their first real
+implementation lands.
 
 ## 6. Commands
 
@@ -82,7 +84,8 @@ Functions do not exist yet. Create them when their first real implementation lan
 npm run dev            # development server
 npm run lint           # ESLint
 npm run typecheck      # strict TypeScript
-npm run test           # Vitest
+npm run test           # Vitest unit tests (emulator-free)
+npm run test:firebase  # build Functions and run emulator tests
 npm run build          # production build
 npm run validate       # lint + typecheck + test + build
 ```

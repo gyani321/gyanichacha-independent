@@ -1,7 +1,8 @@
 # Testing Strategy
 
-**Status:** Phase 1 has Vitest unit tests for the grade-to-theme mapping. All other testing layers are
-planned for later phases.
+**Status:** Phase 2 has Vitest unit tests for the grade-to-theme mapping and emulator-backed tests for
+Firestore/Storage rules, two callable functions and seed/reset safety. Component, E2E, accessibility,
+performance and production security tests remain planned for later phases.
 
 ## 1. Principles
 
@@ -29,16 +30,16 @@ planned for later phases.
 
 ## 3. Tooling
 
-| Layer                | Tool                                      | Status     |
-| -------------------- | ----------------------------------------- | ---------- |
-| Unit tests           | Vitest                                    | Configured |
-| Component tests      | Vitest + Testing Library                  | Planned    |
-| Firebase rules tests | `@firebase/rules-unit-testing` + emulator | Planned    |
-| Function integration | Firebase Emulator Suite                   | Planned    |
-| End-to-end           | Playwright                                | Planned    |
-| Accessibility        | axe-core / Playwright + manual audit      | Planned    |
-| Performance          | Lighthouse / Web Vitals                   | Planned    |
-| Security scanning    | Dependency audit + secret scan            | Planned    |
+| Layer                | Tool                                      | Status                        |
+| -------------------- | ----------------------------------------- | ----------------------------- |
+| Unit tests           | Vitest                                    | Configured                    |
+| Component tests      | Vitest + Testing Library                  | Planned                       |
+| Firebase rules tests | `@firebase/rules-unit-testing` + emulator | Implemented                   |
+| Function integration | Firebase Emulator Suite                   | Implemented for two callables |
+| End-to-end           | Playwright                                | Planned                       |
+| Accessibility        | axe-core / Playwright + manual audit      | Planned                       |
+| Performance          | Lighthouse / Web Vitals                   | Planned                       |
+| Security scanning    | Dependency audit + secret scan            | Planned                       |
 
 ## 4. Current automated tests
 
@@ -78,15 +79,29 @@ npm run test
 
 ## 6. Firebase emulator tests
 
-Before any production Firebase work:
+Implemented in Phase 2. `npm run test:firebase` builds the Functions package, starts Auth, Firestore,
+Storage and Functions, then runs Vitest with `vitest.firebase.config.mts`.
 
-- Rules tests for every collection: owner, linked parent, assigned teacher, reviewer, admin, anonymous.
-- Verify `questionKeys` cannot be read or written by any client.
-- Verify ledgers/entitlements/consents cannot be client-written.
-- Verify published-content reads and draft-content denials.
-- Verify cross-student and cross-family access denial.
-- Verify Storage rules for public/private/quarantine paths.
-- Callable-function integration: auth, idempotency, validation, authorization and audit.
+Current coverage — 4 files, 36 tests:
+
+- `firestore.rules.test.ts` (19): published/draft curriculum, self and cross-student access, parent
+  and teacher relationships, role escalation, XP/coin ledgers, entitlements, leaderboards, answer
+  keys, audit logs and platform settings.
+- `storage.rules.test.ts` (9): public curriculum reads, denied uploads, private student files, drafts,
+  premium media and unapproved paths.
+- `functions.integration.test.ts` (3): unauthenticated `healthCheck`, unauthenticated rejection and
+  safe caller context.
+- `emulator-guard.test.ts` (5): production rejection, non-demo project rejection, emulator flag and
+  loopback-host enforcement.
+
+Still required before production Firebase work:
+
+- Rules tests for every future collection and relationship type.
+- List-query tests that must satisfy rule filters.
+- Batch/transaction abuse and quota/rate-limit tests.
+- App Check attestation and enforcement tests.
+- Signed-URL authorization and revocation tests.
+- Callable idempotency, validation, authorization and audit tests for each business function.
 - Transactional flows: attempt scoring → progress → XP → badge; redemption → coins → entitlement.
 
 Every rule branch should have at least one allow and one deny test.

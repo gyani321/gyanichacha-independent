@@ -1,0 +1,327 @@
+rules_version = '2';
+
+// GyaniChacha Firestore security rules.
+//
+// Status: Phase 2 foundation. Deny by default. Public curriculum is readable only
+// when a document is explicitly published and public. Privileged writes are
+// expected to go through trusted server code (Admin SDK) rather than client rules.
+//
+// Firestore rules are filters, not query shortcuts. Public queries must include
+// filters that match the rule constraints (for example status == "published").
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---------------------------------------------------------------------
+    // Authorization helpers
+    // ---------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && role() == 'admin';
+    }
+
+    function isReviewer() {
+      return isSignedIn() && role() == 'reviewer';
+    }
+
+    function isTeacher() {
+      return isSignedIn() && role() == 'teacher';
+    }
+
+    function isParent() {
+      return isSignedIn() && role() == 'parent';
+    }
+
+    function isStudent() {
+      return isSignedIn() && role() == 'student';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && uid() == userId;
+    }
+
+    function isPublished() {
+      return resource.data.status == 'published';
+    }
+
+    function isPublicPublished() {
+      return isPublished() && resource.data.visibility == 'public';
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function createdOnly(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function parentLinkId(parentId, studentId) {
+      return parentId + '_' + studentId;
+    }
+
+    function parentLinkPath(studentId) {
+      return /databases/$(database)/documents/parentLinks/$(parentLinkId(uid(), studentId));
+    }
+
+    function hasGrantedConsent(studentId) {
+      let consentPath = /databases/$(database)/documents/consents/$('consent_' + studentId);
+      return exists(consentPath)
+        && get(consentPath).data.status == 'granted'
+        && (get(consentPath).data.expiresAt == null
+          || get(consentPath).data.expiresAt > request.time);
+    }
+
+    function hasActiveParentLink(studentId) {
+      return isParent()
+        && exists(parentLinkPath(studentId))
+        && get(parentLinkPath(studentId)).data.status == 'active'
+        && hasGrantedConsent(studentId);
+    }
+
+    function teacherPaths(studentId) {
+      return /databases/$(database)/documents/studentProfiles/$(studentId);
+    }
+
+    function isAssignedTeacher(studentId) {
+      return isTeacher()
+        && exists(teacherPaths(studentId))
+        && uid() in get(teacherPaths(studentId)).data.assignedTeacherIds;
+    }
+
+    function hasActiveEntitlement(userId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/entitlements/$(userId))
+        && get(/databases/$(database)/documents/entitlements/$(userId)).data.status == 'active';
+    }
+
+    // ---------------------------------------------------------------------
+    // Public curriculum
+    //
+    // Draft, in-review, approved and archived curriculum is never public.
+    // Admins can read everything for content operations.
+    // ---------------------------------------------------------------------
+
+    match /boards/{boardId} {
+      allow read: if isPublicPublished() || isAdmin();
+      allow write: if false;
+    }
+
+    match /curricula/{curriculumId} {
+      allow read: if isPublicPublished() || isAdmin();
+      allow write: if false;
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if isPublicPublished() || isAdmin();
+      allow write: if false;
+    }
+
+    match /chapters/{chapterId} {
+      allow read: if isPublicPublished() || isAdmin();
+      allow write: if false;
+    }
+
+    match /topics/{topicId} {
+      allow read: if isPublicPublished() || isAdmin();
+      allow write: if false;
+    }
+
+    match /concepts/{conceptId} {
+      allow read: if isPublicPublished() || isAdmin();
+      allow write: if false;
+    }
+
+    match /contentAssets/{assetId} {
+      allow read: if isPublicPublished()
+        || (isSignedIn() && isPublished() && resource.data.visibility == 'premium' && hasActiveEntitlement(uid()))
+        || isAdmin();
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Accounts and profiles
+    // ---------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Account documents are created only by server provisioning callables
+      // (Phase 4B.6 hardening): clients can never mint their own users doc,
+      // which would bypass verified provisioning invariants.
+      allow create: if false;
+
+      // Profile fields only. Role, account status and custom claims are never
+      // client-writable.
+      allow update: if isOwner(userId)
+        && changedOnly([
+          'displayName', 'photoURL', 'interfaceLanguage', 'contentLanguage', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /studentProfiles/{studentId} {
+      allow read: if isOwner(studentId)
+        || isAdmin()
+        || hasActiveParentLink(studentId)
+        || isAssignedTeacher(studentId);
+
+      // Profiles are created only by server onboarding/provisioning
+      // callables (Phase 4B.6 hardening); clients cannot mint profiles or
+      // relationship/economy fields directly.
+      allow create: if false;
+
+      // Presentation fields only. XP, coins, level, streak and relationships are
+      // server-authoritative.
+      allow update: if isOwner(studentId)
+        && changedOnly([
+          'displayName', 'avatarUrl', 'interfaceLanguage', 'contentLanguage', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /parentLinks/{linkId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (resource.data.parentUid == uid() || resource.data.studentUid == uid()));
+
+      // Relationship creation and revocation are server workflows. A parent can
+      // never create a link and immediately read a child's data.
+      allow write: if isAdmin();
+    }
+
+    match /consents/{consentId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (resource.data.subjectUid == uid() || resource.data.guardianUid == uid()));
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Assessment data
+    // ---------------------------------------------------------------------
+
+    match /questions/{questionId} {
+      allow read: if isAdmin() || (isSignedIn() && isPublicPublished());
+      allow write: if false;
+    }
+
+    // Answer keys are never available to any client, including administrators.
+    // Server code uses the Admin SDK, which bypasses rules.
+    match /questionKeys/{questionId} {
+      allow read, write: if false;
+    }
+
+    match /quizzes/{quizId} {
+      allow read: if isAdmin() || (isSignedIn() && isPublicPublished());
+      allow write: if false;
+    }
+
+    match /attempts/{attemptId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.uid == uid())
+        || (isSignedIn() && hasActiveParentLink(resource.data.uid))
+        || (isSignedIn() && isAssignedTeacher(resource.data.uid));
+      allow write: if false;
+    }
+
+    match /progress/{progressId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.uid == uid())
+        || (isSignedIn() && hasActiveParentLink(resource.data.uid))
+        || (isSignedIn() && isAssignedTeacher(resource.data.uid));
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Gamification and premium access
+    // ---------------------------------------------------------------------
+
+    match /xpEvents/{eventId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == uid());
+      allow write: if false;
+    }
+
+    match /coinTransactions/{transactionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == uid());
+      allow write: if false;
+    }
+
+    match /badges/{badgeId} {
+      allow read: if isAdmin() || isPublicPublished();
+      allow write: if false;
+    }
+
+    match /userBadges/{userBadgeId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == uid());
+      allow write: if false;
+    }
+
+    match /leaderboards/{leaderboardId} {
+      allow read: if isAdmin()
+        || (resource.data.isPublic == true && resource.data.status == 'published');
+      allow write: if false;
+    }
+
+    match /rewardCatalog/{rewardId} {
+      allow read: if isAdmin() || resource.data.isActive == true;
+      allow write: if false;
+    }
+
+    match /rewardRedemptions/{redemptionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == uid());
+      allow write: if false;
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == uid());
+      allow write: if false;
+    }
+
+    match /entitlements/{userId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Notifications, audit and settings
+    // ---------------------------------------------------------------------
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == uid());
+      allow update: if isSignedIn()
+        && resource.data.uid == uid()
+        && changedOnly(['readAt', 'updatedAt']);
+      allow create, delete: if false;
+    }
+
+    match /auditLogs/{auditId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /platformSettings/{settingId} {
+      // Public settings may be read by anyone; private settings only by admins.
+      allow read: if isAdmin() || resource.data.isPublic == true;
+      allow write: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------------
+    // Default deny. Every new collection requires an explicit policy.
+    // ---------------------------------------------------------------------
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

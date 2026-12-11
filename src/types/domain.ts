@@ -22,10 +22,16 @@ export const LEARNING_THEME_IDS = [
 export type LearningThemeId = (typeof LEARNING_THEME_IDS)[number];
 
 /** Education boards the architecture is designed to support. */
-export type BoardId = "cbse" | "icse" | "maharashtra-state-board" | "mp-state-board";
+export const BOARD_IDS = ["cbse", "icse", "maharashtra-state-board", "mp-state-board"] as const;
+
+export type BoardId = (typeof BOARD_IDS)[number];
 
 /** Languages currently represented in configuration. */
-export type LanguageCode = "en" | "hi" | "mr" | "gu";
+export const LANGUAGE_CODES = ["en", "hi", "mr", "gu"] as const;
+
+export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 /** Platform roles used for authorization planning. */
-export type UserRole = "student" | "parent" | "teacher" | "reviewer" | "admin";
+export const USER_ROLES = ["student", "parent", "teacher", "reviewer", "admin"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
