@@ -1,27 +1,29 @@
 # Project Progress
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 **Authoritative status:** This file records what is implemented and tested. Other documents may
 describe proposed architecture; do not confuse the two.
 
 ## 1. Phase summary
 
-| Phase                                                   | Status                                                                      |
-| ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Phase 0 — Documentation and architecture                | Complete                                                                    |
-| Phase 1 — Next.js initialization and project foundation | Complete                                                                    |
-| Phase 2 — Firebase, emulators and security rules        | Complete for emulator-first scope; no live Firebase project                 |
-| Phase 3 — Brand identity, design system, four previews  | Complete (owner-approved); brand is provisional pending owner review        |
-| Phase 3.1 — Refinement (overflow, charts, dashboards)   | Complete 2026-12-11; validated (see §4b); brand still provisional           |
-| Phase 4B.1 — Live Firebase integration preparation      | Complete 2026-12-11; cloud-dev only, nothing deployed (see §4c)             |
-| Phase 4B.2 — Authentication system (emulator-first)     | Complete 2026-12-11; cloud creation disabled in app (see §4d)               |
-| Phase 4B.3 — Parent accounts, eligibility, consent      | Complete 2026-12-11; emulator-only synthetic verification (see §4e)         |
-| Phase 4B.4 — Academic onboarding & personalization      | Complete 2026-12-11; emulator-only, themes resolved (see §4f)               |
-| Phase 4B.5 — Protected personalized dashboards          | Complete 2026-12-11; emulator-only, no fake metrics (see §4g)               |
-| Phase 4B.6 — Security validation & cloud readiness      | Complete 2026-12-11; audit fixes applied, production blocked (see §4h)      |
-| Phase 5A — Secure admin foundation                      | Complete 2026-12-11; emulator-only, read-only admin (see §4i)               |
-| Phase 5B — Curriculum structure management              | Complete 2026-12-11; emulator-only boards/grades/streams/subjects (see §4j) |
-| Phases 4–12                                             | Not started                                                                 |
+| Phase                                                      | Status                                                                      |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Phase 0 — Documentation and architecture                   | Complete                                                                    |
+| Phase 1 — Next.js initialization and project foundation    | Complete                                                                    |
+| Phase 2 — Firebase, emulators and security rules           | Complete for emulator-first scope; no live Firebase project                 |
+| Phase 3 — Brand identity, design system, four previews     | Complete (owner-approved); brand is provisional pending owner review        |
+| Phase 3.1 — Refinement (overflow, charts, dashboards)      | Complete 2026-12-11; validated (see §4b); brand still provisional           |
+| Phase 4B.1 — Live Firebase integration preparation         | Complete 2026-12-11; cloud-dev only, nothing deployed (see §4c)             |
+| Phase 4B.2 — Authentication system (emulator-first)        | Complete 2026-12-11; cloud creation disabled in app (see §4d)               |
+| Phase 4B.3 — Parent accounts, eligibility, consent         | Complete 2026-12-11; emulator-only synthetic verification (see §4e)         |
+| Phase 4B.4 — Academic onboarding & personalization         | Complete 2026-12-11; emulator-only, themes resolved (see §4f)               |
+| Phase 4B.5 — Protected personalized dashboards             | Complete 2026-12-11; emulator-only, no fake metrics (see §4g)               |
+| Phase 4B.6 — Security validation & cloud readiness         | Complete 2026-12-11; audit fixes applied, production blocked (see §4h)      |
+| Phase 5A — Secure admin foundation                         | Complete 2026-12-11; emulator-only, read-only admin (see §4i)               |
+| Phase 5B — Curriculum structure management                 | Complete 2026-12-11; emulator-only boards/grades/streams/subjects (see §4j) |
+| Phase 5B.1A — System audit & stabilization planning        | Complete 2026-12-12; read-only, docs only (see §4k)                         |
+| Phase 5B.1B — Persistent emulator storage & admin recovery | Complete 2026-12-12; F-02/F-06/F-07 fixed, drill verified (see §4l)         |
+| Phases 4–12                                                | Not started                                                                 |
 
 Phase 2 was explicitly authorized by the owner for emulator-first work only. It did not create a
 cloud project, enable billing or deploy anything. Phase 3 was owner-approved and is complete as a
@@ -91,7 +93,8 @@ emulators used in Phase 2.
 - Separate `functions/` package with `firebase-functions` 7.4.0.
 - `firebase.json` with Auth 9099, Firestore 8080, Functions 5001, Storage 9199 and UI 4000.
 - `.firebaserc` pinned to `demo-gyanichacha`.
-- Firestore and Storage emulator data is in memory; no persistence or exports are committed.
+- Firestore and Storage emulator data was in memory in Phase 2; since Phase 5B.1B the launcher
+  persists validated exports outside Git (see §4l). No exports are committed.
 
 ### Environment separation
 
@@ -361,6 +364,108 @@ Emulator-only; see `docs/CURRICULUM_ARCHITECTURE.md` and `docs/PHASE_05B_REPORT.
   archive guards, audit, unpublished exposure); browser drive 7/7. Totals: 93 unit,
   94 emulator tests. Screenshots in `docs/screenshots/phase5b/`.
 
+## 4k. Phase 5B.1A system audit (read-only, 2026-12-12)
+
+No implementation, migration, deployment, billing, commit or push. Five audit/planning documents
+were added; `HANDOVER.md` and this file were updated. See:
+
+- `docs/SYSTEM_AUDIT.md` — state, evidence, findings register, Super Admin root cause.
+- `docs/ROUTE_INVENTORY.md` — every route, guard and permission.
+- `docs/INTERACTION_AUDIT.md` — classified navigation/interaction inventory and recommended journeys.
+- `docs/FIREBASE_ARCHITECTURE_REVIEW.md` — options A–D, recommendation, Flutter implications.
+- `docs/STABILIZATION_PLAN.md` — prioritized P0–P3 tasks and the `D:\GyaniChacha\emulator-data`
+  persistence workflow.
+
+**Verified this pass:** `npm run lint` ✓, `npm run typecheck` ✓, `npm run test` ✓ (10 files,
+93 tests). `npm run test:firebase` (last recorded 94/94) and `npm run build` were not re-run: no
+emulators were running and heavy runs were out of scope. A bootstrap probe with emulators stopped
+exited 1 with "No emulator user…" and wrote nothing.
+
+**Primary findings:** emulator state loss destroys admin identities (no import/export persistence;
+reset deletes `@example.test` users); seeded `admin@example.test` is role `admin`, not `super-admin`;
+admin overview refetches continuously; post-login routing is role-blind with no admin entry point;
+admin/dashboard/onboarding/profile show guardian-consent copy to staff, creating loops; editor/
+reviewer can enter the admin shell but Overview/Users/Audit deny them; parent dashboard and verify
+page have permanent error states; public/account copy is stale; mobile/collapsed admin navigation
+has accessibility gaps; rules only recognize the `admin` claim.
+
+**Recommendation:** persist emulator data now (Option A); keep real Auth/Firestore + local Next
+backend (Option B) as a read-only spike only; plan deployed Functions on Blaze (Option C) when remote
+multi-device testing is approved; reject an external backend (Option D). Flutter should use the
+Firebase-native Option C shape. Do not start Phase 5C or deploy/bill without owner approval.
+
+## 4l. Phase 5B.1B persistent emulator storage & admin recovery (2026-12-12)
+
+Owner-approved stabilization pass fixing **F-02, F-06 and F-07 only** from
+`docs/SYSTEM_AUDIT.md`. No roadmap advancement, cloud resource, deployment, billing, commit or push.
+See `docs/PHASE_05B1B_REPORT.md`.
+
+### Persistence
+
+- New launcher `scripts/emulator-data.mjs` + `scripts/lib/emulator-data.mjs`. Default data root
+  `D:\GyaniChacha\emulator-data` with `current/`, `snapshots/` and `quarantine/`; override via
+  `GYANICHACHA_EMULATOR_DATA_DIR` (env or `.env.local`); disk guard
+  `GYANICHACHA_EMULATOR_MIN_FREE_MB` (default 2048).
+- The launcher refuses a data path inside the Git working tree, locks every operation to
+  `demo-gyanichacha`, refuses cloud-dev, reports occupied ports with PIDs, builds Functions, imports
+  the last valid export, exports `current/` on graceful shutdown and validates the result.
+- Invalid exports are quarantined (never deleted); the newest valid snapshot is restored. Empty
+  `current/` is treated as a clean first start, not corruption. The launcher never seeds or resets.
+- Snapshots are timestamped and validated before success. Automatic rotation keeps five and only
+  removes `auto` snapshots; manual/protected/quarantined snapshots are never removed. Failed
+  snapshots leave the previous good data untouched.
+- `firebase:reset` now requires an explicit `--yes` and does not modify saved exports.
+
+### Commands and diagnostics
+
+- `firebase:emulators` (persistent, builds Functions), `firebase:emulators:fresh`,
+  `firebase:backup`, `firebase:restore`, `firebase:doctor`, `admin:doctor -- --email <email>`.
+- `scripts/bootstrap-admin.ts` now preflights Auth/Firestore/Functions, distinguishes unreachable
+  emulators from a genuinely missing identity, refuses learner/parent conversion and non-active
+  accounts, verifies the custom claim write and reports permission-update failures separately.
+- `scripts/admin-doctor.ts` is read-only: identity/UID, verification, disabled state, `users/{uid}`,
+  stored role/kind/status, custom claim, mismatches. It prints no passwords or tokens.
+- `scripts/check-test-ports.mjs` makes `test:firebase` refuse while the persistent suite holds ports;
+  isolated tests always use their own in-memory suite and never import/export persistent data.
+
+### Verification drill (2026-12-12)
+
+| Step                    | Observed                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Clean first start       | Built Functions, created layout on D:, started empty (no import), all ports ready                                         |
+| Synthetic admin         | `drill.admin@example.test`, UID `svTHkuyE9mSLwy3J9eFrwUJ6QrYi`, verified email                                            |
+| Doctor before bootstrap | Identity found, `users` MISSING, claim none, verdict NOT READY (exit 1)                                                   |
+| Bootstrap               | Promoted to `super-admin`; doctor then READY, claim + stored role agree                                                   |
+| Idempotency             | Second bootstrap re-applied the role, no duplicate/conflict, exit 0                                                       |
+| Curriculum record       | Created `boards/drill_board_5b1b` (`DRILL`, `draft`)                                                                      |
+| Manual backup           | `2026-12-12T05-33-17-711Z-drill-manual`, verified, count 1 manual                                                         |
+| Restart                 | Imported `current/`; UID, role, claim, `users` doc and `boards/drill_board_5b1b` preserved                                |
+| Corrupt export          | Invalid metadata quarantined as `2026-12-12T05-35-04-946Z-invalid-export`; restored newest valid snapshot; data preserved |
+| Learner conversion      | Bootstrap refused `adult-learner` account (exit 1), no write                                                              |
+| Live target             | Bootstrap refused `gyanichacha-913e9` (exit 1, demo-only message)                                                         |
+| Repo-internal data dir  | Launcher refused a path inside the working tree (exit 1)                                                                  |
+| Tests while suite up    | `test:firebase` refused, listing occupied ports + PIDs (exit 1)                                                           |
+
+Graceful interactive `Ctrl+C` triggers `--export-on-exit`; however, an externally sent `SIGINT`
+(verified experimentally), `taskkill`, a closed terminal or power loss terminates without the
+export. Automated delivery of a console `Ctrl+C` to a background process on Windows is not reliable,
+so the drill used `firebase:backup` (verified snapshot + `current/` refresh) before stopping and
+then confirmed restart import and client sign-in. Documented in `EMULATOR_GUIDE.md`.
+
+### Verification results
+
+- `npm run lint` ✓, `npm run typecheck` ✓ (root + Functions).
+- `npm run test` ✓ — 10 files, 93 tests.
+- `npm run test:firebase` — latest full run: **92 passed / 2 timeout failures (94 total)**;
+  targeted reruns: curriculum 10/10, onboarding 7/8 (one marginal 30s timeout, calls completed).
+  No assertion failures; see KNOWN_ISSUES #38.
+- `npm run build` ✓ — Next.js 16.5.1 production build (95 static pages).
+- `firebase:doctor` ✓ clean start/ready, invalid export detected/quarantined, backup count correct.
+- `admin:doctor` ✓ distinguishes unreachable emulators, missing identity, missing profile, ready.
+
+Not done: F-15 (admin retry states) and the P1 role-routing work remain open and were outside the
+approved scope.
+
 ### Phase 3 tests
 
 - 30 new unit tests: theme presentation distinctness, English/Hindi message parity, synthetic
@@ -445,48 +550,56 @@ implemented and must not be reported as passing.
 
 Run on 2026-12-10 (Phase 3) and 2026-12-11 (Phase 3.1 rows marked †) in the project workspace.
 
-| Command                              | Result | Notes                                                                |
-| ------------------------------------ | ------ | -------------------------------------------------------------------- |
-| `npm run lint`                       | Passed | ESLint 10, no errors or warnings (Phase 3 re-run)                    |
-| `npm run typecheck`                  | Passed | Root and Functions strict TypeScript                                 |
-| `npm run test`                       | Passed | 5 files, 65 tests (35 Phase 1 + 30 Phase 3)                          |
-| `npm run test:firebase`              | Passed | 4 files, 36 tests against running emulators*                         |
-| `npm run functions:build`            | Passed | `functions/src` compiled to `functions/lib`                          |
-| `npm run build`                      | Passed | Localized `/en`, `/hi`, previews, `robots.txt`, `sitemap.xml`        |
-| `npm run format:check`               | Passed | Prettier applied to Phase 3 sources and tests                        |
-| `npm run test:overflow` †            | Passed | 84 checks (12 routes × 7 widths, EN+HI), 0 overflow, prod build      |
-| `npm run screenshots` †              | Passed | 13 PNGs in `docs/screenshots/phase3-refined/`, all routes ok         |
-| `npm run test` †                     | Passed | 65 tests (unchanged count; i18n parity covers new keys)              |
-| Cloud-dev probe †                    | Passed | Auth/Firestore init ok; read permission-denied (expected)            |
-| Emulator probe †                     | Passed | Request succeeded against seeded emulator data                       |
-| `npm run test` (4B.1) †              | Passed | 71 tests (65 + 6 mode-resolution)                                    |
-| `npm run test:firebase:run` (4B.1) † | Passed | 37 tests (36 + 1 cloud-dev guard refusal)                            |
-| Prod `/en/dev/firebase` †            | 404    | Diagnostics route correctly unavailable in production                |
-| `npm run test` (4B.2) †              | Passed | 76 tests (71 + 5 auth error/policy)                                  |
-| `npm run test:firebase:run` (4B.2) † | Passed | 44 tests (37 + 7 Auth Emulator integration)                          |
-| Browser auth drive †                 | Passed | 15/15 checks incl. Google popup + verification link                  |
-| Cloud auth refusal †                 | Passed | Notice + refusal in cloud-dev; no account created                    |
-| Auth overflow †                      | Passed | 21/21 route×width checks, 0 overflow                                 |
-| `npm run test` (4B.3) †              | Passed | 83 tests (76 + 5 consent state-machine + 2 emulator-guard)           |
-| `npm run test:firebase:run` (4B.3) † | Passed | 60 tests (44 + 10 provisioning + 6 consent rules)                    |
-| Browser parent drive †               | Passed | 9/9 checks incl. grant/withdraw + mobile/HI overflow 0               |
-| `npm run test` (4B.4) †              | Passed | 88 tests (83 + 5 onboarding config)                                  |
-| `npm run test:firebase:run` (4B.4) † | Passed | 68 tests (60 + 8 onboarding integration)                             |
-| Browser onboarding drive †           | Passed | 4/4 checks incl. theme resolution + overflow 0 @320                  |
-| `npm run test` (4B.5) †              | Passed | 89 tests (88 + 1 server theme/availability parity)                   |
-| `npm run test:firebase:run` (4B.5) † | Passed | 74 tests (68 + 6 dashboard integration)                              |
-| Browser dashboard drive †            | Passed | 14/14 checks incl. 4 themes + withdrawal-on-refetch                  |
-| `npm run test:firebase:run` (4B.6) † | Passed | 75 tests (74 + 1 self-create regression)                             |
-| Browser regression (4B.6) †          | Passed | auth 15/15 · parent 9/9 · onboarding 4/4 · dashboard 14/14 · cloud ✓ |
-| `npm audit --omit=dev` †             | Passed | 0 vulnerabilities (root + Functions); dev-tree 14 documented         |
-| `npm run test` (5A) †                | Passed | 93 tests (89 + 4 permission-model)                                   |
-| `npm run test:firebase:run` (5A) †   | Passed | 84 tests (75 + 9 admin integration)                                  |
-| Browser admin drive †                | Passed | 8/8 checks incl. CLI bootstrap + live-refusal, student denial        |
-| `npm run test:firebase:run` (5B) †   | Passed | 94 tests (84 + 10 curriculum integration/rules)                      |
-| Browser curriculum drive †           | Passed | 7/7 checks incl. editor writes + 4 created records via UI            |
-| Development smoke test               | Passed | `/en`, `/hi`, previews, class 99 (404), robots/sitemap OK            |
-| Production smoke test                | Passed | `/` returned HTTP 200; `/dev/firebase` returned HTTP 404             |
-| Emulator seed/reset                  | Passed | Seed and reset both executed; re-seed after reset succeeded          |
+| Command                              | Result | Notes                                                                                                                                        |
+| ------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`                       | Passed | ESLint 10, no errors or warnings (Phase 3 re-run)                                                                                            |
+| `npm run typecheck`                  | Passed | Root and Functions strict TypeScript                                                                                                         |
+| `npm run test`                       | Passed | 5 files, 65 tests (35 Phase 1 + 30 Phase 3)                                                                                                  |
+| `npm run test:firebase`              | Passed | 4 files, 36 tests against running emulators*                                                                                                 |
+| `npm run functions:build`            | Passed | `functions/src` compiled to `functions/lib`                                                                                                  |
+| `npm run build`                      | Passed | Localized `/en`, `/hi`, previews, `robots.txt`, `sitemap.xml`                                                                                |
+| `npm run format:check`               | Passed | Prettier applied to Phase 3 sources and tests                                                                                                |
+| `npm run test:overflow` †            | Passed | 84 checks (12 routes × 7 widths, EN+HI), 0 overflow, prod build                                                                              |
+| `npm run screenshots` †              | Passed | 13 PNGs in `docs/screenshots/phase3-refined/`, all routes ok                                                                                 |
+| `npm run test` †                     | Passed | 65 tests (unchanged count; i18n parity covers new keys)                                                                                      |
+| Cloud-dev probe †                    | Passed | Auth/Firestore init ok; read permission-denied (expected)                                                                                    |
+| Emulator probe †                     | Passed | Request succeeded against seeded emulator data                                                                                               |
+| `npm run test` (4B.1) †              | Passed | 71 tests (65 + 6 mode-resolution)                                                                                                            |
+| `npm run test:firebase:run` (4B.1) † | Passed | 37 tests (36 + 1 cloud-dev guard refusal)                                                                                                    |
+| Prod `/en/dev/firebase` †            | 404    | Diagnostics route correctly unavailable in production                                                                                        |
+| `npm run test` (4B.2) †              | Passed | 76 tests (71 + 5 auth error/policy)                                                                                                          |
+| `npm run test:firebase:run` (4B.2) † | Passed | 44 tests (37 + 7 Auth Emulator integration)                                                                                                  |
+| Browser auth drive †                 | Passed | 15/15 checks incl. Google popup + verification link                                                                                          |
+| Cloud auth refusal †                 | Passed | Notice + refusal in cloud-dev; no account created                                                                                            |
+| Auth overflow †                      | Passed | 21/21 route×width checks, 0 overflow                                                                                                         |
+| `npm run test` (4B.3) †              | Passed | 83 tests (76 + 5 consent state-machine + 2 emulator-guard)                                                                                   |
+| `npm run test:firebase:run` (4B.3) † | Passed | 60 tests (44 + 10 provisioning + 6 consent rules)                                                                                            |
+| Browser parent drive †               | Passed | 9/9 checks incl. grant/withdraw + mobile/HI overflow 0                                                                                       |
+| `npm run test` (4B.4) †              | Passed | 88 tests (83 + 5 onboarding config)                                                                                                          |
+| `npm run test:firebase:run` (4B.4) † | Passed | 68 tests (60 + 8 onboarding integration)                                                                                                     |
+| Browser onboarding drive †           | Passed | 4/4 checks incl. theme resolution + overflow 0 @320                                                                                          |
+| `npm run test` (4B.5) †              | Passed | 89 tests (88 + 1 server theme/availability parity)                                                                                           |
+| `npm run test:firebase:run` (4B.5) † | Passed | 74 tests (68 + 6 dashboard integration)                                                                                                      |
+| Browser dashboard drive †            | Passed | 14/14 checks incl. 4 themes + withdrawal-on-refetch                                                                                          |
+| `npm run test:firebase:run` (4B.6) † | Passed | 75 tests (74 + 1 self-create regression)                                                                                                     |
+| Browser regression (4B.6) †          | Passed | auth 15/15 · parent 9/9 · onboarding 4/4 · dashboard 14/14 · cloud ✓                                                                         |
+| `npm audit --omit=dev` †             | Passed | 0 vulnerabilities (root + Functions); dev-tree 14 documented                                                                                 |
+| `npm run test` (5A) †                | Passed | 93 tests (89 + 4 permission-model)                                                                                                           |
+| `npm run test:firebase:run` (5A) †   | Passed | 84 tests (75 + 9 admin integration)                                                                                                          |
+| Browser admin drive †                | Passed | 8/8 checks incl. CLI bootstrap + live-refusal, student denial                                                                                |
+| `npm run test:firebase:run` (5B) †   | Passed | 94 tests (84 + 10 curriculum integration/rules)                                                                                              |
+| Browser curriculum drive †           | Passed | 7/7 checks incl. editor writes + 4 created records via UI                                                                                    |
+| `npm run test` (5B.1B) †             | Passed | 10 files, 93 tests (unchanged suite)                                                                                                         |
+| `npm run test:firebase` (5B.1B) †    | 92/94  | 2 timeout failures, 0 assertion failures; targeted reruns: curriculum 10/10, onboarding 7/8; port guard refuses while persistent suite is up |
+| `npm run build` (5B.1B) †            | Passed | Next.js 16.5.1 production build, 95 static pages                                                                                             |
+| `firebase:doctor` (5B.1B) †          | Passed | Clean start, disk/ports/build, invalid-export quarantine, snapshots                                                                          |
+| `admin:doctor` (5B.1B) †             | Passed | READY after bootstrap; connectivity vs missing identity separated                                                                            |
+| Emulator restart drill (5B.1B) †     | Passed | UID/role/claim/`users` doc + `boards/drill_board_5b1b` preserved                                                                             |
+| Live-project & data-dir guards †     | Passed | Both refused with exit 1; no write, no export inside the repo                                                                                |
+| Disposable test-suite conflict †     | Passed | Launcher and `test:firebase` reported occupied ports + PIDs                                                                                  |
+| Development smoke test               | Passed | `/en`, `/hi`, previews, class 99 (404), robots/sitemap OK                                                                                    |
+| Production smoke test                | Passed | `/` returned HTTP 200; `/dev/firebase` returned HTTP 404                                                                                     |
+| Emulator seed/reset                  | Passed | Seed and reset both executed; re-seed after reset succeeded                                                                                  |
 
 \* `npm run test:firebase` (`emulators:exec`) cannot start a second emulator set while emulators
 are already running on ports 4000/5001/8080/9099/9199; the suite was therefore run with

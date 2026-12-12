@@ -1,6 +1,6 @@
 # Known Issues and Limitations
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-12
 
 This file records real limitations. It is not a wish list. Resolved items should be removed or marked
 resolved with a date.
@@ -52,8 +52,9 @@ correctly return permission-denied until rules are deployed. The schema in
 [`DATABASE_SCHEMA.md`](DATABASE_SCHEMA.md) remains a proposed design; rules/indexes are
 emulator-tested only.
 
-**Impact:** The app has no persistent cloud data path yet. Emulator data is lost when the suite
-stops, and no production security posture has been verified.
+**Impact:** The app has no persistent cloud data path yet. Emulator data now persists across
+graceful restarts in `D:\GyaniChacha\emulator-data` (Phase 5B.1B), but an abrupt shutdown can lose
+changes since the last export, and no production security posture has been verified.
 
 **Mitigation:** Keep development emulator-first by default. Before production, review and deploy
 rules/indexes with explicit owner approval, re-run tests against a staging project and review
@@ -77,11 +78,12 @@ icons; no shadcn/ui, Lucide or Framer Motion). Final owner approval of brand val
 
 ### 22. `test:firebase` needs free emulator ports — Low
 
-`npm run test:firebase` uses `emulators:exec`, which fails with "port taken" while an emulator set
-is already running (e.g. Emulator UI on 4000). In that situation run `npm run test:firebase:run`
-with `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, `FIREBASE_STORAGE_EMULATOR_HOST`,
-`STORAGE_EMULATOR_HOST`, `FUNCTIONS_EMULATOR_HOST` and `GCLOUD_PROJECT=demo-gyanichacha` set. All
-36 tests passed this way on 2026-12-10.
+`npm run test:firebase` uses `emulators:exec`, which cannot start while an emulator set is already
+running (e.g. the persistent suite on 4000/4400/5001/8080/9099/9199). Since Phase 5B.1B the command
+preflights the ports with `scripts/check-test-ports.mjs`, prints the occupied ports and PIDs, and
+refuses with the instruction to stop the persistent suite first. It never imports or exports
+persistent data. After stopping the persistent suite, re-run `npm run test:firebase`; the isolated
+suite (and all 94 tests) then run in memory.
 
 ### 23. Dev-mode screenshots may show the Next.js dev indicator — Informational
 
@@ -296,7 +298,44 @@ students; onboarding/dashboards still read static config. Chapter/topic/resource
 management and any publishing workflow are later subphases. Search filters apply within
 the fetched page (bounded), documented in `CURRICULUM_ARCHITECTURE.md`.
 
+### 38. Emulator integration tests can exceed per-test timeouts on this workstation — Low/Operational (observed Phase 5B.1B)
+
+The `test:firebase` suite is slow on this machine: individual tests routinely take 10–60s and a
+full run takes ~10 minutes. On 2026-12-12 the latest full run finished **92/94 passed, 2 timeout
+failures, 0 assertion failures** (180s curriculum archive test; 30s onboarding consent test).
+Targeted reruns on fresh isolated suites: `curriculum.integration.test.ts` **10/10 passed**;
+`onboarding.integration.test.ts` **7/8 passed** (the consent test exceeded the default 30s timeout
+although every callable call completed; the same test passed at 27.9s inside the combined run).
+Intermittent `functions:` "Failed to load function" cold-start errors also appear under load.
+
+**Impact:** A single full-suite run cannot currently be reported as 94/94. Phase 5B.1B changed no
+`functions/` or `tests/` code, so this is pre-existing timing sensitivity, not a regression from the
+persistence work.
+
+**Mitigation:** Run targeted files when diagnosing; consider raising specific per-test timeouts or
+warming Functions before the suite in a later approved test-hardening pass. Until a clean 94/94 run
+is observed, report emulator results with exact pass/fail counts.
+
+## Findings tracker — Phase 5B.1B (2026-12-12)
+
+Approved scope was limited to F-02, F-06 and F-07 from `docs/SYSTEM_AUDIT.md`. Everything else in
+that register remains open.
+
+| Finding                                                            | Status              | Evidence                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-02 — emulator state/stdin identity loss                          | **Resolved**        | Persistent launcher, validated import/export, snapshots, quarantine; restart drill preserved UID/role/claim/`users` doc and a Firestore record |
+| F-06 — bootstrap conflates missing user with unreachable emulators | **Resolved**        | `admin:doctor` plus bootstrap preflight/classification; emulator-down run says "unavailable … not a missing-user error" (exit 1)               |
+| F-07 — `firebase:emulators` did not build Functions                | **Resolved**        | Launcher runs `functions:build` before start; verified in every drill start                                                                    |
+| F-15 — admin error states lack retry                               | Open (not approved) | Listed in `SYSTEM_AUDIT.md` §5 (F-01…F-16); outside the approved 5B.1B scope, not implemented                                                  |
+
+F-15 is present in the audit register even though it was not part of the stabilization P0 scope
+approved for this pass. It must not be reported as fixed.
+
 ## Resolved during Phase 5B
+
+- **F-02 / F-06 / F-07 (5B.1B)** — persistent emulator storage, admin doctor/bootstrap diagnostics
+  and Functions build-before-start. Verified by a full restart drill on 2026-12-12; see
+  `docs/PHASE_05B1B_REPORT.md`.
 
 - **Curriculum writes** — permission-scoped, transactional CRUD-lite with duplicate/
   dependency guards proven by integration + browser tests; seeded records untouched.

@@ -173,7 +173,9 @@ Then open <http://localhost:3001> (`npm run dev:local -p 3001` via `dev-mode`, o
 with `-p 3001`). Local emulator values live in `.env.local` (templates: `.env.example`,
 `.env.emulator.example`); live cloud-dev values live in the git-ignored `.env.cloud.local`
 (template `.env.cloud.example`, start with `npm run dev:cloud`). Never run both modes at once.
-Emulator data is in memory and is lost when the suite stops.
+Emulator data persists outside Git in `D:\GyaniChacha\emulator-data` (override with
+`GYANICHACHA_EMULATOR_DATA_DIR`) and is imported on start / exported on graceful stop; see
+`docs/EMULATOR_GUIDE.md`.
 
 Validation:
 

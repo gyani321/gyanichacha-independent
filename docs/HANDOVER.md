@@ -1,10 +1,66 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-11 (Phase 5B complete)
+**Last updated:** 2026-12-12 (Phase 5B.1B persistence and admin recovery complete)
 **Current phase:** Phase 5B — curriculum structure management **complete**
 (`docs/PHASE_05B_REPORT.md`, `docs/CURRICULUM_ARCHITECTURE.md`). Emulator-only; boards,
 grade configs, streams, subjects, curricula manageable by super-admin/editor. No
 chapters/topics/content yet. Do not start Phase 5C.
+
+Phase 5B.1B (2026-12-12) fixed audit findings **F-02, F-06 and F-07** only: persistent emulator
+storage outside Git, validated snapshots/quarantine, build-before-start, `admin:doctor`, hardened
+bootstrap diagnostics, explicit `--yes` reset and an isolated-test port guard. Verified by a full
+emulator restart drill (identity/role/claim/record preserved). See
+`docs/PHASE_05B1B_REPORT.md`. No roadmap advancement, commit or push.
+
+## Phase 5B.1B status (2026-12-12) — complete (stabilization only)
+
+- **Persistence:** `npm run firebase:emulators` now runs `scripts/emulator-data.mjs` against
+  `D:\GyaniChacha\emulator-data` (`current/`, `snapshots/`, `quarantine/`; override
+  `GYANICHACHA_EMULATOR_DATA_DIR`). It builds Functions, validates/imports the last export, exports
+  on graceful exit and restores the newest valid snapshot when `current/` is corrupt. The project is
+  locked to `demo-gyanichacha`; data inside the Git tree is refused.
+- **Commands:** `firebase:backup`, `firebase:restore`, `firebase:doctor`, `firebase:emulators:fresh`,
+  `admin:doctor -- --email <email>`, and `firebase:reset -- --yes`. Automatic snapshots rotate to
+  five; manual/protected/quarantined snapshots are never deleted.
+- **Admin recovery:** bootstrap preflights Auth/Firestore/Functions and separates unreachable
+  emulators from a missing identity; it refuses learner/parent conversion and non-active accounts,
+  and verifies the claim write. `admin:doctor` is read-only and explains role/claim/doc mismatches.
+- **Verified:** restart drill preserved UID `svTHkuyE9mSLwy3J9eFrwUJ6QrYi`, `super-admin` role/claim,
+  `users` doc and `boards/drill_board_5b1b`; corrupt metadata was quarantined and recovered;
+  live-project and repo-internal paths were refused; lint ✓ typecheck ✓ unit 93/93 ✓ build ✓;
+  emulator suite latest full run 92/94 (2 timeouts, targeted reruns curriculum 10/10, onboarding 7/8 —
+  see KNOWN_ISSUES #38); client sign-in after restart verified (UID + `super-admin` claim).
+  build ✓.
+- **Open:** F-15 and role-aware routing/interaction findings are still open. Automated Windows
+  console `Ctrl+C` delivery is unreliable; take `firebase:backup` snapshots at milestones.
+
+Phase 5B.1A (2026-12-12) was a **read-only system audit and stabilization planning pass**.
+No implementation, migration, deployment, billing, commit or push was performed. New
+documents: `docs/SYSTEM_AUDIT.md`, `docs/ROUTE_INVENTORY.md`, `docs/INTERACTION_AUDIT.md`,
+`docs/FIREBASE_ARCHITECTURE_REVIEW.md`, `docs/STABILIZATION_PLAN.md`.
+
+## Phase 5B.1A audit status (2026-12-12) — complete (read-only)
+
+- **State:** working tree clean at start/end (docs only), branch `main`, latest commit
+  `ea5f5fb`; emulators were not running and `D:\GyaniChacha\emulator-data` did not exist.
+- **Verified this pass:** `npm run lint` ✓, `npm run typecheck` ✓, `npm run test` ✓ (93
+  tests). `test:firebase` (last recorded 94/94) and `npm run build` were **not** re-run
+  because no emulator session was active and heavy runs were out of scope.
+- **Super Admin root cause (primary):** emulator state loss — no import/export persistence,
+  reset deletes `@example.test` users and seeded collections, and the bootstrap CLI cannot
+  recreate a deleted Auth identity. Secondary causes: seeded `admin@example.test` is role
+  `admin` (not super-admin; no `content.write`), stale browser sessions after restart, a
+  misleading "No emulator user" message when emulators are down, and Functions not built
+  on a fresh clone.
+- **High findings:** admin overview refetch loop (`useAdminLoader`); role-blind post-login
+  routing with no admin entry point; admin/dashboard/onboarding consent loops for staff;
+  editor/reviewer landing on unauthorized admin pages.
+- **Recommended architecture:** persist emulator data now (Option A); keep real
+  Auth/Firestore + local Next backend (Option B) as a read-only spike only; plan deployed
+  Functions on Blaze (Option C) for the first approved remote/multi-device milestone; reject
+  an external backend (Option D). Flutter should target the Firebase-native Option C shape.
+- **Next:** owner approval for the stabilization P0 tasks in `docs/STABILIZATION_PLAN.md`.
+  Do not start Phase 5C, deploy, enable billing, or commit/push without explicit approval.
 
 ## Phase 5B status (2026-12-11) — complete
 
@@ -181,13 +237,16 @@ chapters/topics/content yet. Do not start Phase 5C.
 
 ## Next implementation step
 
-Owner decisions: (a) Phase 5C scope (chapters/topics/resources); (b) commit/push 5A+5B
-changes (owner handles git; tree currently uncommitted); (c) cloud path per
-`docs/CLOUD_DEPLOYMENT_PLAN.md`; (d) real guardian-verification + legal review before any
-minor onboarding; (e) session-revocation/cache/deletion design. Do not start 5C without
-approval. Day-to-day: emulator is the default (`npm run dev:local`); admin at `/en/admin`
-after `npm run admin:bootstrap`. Re-checks: `npm run lint`, `npm run typecheck`,
-`npm run test`, `npm run test:firebase:run` (emulator env vars), `npm run build`,
+Owner decisions: (a) Phase 5C scope (chapters/topics/resources); (b) commit/push 5A+5B and 5B.1B
+changes (owner handles git; tree currently uncommitted); (c) approve the next stabilization batch
+(role-aware routing, F-15 retry states) before any new feature; (d) cloud path per
+`docs/CLOUD_DEPLOYMENT_PLAN.md`; (e) real guardian-verification + legal review before any
+minor onboarding; (f) session-revocation/cache/deletion design. Do not start 5C without approval.
+Day-to-day: emulator is the default — `npm run firebase:emulators` (persistent, builds Functions),
+then `npm run dev:local`; admin at `/en/admin` after `npm run admin:doctor` +
+`npm run admin:bootstrap`. Take `npm run firebase:backup -- --label <milestone>` before risky work
+and stop with `Ctrl+C`, waiting for the export. Re-checks: `npm run lint`, `npm run typecheck`,
+`npm run test`, `npm run test:firebase` (stop the persistent suite first), `npm run build`,
 `node scripts/curriculum-check.mjs http://localhost:3001`.
 
 ## Constraints reminder

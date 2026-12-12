@@ -550,3 +550,26 @@ production build with reduced-motion emulation.
 
 **Consequences:** Overflow regressions are measurable at each phase review. The scripts need a
 running server and a local browser and stay outside `npm run validate` (KNOWN_ISSUES #27).
+
+## ADR-033 - Emulator data persists outside Git with validated exports and protected snapshots
+
+**Date:** 2026-12-12
+**Status:** Accepted
+
+**Context:** Phase 5B.1A found that restarting the emulator suite destroyed administrator
+identities, roles and `users` documents (F-02), because the suite ran entirely in memory and the
+bootstrap can only promote an existing Auth user. Recovery required re-registering accounts.
+
+**Decision:** Run the emulator suite through `scripts/emulator-data.mjs`, which stores exports at
+`D:\GyaniChacha\emulator-data` (override `GYANICHACHA_EMULATOR_DATA_DIR`) with `current/`,
+`snapshots/` and `quarantine/`. Startup checks disk space, refuses paths inside the Git working
+tree, locks the project to `demo-gyanichacha`, detects occupied ports, builds Functions, validates
+and imports `current/`, and exports on graceful shutdown. Invalid exports are quarantined (never
+deleted) and the newest valid snapshot is restored. Automatic snapshots rotate (max five); manual
+and protected snapshots are never deleted. Isolated tests keep their own in-memory suite and refuse
+to start while the persistent suite holds the standard ports. Startup never seeds or resets.
+
+**Consequences:** Administrator identities survive restarts. An abrupt kill or power loss can still
+lose changes since the last export, so manual `firebase:backup` snapshots are required at
+milestones. Emulator exports remain sensitive synthetic artefacts and must never be committed or
+uploaded. The project lock means the persistence CLI cannot be pointed at a live project.

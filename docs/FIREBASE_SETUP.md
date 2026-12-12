@@ -60,8 +60,14 @@ functions/
   src/types/                  Functions-local role types
 
 scripts/
+  emulator-data.mjs           Persistent start/backup/restore/doctor CLI
   seed-emulator.ts            Idempotent synthetic seed
-  reset-emulator.ts           Emulator-only data reset
+  reset-emulator.ts           Emulator-only data reset (requires --yes)
+  bootstrap-admin.ts          Verified synthetic administrator bootstrap
+  admin-doctor.ts             Read-only admin identity/role/claim diagnostic
+  check-test-ports.mjs        Refuses isolated tests while emulators are up
+  lib/emulator-data.mjs       Persistence paths, validation, snapshots, ports
+  lib/admin-diagnostics.ts    Connectivity probes and precise admin failures
   lib/emulator-guard.ts       Refuses unsafe environments
   lib/seed-data.ts            Deterministic seed documents
 
@@ -181,16 +187,27 @@ Authentication, authorization, rules or validation.
 ## 8. Local commands
 
 ```bash
-npm run firebase:emulators   # start Auth, Firestore, Functions, Storage and UI
-npm run firebase:seed        # seed synthetic users and curriculum (emulator only)
-npm run firebase:reset       # clear seeded Firestore data and demo Auth users (emulator only)
-npm run test:firebase        # build functions, start emulators, run emulator tests
-npm run functions:build      # compile functions/src to functions/lib
-npm run dev:local            # emulator mode on port 3001 (safe default; .env.local)
-npm run dev:cloud            # cloud-dev mode on port 3001 (.env.cloud.local; never with dev:local)
-npm run dev                  # plain Next.js dev (uses .env.local as-is)
-npm run test:overflow        # browser layout-overflow checks (needs a running server)
+npm run firebase:emulators        # build Functions, import last export, start, export on exit
+npm run firebase:emulators -- --fresh  # start empty (preserves the old export as a snapshot)
+npm run firebase:backup           # validated timestamped snapshot from the running suite
+npm run firebase:restore          # put the newest valid snapshot into current/
+npm run firebase:doctor           # read-only ports/project/Functions/persistence report
+npm run firebase:seed             # seed synthetic users and curriculum (emulator only)
+npm run firebase:reset -- --yes   # clear seeded Firestore data and demo Auth users
+npm run admin:doctor -- --email <email>   # read-only admin identity/role/claim diagnostic
+npm run admin:bootstrap -- --email <email> --role super-admin
+npm run test:firebase             # isolated in-memory emulators + emulator tests
+npm run functions:build           # compile functions/src to functions/lib
+npm run dev:local                 # emulator mode on port 3001 (safe default; .env.local)
+npm run dev:cloud                 # cloud-dev mode on port 3001 (.env.cloud.local; never with dev:local)
+npm run dev                       # plain Next.js dev (uses .env.local as-is)
+npm run test:overflow             # browser layout-overflow checks (needs a running server)
 ```
+
+Persistent data lives outside Git (`D:\GyaniChacha\emulator-data` by default; override with
+`GYANICHACHA_EMULATOR_DATA_DIR`). `npm run test:firebase` refuses to start while the persistent
+suite holds the standard ports, because it always uses its own in-memory suite and must never touch
+the persistent export. Stop the persistent suite before running it.
 
 Seed/reset refuse to run unless the verified demo emulator environment is present (loopback
 hosts + `demo-gyanichacha`); cloud-dev flags are refused explicitly. There is no cloud
@@ -272,7 +289,9 @@ or student data. Screenshots: `docs/screenshots/phase4b1/`.
 - Cloud Storage and Cloud Functions are deferred in cloud-dev mode (accessors throw a clear
   deferred error); do not add features that require them until their phase is approved.
 - Analytics measurementId exists at project level but collection is never initialized in code.
-- Emulator data is in memory and is lost when the emulator suite stops.
+- Emulator data persists in `D:\GyaniChacha\emulator-data` (current export, snapshots and
+  quarantine) across graceful restarts since Phase 5B.1B. An abrupt kill or power loss can still lose
+  changes made since the last successful export; take manual backups at milestones.
 - Storage reset does not delete objects; the reset script only clears Firestore and demo Auth users.
 - Parent/teacher access to private Storage requires server-generated signed URLs, which are not built.
 - Upload validation (type, size, malware scanning) is not built because uploads are denied.
