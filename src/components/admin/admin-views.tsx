@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,32 +14,92 @@ import {
   type AdminOverview,
   type AdminUserRow,
 } from "@/services/accounts/admin-service";
+import { getCmsOverview } from "@/services/cms/cms-service";
+import { getFirebaseCapabilities, getEnvironmentBadgeKind } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 
-function useAdminLoader<T>(loader: () => Promise<T>) {
+import { createLatestRequestGuard } from "./latest-request-guard";
+
+/**
+ * Loads admin data exactly once per mount (F-01). The loader identity is
+ * kept in a ref, so inline loaders recreated on every render can no longer
+ * retrigger the effect in a refetch loop. `reload` re-runs explicitly
+ * (retry / after mutations); stale responses never commit.
+ */
+export function useAdminLoader<T>(loader: () => Promise<T>) {
+  const loaderRef = useRef(loader);
+  const guardRef = useRef(createLatestRequestGuard());
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Keep the latest loader in a ref (updated in an effect, never during
+  // render) so changing loader identity cannot retrigger loads.
   useEffect(() => {
+    loaderRef.current = loader;
+  });
+
+  const reload = useCallback(async () => {
+    const guard = guardRef.current;
+    const requestId = guard.begin();
+    setLoading(true);
+    setError(false);
+    try {
+      const result = await loaderRef.current();
+      if (guard.isCurrent(requestId)) {
+        setData(result);
+        setLoading(false);
+      }
+    } catch {
+      if (guard.isCurrent(requestId)) {
+        setError(true);
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const guard = guardRef.current;
     let cancelled = false;
     (async () => {
+      const requestId = guard.begin();
       try {
-        const result = await loader();
-        if (!cancelled) setData(result);
+        const result = await loaderRef.current();
+        if (!cancelled && guard.isCurrent(requestId)) {
+          setData(result);
+          setError(false);
+          setLoading(false);
+        }
       } catch {
-        if (!cancelled) setError(true);
+        if (!cancelled && guard.isCurrent(requestId)) {
+          setError(true);
+          setLoading(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
+      guard.invalidate();
     };
-  }, [loader]);
-  return { data, error };
+  }, []);
+
+  return { data, error, loading, reload };
 }
 
 export function AdminOverviewView() {
   const t = useTranslations("auth.admin.overview");
-  const { data, error } = useAdminLoader<AdminOverview>(() => getAdminOverview());
+  const { data, error, reload } = useAdminLoader<AdminOverview>(() => getAdminOverview());
 
-  if (error) return <AuthErrorAlert message={t("loadError")} />;
+  if (error) {
+    return (
+      <div className="space-y-3">
+        <AuthErrorAlert message={t("loadError")} />
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  }
   if (!data) {
     return (
       <div aria-busy="true" role="status" className="space-y-3">
@@ -72,7 +132,9 @@ export function AdminOverviewView() {
   return (
     <div className="space-y-6">
       <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-xs leading-5 text-warning">
-        {t("syntheticNotice")}
+        {getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord())) === "emulator"
+          ? t("syntheticNotice")
+          : t("cloudNotice")}
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => (
@@ -85,6 +147,7 @@ export function AdminOverviewView() {
           />
         ))}
       </div>
+      <CmsCountsSection />
       <section aria-labelledby="admin-recent-title">
         <h2 id="admin-recent-title" className="font-display text-lg font-extrabold text-ink">
           {t("recentActivity")}
@@ -111,6 +174,33 @@ export function AdminOverviewView() {
   );
 }
 
+function CmsCountsSection() {
+  const t = useTranslations("auth.admin.overview");
+  const { data } = useAdminLoader(() => getCmsOverview());
+  if (!data) return null;
+  const labels: readonly [string, string][] = [
+    ["chapters", t("cmsChapters")],
+    ["topics", t("cmsTopics")],
+    ["pendingReviews", t("cmsPendingReviews")],
+    ["approvedAwaitingPublication", t("cmsApproved")],
+    ["published", t("cmsPublished")],
+    ["pendingApplications", t("cmsPendingApplications")],
+    ["approvedContributors", t("cmsContributors")],
+  ];
+  return (
+    <section aria-labelledby="admin-cms-title">
+      <h2 id="admin-cms-title" className="font-display text-lg font-extrabold text-ink">
+        {t("cmsTitle")}
+      </h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {labels.map(([key, label]) => (
+          <StatCard key={key} label={label} value={`${data.counts[key] ?? 0}`} icon="layers" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const ROLE_FILTERS = [
   "",
   "student",
@@ -131,6 +221,7 @@ export function AdminUsersView() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -156,7 +247,7 @@ export function AdminUsersView() {
     return () => {
       cancelled = true;
     };
-  }, [role, statusFilter]);
+  }, [role, statusFilter, reloadKey]);
 
   async function loadMore() {
     if (!cursor) return;
@@ -177,6 +268,16 @@ export function AdminUsersView() {
   return (
     <div className="space-y-4">
       <AuthErrorAlert message={error ? t("loadError") : null} />
+      {error ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          {t("retry")}
+        </Button>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <label className="text-sm font-semibold text-ink-soft">
           {t("filterRole")}{" "}
@@ -254,10 +355,13 @@ export function AdminAuditView() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setLoading(true);
+      setError(false);
       try {
         const page = await listAdminAuditLogs({ limit: 20 });
         if (!cancelled) {
@@ -273,7 +377,7 @@ export function AdminAuditView() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   async function loadMore() {
     if (!cursor) return;
@@ -298,6 +402,16 @@ export function AdminAuditView() {
   return (
     <div className="space-y-4">
       <AuthErrorAlert message={error ? t("loadError") : null} />
+      {error ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          {t("retry")}
+        </Button>
+      ) : null}
       {entries.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (

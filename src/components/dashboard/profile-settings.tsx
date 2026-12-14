@@ -32,6 +32,7 @@ import {
   type AcademicProfile,
 } from "@/services/accounts/onboarding-service";
 import { cn } from "@/lib/utils";
+import { adminLandingPath, isStaffRole } from "@/lib/auth/resolve-home";
 
 interface FormState {
   boardId: BoardId;
@@ -57,10 +58,12 @@ export function ProfileSettings() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status } = useAuth();
-  const learnerId = searchParams.get("learnerId") ?? undefined;
+  const learnerIdParam = searchParams.get("learnerId");
+  const learnerId = learnerIdParam?.trim() ? learnerIdParam : undefined;
 
   const [loading, setLoading] = useState(true);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [staffRole, setStaffRole] = useState<string | null>(null);
   const [learners, setLearners] = useState<readonly GuardianLearner[] | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [saved, setSaved] = useState<AcademicProfile | null>(null);
@@ -91,12 +94,10 @@ export function ProfileSettings() {
           streamId: (academic.streamId as string | null) ?? null,
           interfaceLanguage:
             (academic.interfaceLanguage as LanguageCode) ?? (locale as LanguageCode),
-          contentLanguages:
-            (academic.contentLanguages as LanguageCode[])?.length
-              ? (academic.contentLanguages as LanguageCode[])
-              : ["en"],
-          learningPreferences:
-            (academic.learningPreferences as LearningPreferenceId[]) ?? [],
+          contentLanguages: (academic.contentLanguages as LanguageCode[])?.length
+            ? (academic.contentLanguages as LanguageCode[])
+            : ["en"],
+          learningPreferences: (academic.learningPreferences as LearningPreferenceId[]) ?? [],
         };
         setForm(next);
         setSaved({
@@ -132,6 +133,12 @@ export function ProfileSettings() {
         const { getMyAccount } = await import("@/services/accounts/account-service");
         const account = await getMyAccount();
         if (cancelled) return;
+        if (account.provisioned && isStaffRole(account.role)) {
+          setStaffRole(account.role);
+          setBlocked(t("staffBlocked"));
+          setLoading(false);
+          return;
+        }
         if (account.provisioned && account.role === "parent") {
           const dashboard = await getGuardianDashboard();
           if (cancelled) return;
@@ -152,7 +159,7 @@ export function ProfileSettings() {
     return () => {
       cancelled = true;
     };
-  }, [status, router, load, learnerId]);
+  }, [status, router, load, learnerId, t]);
 
   const majorChange =
     saved !== null &&
@@ -207,12 +214,26 @@ export function ProfileSettings() {
   if (blocked) {
     return (
       <div className="space-y-4">
-        <p role="alert" className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-sm font-semibold text-warning">
+        <p
+          role="alert"
+          className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-sm font-semibold text-warning"
+        >
           {blocked}
         </p>
-        <Link href="/onboarding" className={buttonStyles({ size: "md" })}>
-          {t("openOnboarding")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {staffRole ? (
+            <Link href={adminLandingPath(staffRole)} className={buttonStyles({ size: "md" })}>
+              {t("openAdmin")}
+            </Link>
+          ) : (
+            <Link href="/onboarding" className={buttonStyles({ size: "md" })}>
+              {t("openOnboarding")}
+            </Link>
+          )}
+          <Link href="/account" className={buttonStyles({ variant: "ghost", size: "md" })}>
+            {t("backToAccount")}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -263,7 +284,10 @@ export function ProfileSettings() {
                 type="button"
                 aria-pressed={form.boardId === board.id}
                 onClick={() => setForm((f) => (f ? { ...f, boardId: board.id } : f))}
-                className={buttonStyles({ variant: form.boardId === board.id ? "soft" : "secondary", size: "sm" })}
+                className={buttonStyles({
+                  variant: form.boardId === board.id ? "soft" : "secondary",
+                  size: "sm",
+                })}
               >
                 {board.shortName}
               </button>
@@ -336,7 +360,10 @@ export function ProfileSettings() {
                 type="button"
                 aria-pressed={form.interfaceLanguage === lang}
                 onClick={() => setForm((f) => (f ? { ...f, interfaceLanguage: lang } : f))}
-                className={buttonStyles({ variant: form.interfaceLanguage === lang ? "soft" : "secondary", size: "md" })}
+                className={buttonStyles({
+                  variant: form.interfaceLanguage === lang ? "soft" : "secondary",
+                  size: "md",
+                })}
               >
                 {lang === "en" ? "English" : "हिन्दी"}
               </button>
@@ -426,7 +453,10 @@ export function ProfileSettings() {
         </p>
 
         {confirming && majorChange ? (
-          <div role="alert" className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-sm font-semibold text-warning">
+          <div
+            role="alert"
+            className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-sm font-semibold text-warning"
+          >
             {t("majorChangeConfirm")}
           </div>
         ) : null}
@@ -435,12 +465,22 @@ export function ProfileSettings() {
           <Button
             type="submit"
             size="lg"
-            disabled={busy || form.contentLanguages.length === 0 || (isStreamRequiredGrade(form.grade) && !form.streamId)}
+            disabled={
+              busy ||
+              form.contentLanguages.length === 0 ||
+              (isStreamRequiredGrade(form.grade) && !form.streamId)
+            }
           >
             {busy ? t("saving") : confirming && majorChange ? t("confirmSave") : t("save")}
           </Button>
           {confirming ? (
-            <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={() => setConfirming(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
               {t("cancel")}
             </Button>
           ) : null}

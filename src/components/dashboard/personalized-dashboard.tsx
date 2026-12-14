@@ -33,7 +33,8 @@ export function PersonalizedDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status: authStatus, user } = useAuth();
-  const learnerId = searchParams.get("learnerId") ?? undefined;
+  const learnerIdParam = searchParams.get("learnerId");
+  const learnerId = learnerIdParam?.trim() ? learnerIdParam : undefined;
 
   const [result, setResult] = useState<DashboardResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -120,7 +121,15 @@ export function PersonalizedDashboard() {
       />
     );
   }
-  if (result.status === "not-provisioned" || result.status === "blocked-account") {
+  if (result.status === "blocked-account") {
+    return (
+      <BlockedState
+        message={t("blockedAccount")}
+        cta={{ href: "/account", label: t("openAccount") }}
+      />
+    );
+  }
+  if (result.status === "not-provisioned") {
     return (
       <BlockedState
         message={t("provisionFirst")}
@@ -136,12 +145,20 @@ export function PersonalizedDashboard() {
       />
     );
   }
-  if (result.status === "consent-required" || result.status === "forbidden") {
+  if (result.status === "consent-required") {
     return (
       <BlockedState
         message={t("consentRequired")}
         cta={{ href: "/parent", label: t("openParent") }}
         secondary={{ href: "/account", label: t("openAccount") }}
+      />
+    );
+  }
+  if (result.status === "forbidden") {
+    return (
+      <BlockedState
+        message={t("notLearnerArea")}
+        cta={{ href: "/account", label: t("openAccount") }}
       />
     );
   }
@@ -183,7 +200,10 @@ function BlockedState({
           {cta.label}
         </Link>
         {secondary ? (
-          <Link href={secondary.href} className={buttonStyles({ variant: "secondary", size: "md" })}>
+          <Link
+            href={secondary.href}
+            className={buttonStyles({ variant: "secondary", size: "md" })}
+          >
             {secondary.label}
           </Link>
         ) : null}
@@ -199,13 +219,13 @@ function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
   const themeId = getThemeIdForGrade(data.grade);
   const theme = LEARNING_THEMES[themeId];
   const subjectName = (id: string) =>
-    id === "mathematics"
-      ? ts("mathematics")
-      : id === "science"
-        ? ts("science")
-        : id;
+    id === "mathematics" ? ts("mathematics") : id === "science" ? ts("science") : id;
   const subjectIcon = (id: string) =>
-    id === "mathematics" ? ("math" as const) : id === "science" ? ("science" as const) : ("book" as const);
+    id === "mathematics"
+      ? ("math" as const)
+      : id === "science"
+        ? ("science" as const)
+        : ("book" as const);
 
   return (
     <div className={cn("space-y-5", theme.presentation.paletteClass)}>
@@ -218,7 +238,9 @@ function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
               {tt(`${themeId}.name`)}
             </p>
             <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink">
-              {data.displayName ? t("greetingNamed", { name: data.displayName }) : t("greetingPlain")}
+              {data.displayName
+                ? t("greetingNamed", { name: data.displayName })
+                : t("greetingPlain")}
             </h2>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Badge variant="brand">{`${t("classLabel")} ${data.grade}`}</Badge>
@@ -300,7 +322,13 @@ function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label={t("xp")} value={`${data.economy.xpTotal}`} icon="sparkles" />
-        <StatCard label={t("coins")} value={`${data.economy.coinBalance}`} hint={t("coinsHint")} icon="coins" tone="accent" />
+        <StatCard
+          label={t("coins")}
+          value={`${data.economy.coinBalance}`}
+          hint={t("coinsHint")}
+          icon="coins"
+          tone="accent"
+        />
         <StatCard label={t("level")} value={`${data.economy.level}`} icon="badge" tone="success" />
       </div>
 
@@ -310,11 +338,7 @@ function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
           title={t("progressTitle")}
           body={data.economy.xpTotal > 0 ? t("progressBodyRecorded") : t("progressEmpty")}
         />
-        <EmptyPanel
-          icon="trophy"
-          title={t("achievementsTitle")}
-          body={t("achievementsEmpty")}
-        />
+        <EmptyPanel icon="trophy" title={t("achievementsTitle")} body={t("achievementsEmpty")} />
       </div>
     </div>
   );

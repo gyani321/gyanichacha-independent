@@ -9,7 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { AuthErrorAlert } from "./auth-ui";
 import { useAuth } from "./auth-provider";
 import { AccountProvisioning } from "./account-provisioning";
+import { CloudAccountHub } from "./cloud-account-hub";
 import { mapAuthError, signOutCurrentUser } from "@/services/auth";
+import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
+import { getFirebaseEnvironmentInfo } from "@/lib/firebase/emulators";
 
 /**
  * Temporary post-authentication account page (Phase 4B.2).
@@ -28,10 +32,42 @@ export function AccountView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status === "unauthenticated" || status === "error") {
+    // Only a genuinely signed-out session redirects to login. An auth-state
+    // error is a recoverable backend problem, not a missing session, and
+    // must not loop login → account → login.
+    if (status === "unauthenticated") {
       router.replace("/login");
     }
   }, [status, router]);
+
+  if (status === "error") {
+    return (
+      <div className="space-y-4">
+        <div
+          role="alert"
+          className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3"
+        >
+          <p className="font-display text-base font-extrabold text-ink">
+            {t("accountUnavailableTitle")}
+          </p>
+          <p className="mt-1 text-sm leading-6 text-muted">{t("accountUnavailableBody")}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => window.location.reload()}
+          >
+            {t("retry")}
+          </Button>
+          <Link href="/" className={buttonStyles({ variant: "ghost", size: "md" })}>
+            {t("backHome")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (status === "initializing" || !user) {
     return (
@@ -101,15 +137,17 @@ export function AccountView() {
         </div>
       </dl>
 
-      <AccountProvisioning />
-
-      <div className="rounded-2xl border border-border bg-brand-soft/50 px-4 py-4">
-        <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-ink">
-          <Icon name="sparkles" size={18} className="text-brand-strong" />
-          {t("onboardingTitle")}
-        </h2>
-        <p className="mt-1.5 text-sm leading-6 text-muted">{t("onboardingBody")}</p>
-      </div>
+      {getFirebaseCapabilities(getFirebaseEnvRecord()).functions ? (
+        <AccountProvisioning />
+      ) : (
+        <CloudAccountHub
+          email={user.email}
+          displayName={user.displayName}
+          emailVerified={user.emailVerified}
+          providers={user.providers}
+          environmentLabel={`${getFirebaseEnvironmentInfo(getFirebaseEnvRecord()).mode} · ${getFirebaseEnvironmentInfo(getFirebaseEnvRecord()).projectId}`}
+        />
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button

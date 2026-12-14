@@ -35,6 +35,7 @@ import {
   type AcademicProfile,
 } from "@/services/accounts/onboarding-service";
 import { cn } from "@/lib/utils";
+import { adminLandingPath, isStaffRole } from "@/lib/auth/resolve-home";
 
 type WizardStep = 1 | 2 | 3 | 4 | 5;
 
@@ -72,6 +73,7 @@ export function OnboardingWizard() {
 
   const [loading, setLoading] = useState(true);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [staffRole, setStaffRole] = useState<string | null>(null);
   const [learners, setLearners] = useState<readonly GuardianLearner[] | null>(null);
   const [learnerId, setLearnerId] = useState<string | undefined>(undefined);
   const [step, setStep] = useState<WizardStep>(1);
@@ -152,6 +154,13 @@ export function OnboardingWizard() {
       try {
         const account = await getMyAccount();
         if (cancelled) return;
+        if (account.provisioned && isStaffRole(account.role)) {
+          // Staff accounts never enter learner onboarding (F-10).
+          setStaffRole(account.role);
+          setBlocked(t("staffBlocked"));
+          setLoading(false);
+          return;
+        }
         if (account.provisioned && account.role === "parent") {
           const dashboard = await getGuardianDashboard();
           if (cancelled) return;
@@ -175,7 +184,7 @@ export function OnboardingWizard() {
     return () => {
       cancelled = true;
     };
-  }, [status, router, loadState]);
+  }, [status, router, loadState, t]);
 
   const draftPayload = useCallback(
     (overrides: Partial<DraftState> = {}): AcademicDraft => {
@@ -271,9 +280,15 @@ export function OnboardingWizard() {
           {blocked}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Link href="/parent" className={buttonStyles({ variant: "secondary", size: "md" })}>
-            {t("openParent")}
-          </Link>
+          {staffRole ? (
+            <Link href={adminLandingPath(staffRole)} className={buttonStyles({ size: "md" })}>
+              {t("openAdmin")}
+            </Link>
+          ) : (
+            <Link href="/parent" className={buttonStyles({ variant: "secondary", size: "md" })}>
+              {t("openParent")}
+            </Link>
+          )}
           <Link href="/account" className={buttonStyles({ variant: "ghost", size: "md" })}>
             {t("backToAccount")}
           </Link>

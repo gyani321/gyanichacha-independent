@@ -195,9 +195,9 @@ export function GoogleSignInButton({
 }
 
 /**
- * Development-environment notice. In the emulator it identifies synthetic
- * adult test accounts; in cloud modes sign-in operations are disabled in
- * this build and it says so instead of silently failing later.
+ * Environment notice. In the emulator it identifies synthetic adult test
+ * accounts; in cloud (Spark) modes it states that real Auth is used for
+ * approved adult testers and backend setup is not deployed yet.
  */
 export function DevEnvironmentNotice() {
   const t = useTranslations("auth.common");
@@ -206,7 +206,7 @@ export function DevEnvironmentNotice() {
   return (
     <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-xs leading-5 text-warning">
       <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-      <span>{mode === "emulator" ? t("devEmulatorNotice") : t("cloudDisabledNotice")}</span>
+      <span>{mode === "emulator" ? t("devEmulatorNotice") : t("cloudSparkNotice")}</span>
     </p>
   );
 }

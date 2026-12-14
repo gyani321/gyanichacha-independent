@@ -143,7 +143,9 @@ method completed.
 
 ## Phase 5 — Admin portal and curriculum content management
 
-**Status:** Not started
+**Status:** In progress — 5A admin foundation, 5B curriculum structure, stabilization
+5B.1A–5B.1E and cloud staging readiness 5B.1F complete (v0.11.0, 2026-12-12; nothing deployed
+to cloud); chapters/topics/content and publishing not started
 
 Goals:
 
@@ -155,6 +157,22 @@ Goals:
 - Search/filter and pagination.
 
 Exit gate: an authorized reviewer can take approved content through the full lifecycle with audit.
+
+## Phase 5J — Real Firebase Spark integration & Blaze preparation
+
+**Status:** Code implementation complete 2026-12-13 (owner-directed; Blaze postponed — ₹3,000 prepayment). Real Auth + Firestore client on the existing Spark project; capabilities fail closed for Functions/Storage; gate split, asia-south1 preparation, dry-run cloud tools done. **Not deployed; no billing; manual Task-13 battery pending owner Console setup.** See `docs/PHASE_05J_REPORT.md`. Phase 6 still requires separate owner approval.
+
+## Phase 5J.2 — Simplified Academic Management & Curriculum Explorer
+
+**Status:** Complete 2026-12-13 (owner-directed UX restructuring). Seven academic sidebar entries collapsed to Educational Boards + Curriculum Explorer; legacy routes preserved; explorer reuses all existing trusted callables (plus optional server-validated chapter `subjectId` and stronger import dry-run); environment badge derived from verified runtime mode; `dev:cloud` loopback-only. Verified: unit 176/176 · targeted Firebase 20/20 · browser drive 19/19 · build. No cloud mutations, Blaze or deploys. See `docs/PHASE_05J2_REPORT.md`. Phase 6 still requires separate owner approval.
+
+## Phase 5J.3 — Academic Management UX Redesign & Persistence Fix
+
+**Status:** Complete 2026-12-14 (owner-directed). Root cause of invisible cloud records found and fixed in code (composite-index-dependent list queries → equality-only + in-memory sort/pagination; verified read-only on live Spark). Explorer redesigned to a full-width accordion with manual, essential-only creation flows and transactional subject/stream operations. Verified: unit 177/177 · targeted Firebase 25/25 · browser drive 21/21 · build. No cloud writes, Blaze or deploys. See `docs/PHASE_05J3_REPORT.md`. Phase 6 still requires separate owner approval.
+
+## Phase 5J.1 — Fully functional Spark backend (Next.js)
+
+**Status:** Implementation complete 2026-12-13 (owner-directed). Trusted Next.js API transport reuses canonical handlers on Spark for staging-gated adult/admin/CMS journeys; storage-dependent features remain Blaze-only. Live cloud journeys pending owner ADC + membership/reference approvals. See `docs/PHASE_05J1_REPORT.md`. Phase 6 still requires separate approval.
 
 ## Phase 6 — Student dashboard and learning platform
 

@@ -148,7 +148,10 @@ report("wrong password shows generic error", /incorrect/i.test(wrongBody));
 // --- Correct login ---
 await page.fill("#login-password", password);
 await page.click('button[type="submit"]');
-await page.waitForTimeout(2500);
+// Post-login routing resolves server account state first (Phase 5B.1C);
+// emulator cold-start callables can take several seconds, so assert
+// arrival with a bounded wait instead of a fixed sleep.
+await page.waitForURL("**/account", { timeout: 20000 }).catch(() => {});
 report("login reaches account", page.url().includes("/account"), page.url());
 
 // --- Google popup (best effort) ---
@@ -186,7 +189,8 @@ try {
     .getByRole("button", { name: /Sign in with Google/i })
     .click()
     .catch(() => {});
-  await page.waitForTimeout(3000);
+  await page.waitForURL("**/account", { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1000);
   const afterGoogle = await page.locator("body").innerText();
   report(
     "google sign-in completed",

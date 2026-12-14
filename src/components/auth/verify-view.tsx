@@ -8,6 +8,8 @@ import { Icon } from "@/components/ui/icons";
 import { AuthErrorAlert, AuthSuccessAlert, DevEnvironmentNotice } from "./auth-ui";
 import { useAuth } from "./auth-provider";
 import { mapAuthError, signOutCurrentUser } from "@/services/auth";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
+import { getFirebaseMode } from "@/lib/firebase/emulators";
 import { cn } from "@/lib/utils";
 
 export function VerifyView() {
@@ -31,6 +33,29 @@ export function VerifyView() {
       <div aria-busy="true" className="space-y-3">
         <p className="text-sm font-semibold text-muted">{t("loading")}</p>
         <div className="h-12 animate-pulse rounded-xl bg-surface-muted" />
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    // Auth-state failure must be visible and recoverable — never an
+    // indefinite "redirecting" message (F-11).
+    return (
+      <div className="space-y-4">
+        <AuthErrorAlert message={te("unknown")} />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => window.location.reload()}
+          >
+            {t("retry")}
+          </Button>
+          <Link href="/login" className={buttonStyles({ variant: "ghost", size: "md" })}>
+            {t("backToLogin")}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -73,6 +98,9 @@ export function VerifyView() {
   }
 
   const cooldown = verificationCooldownSeconds > 0;
+  // Emulator-specific verification guidance must never show in cloud modes
+  // (Phase 5B.1F): real verification emails are sent by Firebase Auth.
+  const emulatorMode = getFirebaseMode(getFirebaseEnvRecord()) === "emulator";
 
   return (
     <div className="space-y-5">
@@ -84,7 +112,7 @@ export function VerifyView() {
         <Icon name="mail" size={18} className="mt-0.5 shrink-0" />
         <span>
           {t("sentTo", { email: user.email ?? "—" })}
-          <span className="mt-1 block text-xs">{t("emulatorNote")}</span>
+          {emulatorMode ? <span className="mt-1 block text-xs">{t("emulatorNote")}</span> : null}
         </span>
       </p>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -47,45 +47,60 @@ export function ParentDashboard() {
   const { status } = useAuth();
 
   const [learners, setLearners] = useState<readonly GuardianLearner[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
+  const requestSeq = useRef(0);
+
   const reload = useCallback(async () => {
+    const seq = ++requestSeq.current;
     try {
       const dashboard = await getGuardianDashboard();
+      if (seq !== requestSeq.current) return;
       setLearners(dashboard.learners);
       setForbidden(false);
+      setLoadFailed(false);
     } catch (caught) {
+      if (seq !== requestSeq.current) return;
       if (accountErrorCode(caught) === "permission-denied") {
         setForbidden(true);
+      } else {
+        setLoadFailed(true);
       }
       setError(te("unknown"));
     }
   }, [te]);
 
   useEffect(() => {
-    if (status === "unauthenticated" || status === "error") {
+    if (status === "unauthenticated") {
       router.replace("/login");
       return;
     }
-    if (status !== "authenticated" && status !== "verification-required") {
+    if (status === "initializing") {
       return;
     }
+    // "error" also attempts the load so failures surface as the retryable
+    // error state instead of a login redirect loop.
+    const seq = ++requestSeq.current;
     let cancelled = false;
     (async () => {
       try {
         const dashboard = await getGuardianDashboard();
-        if (!cancelled) {
+        if (!cancelled && seq === requestSeq.current) {
           setLearners(dashboard.learners);
           setForbidden(false);
+          setLoadFailed(false);
         }
       } catch (caught) {
-        if (!cancelled) {
+        if (!cancelled && seq === requestSeq.current) {
           if (accountErrorCode(caught) === "permission-denied") {
             setForbidden(true);
+          } else {
+            setLoadFailed(true);
           }
           setError(te("unknown"));
         }
@@ -137,6 +152,29 @@ export function ParentDashboard() {
           <Link href="/account" className={buttonStyles({ variant: "secondary", size: "md" })}>
             {t("backToAccount")}
           </Link>
+        </div>
+      );
+    }
+    if (loadFailed) {
+      // A failed fetch is an error with retry — never an endless skeleton
+      // and never misreported as an empty family (F-08).
+      return (
+        <div className="space-y-4">
+          <AuthErrorAlert message={error ?? te("unknown")} />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              disabled={busyKey !== null}
+              onClick={() => void reload()}
+            >
+              {t("retry")}
+            </Button>
+            <Link href="/account" className={buttonStyles({ variant: "ghost", size: "md" })}>
+              {t("backToAccount")}
+            </Link>
+          </div>
         </div>
       );
     }

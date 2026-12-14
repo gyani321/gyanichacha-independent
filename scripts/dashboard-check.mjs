@@ -11,7 +11,7 @@ const exe =
   process.env.PLAYWRIGHT_CHROMIUM_PATH ??
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const AUTH = "http://127.0.0.1:9099";
-const FN = "http://127.0.0.1:5001/demo-gyanichacha/us-central1";
+const FN = "http://127.0.0.1:5001/demo-gyanichacha/asia-south1";
 const KEY = "demo-api-key";
 const stamp = Date.now();
 const password = "correct-horse-9";
@@ -227,7 +227,16 @@ await wp
 await wp.waitForTimeout(2500);
 
 await gp.evaluate(() => window.dispatchEvent(new Event("focus")));
-await gp.waitForTimeout(3000);
+// Refetch latency on this emulator can reach several seconds (Phase
+// 5B.1E measurements); wait for the blocked state itself, bounded.
+await gp
+  .waitForFunction(
+    () => /consent is required/i.test(document.body.innerText),
+    null,
+    { timeout: 25000 },
+  )
+  .catch(() => {});
+await gp.waitForTimeout(500);
 gbody = await gp.locator("body").innerText();
 report(
   "withdrawal blocks dashboard on refetch",

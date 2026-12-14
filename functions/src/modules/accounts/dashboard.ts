@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseInput } from "../../utils/validation";
 import { requireAuthenticated } from "../../middleware/auth";
 import {
-  assertSyntheticEmulatorOnly,
+  assertBackendAccountAccess,
   db,
   loadUserDoc,
 } from "./provisioning";
@@ -32,7 +32,7 @@ const inputSchema = z.object({
 export const getPersonalizedDashboard = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
-    assertSyntheticEmulatorOnly();
+    await assertBackendAccountAccess(request);
     const caller = requireAuthenticated(request);
     if (!caller.emailVerified) {
       return { status: "unverified" as const };

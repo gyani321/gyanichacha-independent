@@ -1,10 +1,176 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-12 (Phase 5B.1B persistence and admin recovery complete)
-**Current phase:** Phase 5B — curriculum structure management **complete**
-(`docs/PHASE_05B_REPORT.md`, `docs/CURRICULUM_ARCHITECTURE.md`). Emulator-only; boards,
-grade configs, streams, subjects, curricula manageable by super-admin/editor. No
-chapters/topics/content yet. Do not start Phase 5C.
+**Last updated:** 2026-12-14 (Phase 5J.3 complete: accordion Explorer redesign + missing-records root-cause fix; see `docs/PHASE_05J3_REPORT.md`)
+
+## Phase 5J.3 status (2026-12-14) — complete; records created in cloud are now visible
+
+**Root cause (verified read-only on live Spark):** newly created classes *were* persisted
+(`cbse_g1`, `mp-state-board_g6/g4` present), but explorer branch reads used
+`where + orderBy(different field)` queries requiring composite indexes that don't exist on
+Spark (`FAILED_PRECONDITION`); the emulator never enforces this and the loader swallowed
+the error. Fixed in code (equality-only queries + in-memory sort + cursor pagination in
+all affected list handlers — no deploy needed) and per-branch Retry errors now surface.
+**UX:** two-panel explorer replaced by a full-width accordion (folder rows, inline
+essential-only forms under each parent, Advanced settings collapsed). Manual creation only:
+class = number pick (display order auto, **no stream controls**), streams only via explicit
+**+ Add stream** on Classes 11–12, subjects typed by name with catalogue-reuse offer via new
+transactional `addSubjectToCurriculum`/`associateStreamToClass` (allowlist 77). Creation
+reveals + highlights + scrolls to the new row; expansion persists locally + URL selection;
+failures keep form input with plain-language errors. **Verified:** lint/typecheck ✓ ·
+unit **177/177** · Firebase targeted **25/25** (curriculum 15/15 incl. 5 new composite/
+pagination tests; CMS 10/10) · build ✓ · browser drive **21/21**
+(`scripts/explorer-check.mjs`; screenshots `docs/screenshots/phase5j3/`). Cloud untouched
+except read-only ADC probes (owner records intact; counts grew only via owner testing).
+No Blaze/deploys/commits. Phase 6 not started.
+
+## Phase 5J.2 status (2026-12-13) — complete; Super Admin manages academics from one page
+
+Academic sidebar collapsed from seven entries to **Educational boards** + **Curriculum Explorer**
+(`/[locale]/admin/curriculum-explorer`). Legacy academic routes remain functional. The explorer
+composes the existing trusted callables only (lazy tree Board→Class→Stream-if-configured→Subject→
+Chapter→Topic, contextual inline CRUD/reorder/archive, paste-bulk + structured CSV import with
+dry-run; drafts only; XLSX unsupported). Backend additions are backward-compatible only: optional
+server-validated chapter `subjectId` and stronger structure-import dry-run validation. Environment
+badge/overview notice now derive from verified runtime mode (cloud Spark no longer shows emulator
+copy) and `dev:cloud` binds `127.0.0.1` exclusively (verified live, port 3002 probe, GET 200).
+**Verified:** lint/typecheck ✓ · unit **176/176** · targeted Firebase **20/20** · build ✓ ·
+browser drive **19/19** (`scripts/explorer-check.mjs`; screenshots `docs/screenshots/phase5j2/`).
+**No cloud mutations** (no sign-ins/writes/deploys against `gyanichacha-913e9`), no Blaze, no
+commits. Known limits: XLSX unsupported; chapter/topic URL deep links don't reconstruct ancestors;
+50-record list caps inherited. Phase 6 not started.
+
+## Phase 5J.1 status (2026-12-13) — complete; live activation pending owner ADC/applies
+
+Trusted Next.js backend (`POST /api/backend/<callable>`) verifies ID tokens (Admin SDK,
+`checkRevoked=true`, project-pinned) and invokes the **same** canonical handlers behind an explicit
+allowlist (75 allowed / 2 storage-gated / 6 hard-denied incl. synthetic+guardian); typed transport
+(emulator / Next API / future Functions) wired through all services; route-level staging/suspension
+pre-checks added. **Verified:** lint/typecheck ✓ · unit **165/165** · full Firebase **104/104** ·
+CMS browser drive **13/13** (after emulator warm-up; initial 6/13 was cold-load flake, root-caused) ·
+build ✓ · route authorization probe (401 invalid/revoked, 404 denied/unknown, 200 public) ✓.
+**Windows `dev:cloud` blocker fixed:** `spawnSync npm.cmd EINVAL` → `cmd.exe /d /s /c` in
+`scripts/dev-mode.mjs` with exposed error details; verified startup + health 200 with no emulator
+listeners. `0xC0000409` recurred once during drives (no data loss; persistent data untouched).
+**Owner activation (exact PowerShell, dry-run first):** `docs/PHASE_05J1_REPORT.md` §8 — ADC login →
+membership → reference init → Super Admin bootstrap → `npm run dev:cloud` → sign in → `/en/admin`.
+No Blaze/deploys/remote writes/commits occurred. Phase 6 not started.
+
+## Phase 5J status (2026-12-13) — code complete (Spark, no Blaze); owner manual verification pending
+
+Owner postponed Blaze (₹3,000 prepayment). Real Auth + Firestore client on `gyanichacha-913e9`;
+typed capabilities fail closed for Functions/Storage; verified users park at the restricted cloud
+account hub with zero Functions calls. Backend gate split done (default-deny `stagingTesters/{uid}`;
+synthetic fixture stays emulator-only); Functions prepared for asia-south1 (not deployed); dry-run
+cloud reference-data + admin tools built (not executed remotely). **Cloud-verified read-only:**
+default DB present, remote indexes empty, `cloud:verify` → `permission-denied` (reachable).
+**Locally verified:** lint/typecheck ✓ · unit **155/155** · targeted Firebase **21/21** · build ✓.
+**Pending owner:** Console Auth providers + Task-13 manual battery, remote-rules inspection,
+rules/reference apply approvals, ADC. Full record: `docs/PHASE_05J_REPORT.md`; upgrade path:
+`docs/SPARK_TO_BLAZE_UPGRADE.md`. No billing/deploys/remote writes/accounts/commits/pushes occurred.
+**Next:** owner runs the manual battery, then decides on rules deployment approval. Phase 6 not started.
+**Current phase:** Phase 5 (5C–5I) multi-user educational CMS **complete**
+(`docs/PHASE_05_COMPLETE_REPORT.md`, `docs/CMS_ARCHITECTURE.md`). Emulator-only; website-managed
+chapters/topics/videos/notes/questions/review/publishing/import/contributors. Phase 6 not
+started — do not begin without explicit owner approval.
+
+Combined stabilization sprint (owner-approved 2026-12-12): **5B.1C → 5B.1D → 5B.1E** executed
+sequentially. Tracker: `docs/SPRINT_TRACKER.md`.
+
+## Phase 5 (5C–5I) status (2026-12-12) — complete at v0.12.0 (see `docs/PHASE_05_COMPLETE_REPORT.md`)
+
+- **CMS live in emulator:** chapters/topics CRUD; contributor apply→approve(scope)→studio;
+  video (upload-verified MP4/WebM + YouTube ID links), PDF/image notes, structured lessons,
+  questions (7 types, separated answer keys), question sets; review (assigned, no self-review),
+  super-admin publishing + projection; CSV/JSON bulk import (dry-run/idempotent); notifications;
+  CMS overview counts. 38 new callables (83 total). Website-only operation (no Console needed).
+- **Verified (final closure re-runs, 2026-12-12):** lint ✓ clean · typecheck ✓ · unit
+  **142/142** · Firebase **104/104** (704s; attempt 1 crashed `0xC0000409` in warm-up, retry
+  green) · build ✓ 149 pages · **CMS browser drive 13/13** (register→apply→approve→studio→
+  video/PDF→start review→approve→publish→projection, all via UI; see report §11).
+- **Drive-closure fixes (script only, no product changes):** approval scope subjectId must be
+  `cbse-mathematics` (seeded `subjectIds`); seeded curricula restored via idempotent
+  `firebase:seed` after restart loss; drive now does Start-review before Approve and accepts
+  the publish confirm dialog (BUG-17…19).
+- **Persistence:** manual backup `2026-12-12T15-13-40-145Z-phase5-drive-complete-manual`;
+  persistent suite **stopped cleanly** for isolated tests; `current/` valid (doctor: ready).
+  Resume: `npm run firebase:emulators` + `npm run dev:local` (if Functions 404 on first load,
+  touch `functions/src/index.ts` mtime to trigger watcher reload).
+- **Known limits:** recurring `0xC0000409` environment crash (BUG-20; export verified intact,
+  retries pass — unresolved); Ctrl+C export NOT TESTED in automation; malware scanning absent
+  (production blocker); cloud gate-split/region/deploy still owner-gated (5B.1F docs stand).
+- **Next:** owner review/commit of v0.12.0 (tree uncommitted on `d09a7a4`). Phase 6 not
+  started without approval.
+
+## Phase 5B.1F status (2026-12-12) — complete (cloud readiness only; nothing deployed)
+
+- **Preflight (read-only, verified):** CLI signed in as `gyanichachatech@gmail.com`; sole project
+  `gyanichacha-913e9` (#976320644909); one WEB app "GyaniChacha Web"; Firestore `(default)`
+  STANDARD/FIRESTORE_NATIVE in **asia-south1**, freeTier true; `functions:list` failed via CLI
+  (treated as: no deployed functions verified — owner console check still required); Storage
+  buckets not listable via Firebase CLI; billing plan not inspectable via CLI. v0.11.0 is
+  **uncommitted** (HEAD `d09a7a4`); remote `origin` = github.com/Mayur-112005/gyanichacha exists.
+- **Env hardening implemented:** staging locked to `gyanichacha-913e9`, production must not use
+  the staging project, emulator mode rejected under staging, Functions runtime rejects emulator
+  signals in staging/production; verify page hides emulator note outside emulator mode.
+- **Key readiness finding:** the entire provisioning module (incl. `getMyAccount`,
+  `requestAccountProvisioning`, consent callables) is emulator-gated via
+  `assertSyntheticEmulatorOnly` — cloud staging needs a reviewed split (real provisioning allowed,
+  synthetic verification fixture stays emulator-only) before any deploy. Auth credential ops also
+  refuse outside emulator mode by design.
+- **Verified so far:** lint ✓ typecheck ✓ unit **128/128** (new staging/prod locks + synthetic
+  gate tests); emulator-guard suite 6/6 against the persistent suite; production build ✓.
+  Remaining at checkpoint time was only this documentation set — now complete
+  (`docs/PHASE_05B1F_REPORT.md` + 7 cloud guides). Full 94-test suite not re-run (no logic
+  changes beyond the env guard; 5B.1E's consecutive 94/94 stands).
+
+## Phase 5B.1C status (2026-12-12) — complete (see `docs/PHASE_05B1C_REPORT.md`)
+
+- **Resolver:** `src/lib/auth/resolve-home.ts` (`resolveHome`, `sanitizeReturnPath`,
+  `adminLandingPath`, `canAccessAdminPath`) + `src/services/accounts/home-service.ts`. Login/Google
+  registration route through it; intended destinations honoured only when authorized (admin
+  login no longer dumps students into the denied panel; editors land on `/admin/boards`).
+- **Account page:** role-aware (staff → admin workspace + actual role; blocked → suspended panel;
+  backend-unavailable → retry, not type selection; auth-error → recoverable panel, no login loop).
+- **Admin:** nav filtered by server permissions (editor/reviewer never see Overview/Users/Audit);
+  unauthenticated → `/admin/login`; denied vs unavailable distinguished with Retry/Sign out.
+- **Guards:** staff detected in onboarding wizard + profile (admin-workspace messaging, no consent
+  copy); dashboard `forbidden`/`consent-required`/`blocked-account` split; blank `learnerId`
+  normalized.
+- **Verified:** lint ✓ typecheck ✓ unit **111/111** (18 new resolver/nav tests). Browser journeys
+  re-verified in 5B.1E. **Next: Phase 5B.1D (F-01, F-08, F-09, F-11, F-12, F-14, F-15).**
+
+## Phase 5B.1D status (2026-12-12) — complete (see `docs/PHASE_05B1D_REPORT.md`)
+
+- **F-01 fixed:** `useAdminLoader` rewritten (loader ref + latest-request guard); no render-driven
+  refetch loop. Guard regression tests in `tests/config/admin-loader.test.ts`.
+- **F-08/F-11 fixed:** parent dashboard shows retryable error state (never endless skeleton);
+  verify page shows a recoverable error panel instead of indefinite "redirecting".
+- **F-15 fixed:** retry actions on admin overview/users/audit and all five curriculum managers.
+- **F-09 fixed:** obsolete EN/HI copy corrected/removed both locales (parent accounts, guardian
+  onboarding, dashboard availability); parity tests pass.
+- **F-12:** mobile nav focus trap + scroll lock; admin drawer Escape/focus-return; collapsed
+  sidebar `aria-label`s.
+- **F-14/F-13:** version aligned to **0.11.0** everywhere; ADR-034 records callable-only privilege
+  model (rules unchanged).
+- **Verified:** lint ✓ typecheck ✓ unit **114/114**. **Next: Phase 5B.1E (test hardening + full
+  integration/browser verification).**
+
+## Phase 5B.1E status (2026-12-12) — complete (see `docs/PHASE_05B1E_REPORT.md`, `docs/STABILIZATION_SPRINT_REPORT.md`)
+
+- **Timeout root cause (measured):** first-hit callable cold starts 8–17s + intermittent
+  `Failed to load function`; not assertion failures. Hardening: global setup warms all 44
+  callables, shared bounded-retry transport helper, measured per-test timeouts only.
+- **Results:** Firebase suite **94/94 twice consecutively** (351s, 490s) · unit **114/114** ·
+  lint/typecheck/build ✓ · browser drives auth 15/15, onboarding 4/4, dashboard 14/14,
+  parent 9/9, admin 8/8, curriculum 7/7, overflow 84/84.
+- **Login latency fix:** post-login resolver bounded to 4s with `/account` hub fallback
+  (cold-start callables measured 8–17s); drives hardened to state-based waits.
+- **Persistence:** pre-test backup taken; isolated runs touched nothing persistent; restart
+  re-verified (same UID/claim/record, client sign-in OK). Interactive Ctrl+C export remains
+  NOT TESTED in automation — `firebase:backup` is the fallback.
+- **Security:** zero diff to rules/`functions/src`; no secrets in diff; no cloud mutation.
+- **Sprint closed at v0.11.0.** Next step needs owner approval (suggested 5B.1F scope in the
+  sprint report §17). Do not start 5B.1F/5C, deploy, bill, commit or push without approval.
 
 Phase 5B.1B (2026-12-12) fixed audit findings **F-02, F-06 and F-07** only: persistent emulator
 storage outside Git, validated snapshots/quarantine, build-before-start, `admin:doctor`, hardened
@@ -30,9 +196,8 @@ emulator restart drill (identity/role/claim/record preserved). See
   live-project and repo-internal paths were refused; lint ✓ typecheck ✓ unit 93/93 ✓ build ✓;
   emulator suite latest full run 92/94 (2 timeouts, targeted reruns curriculum 10/10, onboarding 7/8 —
   see KNOWN_ISSUES #38); client sign-in after restart verified (UID + `super-admin` claim).
-  build ✓.
-- **Open:** F-15 and role-aware routing/interaction findings are still open. Automated Windows
-  console `Ctrl+C` delivery is unreliable; take `firebase:backup` snapshots at milestones.
+- **Open:** Automated Windows console `Ctrl+C` delivery is unreliable; take `firebase:backup`
+  snapshots at milestones.
 
 Phase 5B.1A (2026-12-12) was a **read-only system audit and stabilization planning pass**.
 No implementation, migration, deployment, billing, commit or push was performed. New
@@ -237,11 +402,13 @@ documents: `docs/SYSTEM_AUDIT.md`, `docs/ROUTE_INVENTORY.md`, `docs/INTERACTION_
 
 ## Next implementation step
 
-Owner decisions: (a) Phase 5C scope (chapters/topics/resources); (b) commit/push 5A+5B and 5B.1B
-changes (owner handles git; tree currently uncommitted); (c) approve the next stabilization batch
-(role-aware routing, F-15 retry states) before any new feature; (d) cloud path per
+Owner decisions: (a) review/commit the completed sprint (5B.1C-E, v0.11.0; owner handles git —
+suggested message in `docs/STABILIZATION_SPRINT_REPORT.md` §16); (b) approve a proposed Phase
+5B.1F scope (editor/reviewer browser drives, local Functions warm-up UX) before any new feature;
+(c) Phase 5C scope (chapters/topics/resources); (d) cloud path per
 `docs/CLOUD_DEPLOYMENT_PLAN.md`; (e) real guardian-verification + legal review before any
-minor onboarding; (f) session-revocation/cache/deletion design. Do not start 5C without approval.
+minor onboarding; (f) session-revocation/cache/deletion design. Do not start 5B.1F/5C without
+approval.
 Day-to-day: emulator is the default — `npm run firebase:emulators` (persistent, builds Functions),
 then `npm run dev:local`; admin at `/en/admin` after `npm run admin:doctor` +
 `npm run admin:bootstrap`. Take `npm run firebase:backup -- --label <milestone>` before risky work

@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "description": "Curated non-sensitive academic reference data for the real Spark project. Boards, grade configs, streams, subjects and draft curriculum mappings only. No users, learners, consent, content, answer keys or emulator records.",
+  "records": [
+    { "collection": "boards", "id": "cbse", "data": { "code": "cbse", "nameEn": "Central Board of Secondary Education", "nameHi": "केंद्रीय माध्यमिक शिक्षा बोर्ड", "shortName": "CBSE", "category": "central", "region": null, "isEnabled": true, "status": "published", "visibility": "public" } },
+    { "collection": "boards", "id": "icse", "data": { "code": "icse", "nameEn": "Indian Certificate of Secondary Education", "nameHi": "भारतीय माध्यमिक शिक्षा प्रमाणपत्र", "shortName": "ICSE", "category": "national", "region": null, "isEnabled": false, "status": "draft", "visibility": "private" } },
+    { "collection": "boards", "id": "maharashtra-state-board", "data": { "code": "maharashtra-state-board", "nameEn": "Maharashtra State Board", "nameHi": "महाराष्ट्र राज्य बोर्ड", "shortName": "Maharashtra", "category": "state", "region": "Maharashtra", "isEnabled": false, "status": "draft", "visibility": "private" } },
+    { "collection": "boards", "id": "mp-state-board", "data": { "code": "mp-state-board", "nameEn": "Madhya Pradesh State Board", "nameHi": "मध्य प्रदेश राज्य बोर्ड", "shortName": "MP Board", "category": "state", "region": "Madhya Pradesh", "isEnabled": false, "status": "draft", "visibility": "private" } },
+
+    { "collection": "gradeConfigs", "id": "cbse_6", "data": { "boardId": "cbse", "grade": 6, "displayOrder": 6, "labelEn": "Class 6", "labelHi": "कक्षा 6", "streamIds": [], "status": "published", "visibility": "public" } },
+    { "collection": "gradeConfigs", "id": "cbse_7", "data": { "boardId": "cbse", "grade": 7, "displayOrder": 7, "labelEn": "Class 7", "labelHi": "कक्षा 7", "streamIds": [], "status": "published", "visibility": "public" } },
+    { "collection": "gradeConfigs", "id": "cbse_8", "data": { "boardId": "cbse", "grade": 8, "displayOrder": 8, "labelEn": "Class 8", "labelHi": "कक्षा 8", "streamIds": [], "status": "published", "visibility": "public" } },
+    { "collection": "gradeConfigs", "id": "cbse_11", "data": { "boardId": "cbse", "grade": 11, "displayOrder": 11, "labelEn": "Class 11", "labelHi": "कक्षा 11", "streamIds": ["science", "commerce", "humanities", "vocational"], "status": "draft", "visibility": "private" } },
+    { "collection": "gradeConfigs", "id": "cbse_12", "data": { "boardId": "cbse", "grade": 12, "displayOrder": 12, "labelEn": "Class 12", "labelHi": "कक्षा 12", "streamIds": ["science", "commerce", "humanities", "vocational"], "status": "draft", "visibility": "private" } },
+
+    { "collection": "streams", "id": "science", "data": { "code": "science", "nameEn": "Science", "nameHi": "विज्ञान", "sortOrder": 1, "status": "draft", "visibility": "private" } },
+    { "collection": "streams", "id": "commerce", "data": { "code": "commerce", "nameEn": "Commerce", "nameHi": "वाणिज्य", "sortOrder": 2, "status": "draft", "visibility": "private" } },
+    { "collection": "streams", "id": "humanities", "data": { "code": "humanities", "nameEn": "Humanities", "nameHi": "मानविकी", "sortOrder": 3, "status": "draft", "visibility": "private" } },
+    { "collection": "streams", "id": "vocational", "data": { "code": "vocational", "nameEn": "Vocational", "nameHi": "व्यावसायिक", "sortOrder": 4, "status": "draft", "visibility": "private" } },
+
+    { "collection": "subjects", "id": "cbse-mathematics", "data": { "code": "mathematics", "boardId": "cbse", "nameEn": "Mathematics", "nameHi": "गणित", "sortOrder": 1, "status": "published", "visibility": "public" } },
+    { "collection": "subjects", "id": "cbse-science", "data": { "code": "science", "boardId": "cbse", "nameEn": "Science", "nameHi": "विज्ञान", "sortOrder": 2, "status": "published", "visibility": "public" } },
+
+    { "collection": "curricula", "id": "cbse-class-6", "data": { "boardId": "cbse", "grade": 6, "streamId": null, "academicYear": "2026-2027", "version": "reference-1", "titleEn": "CBSE Class 6", "titleHi": "CBSE कक्षा 6", "subjectIds": ["cbse-mathematics", "cbse-science"], "status": "draft", "visibility": "private" } },
+    { "collection": "curricula", "id": "cbse-class-7", "data": { "boardId": "cbse", "grade": 7, "streamId": null, "academicYear": "2026-2027", "version": "reference-1", "titleEn": "CBSE Class 7", "titleHi": "CBSE कक्षा 7", "subjectIds": ["cbse-mathematics", "cbse-science"], "status": "draft", "visibility": "private" } },
+    { "collection": "curricula", "id": "cbse-class-8", "data": { "boardId": "cbse", "grade": 8, "streamId": null, "academicYear": "2026-2027", "version": "reference-1", "titleEn": "CBSE Class 8", "titleHi": "CBSE कक्षा 8", "subjectIds": ["cbse-mathematics", "cbse-science"], "status": "draft", "visibility": "private" } }
+  ]
+}

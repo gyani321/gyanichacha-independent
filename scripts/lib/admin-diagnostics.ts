@@ -117,7 +117,7 @@ export async function probeFunctions(timeoutMs = 5000): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch(
-        "http://127.0.0.1:5001/demo-gyanichacha/us-central1/healthCheck",
+        "http://127.0.0.1:5001/demo-gyanichacha/asia-south1/healthCheck",
         {
           method: "POST",
           headers: { "content-type": "application/json" },

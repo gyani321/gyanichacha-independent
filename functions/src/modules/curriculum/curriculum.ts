@@ -46,34 +46,71 @@ async function audit(
   await writeAudit(tx, { action, actorUid: callerUid, subjectUid, source });
 }
 
+function createdAtMs(data: Record<string, unknown>): number {
+  const value = data.createdAt as { toDate?: () => Date; seconds?: number } | undefined;
+  if (value?.toDate) return value.toDate().getTime();
+  if (typeof value?.seconds === "number") return value.seconds * 1000;
+  return 0;
+}
+
+/**
+ * Offset/date continuation over an in-memory sorted list. Numeric cursors
+ * are offsets (new); ISO-date cursors (legacy) continue after that instant.
+ */
+export function paginateRows<T>(
+  rows: readonly T[],
+  cursorIn: string | null | undefined,
+  pageSize: number,
+  getCreatedMs: (row: T) => number,
+): { page: T[]; nextCursor: string | null } {
+  // Callable transports serialize `undefined` as null; normalize here.
+  const cursor = cursorIn ?? undefined;
+  let offset = 0;
+  if (cursor) {
+    if (/^\d+$/.test(cursor)) {
+      offset = Number(cursor);
+    } else {
+      const when = Date.parse(cursor);
+      if (!Number.isNaN(when)) {
+        const idx = rows.findIndex((row) => getCreatedMs(row) < when);
+        offset = idx === -1 ? rows.length : idx;
+      }
+    }
+  }
+  const page = rows.slice(offset, offset + pageSize);
+  const nextCursor =
+    offset + pageSize < rows.length ? String(offset + pageSize) : null;
+  return { page: [...page], nextCursor };
+}
+
 async function listPaged(
   request: CallableRequest,
   collection: string,
-  input: { limit?: number; cursor?: string; status?: string },
+  input: { limit?: number; cursor?: string | null; status?: string },
   project: (id: string, data: Record<string, unknown>) => Record<string, unknown>,
   search?: (data: Record<string, unknown>) => boolean,
 ): Promise<{ items: Record<string, unknown>[]; nextCursor: string | null }> {
   await requireAdmin(request, "content.read");
   const store = db();
-  let query = store.collection(collection).orderBy("createdAt", "desc");
+  // Phase 5J.3 root-cause fix: equality-only queries + in-memory sort.
+  // `where(...) + orderBy(different field)` requires a composite index that
+  // does not exist on the live Spark database, so branch reads failed with
+  // FAILED_PRECONDITION (the emulator never enforces this). Bounded fetch
+  // (500) keeps admin lists safe; clients paginate via nextCursor.
+  let query: FirebaseFirestore.Query = store.collection(collection);
   if (input.status) query = query.where("status", "==", input.status);
-  if (input.cursor) {
-    const cursorDate = new Date(input.cursor);
-    if (!Number.isNaN(cursorDate.getTime())) query = query.startAfter(cursorDate);
-  }
   const pageSize = Math.min(input.limit ?? 20, 50);
-  // Fetch the page; in-memory search applies within fetched docs (bounded admin lists).
-  const snap = await query.limit(pageSize * 3).get();
-  const all = snap.docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+  const snap = await query.limit(500).get();
+  const all = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
+    .sort((a, b) => createdAtMs(b.data) - createdAtMs(a.data) || a.id.localeCompare(b.id));
   const filtered = search ? all.filter((entry) => search(entry.data)) : all;
-  const page = filtered.slice(0, pageSize + 1);
-  const hasMore = filtered.length > pageSize;
-  const items = page.slice(0, pageSize).map((entry) => project(entry.id, entry.data));
-  const last = page[pageSize - 1];
-  const lastCreated = last?.data.createdAt as { toDate?: () => Date } | undefined;
+  const { page, nextCursor } = paginateRows(filtered, input.cursor, pageSize, (row) =>
+    createdAtMs(row.data),
+  );
   return {
-    items,
-    nextCursor: hasMore && lastCreated?.toDate ? lastCreated.toDate().toISOString() : null,
+    items: page.map((entry) => project(entry.id, entry.data)),
+    nextCursor,
   };
 }
 
@@ -176,7 +213,8 @@ const listSchema = z
     status: z.string().optional(),
     search: z.string().trim().max(100).optional(),
     limit: z.number().int().min(1).max(50).optional(),
-    cursor: z.string().optional(),
+    // Nullable: callable transports serialize undefined cursors as null.
+    cursor: z.string().nullable().optional(),
   })
   .strict();
 
@@ -576,7 +614,8 @@ const listGradeConfigsSchema = z
     boardId: slug.optional(),
     status: z.string().optional(),
     limit: z.number().int().min(1).max(50).optional(),
-    cursor: z.string().optional(),
+    // Nullable: callable transports serialize undefined cursors as null.
+    cursor: z.string().nullable().optional(),
   })
   .strict();
 
@@ -584,23 +623,26 @@ export const listGradeConfigs = onCall({ enforceAppCheck: false, cors: true }, a
   const input = parseInput(listGradeConfigsSchema, request.data ?? {});
   const store = db();
   await requireAdmin(request, "content.read");
-  let query = store.collection("gradeConfigs").orderBy("createdAt", "desc");
+  // Equality-only query + in-memory sort (Phase 5J.3: where+orderBy on
+  // different fields requires a composite index absent on live Spark).
+  let query: FirebaseFirestore.Query = store.collection("gradeConfigs");
   if (input.boardId) query = query.where("boardId", "==", input.boardId);
   if (input.status) query = query.where("status", "==", input.status);
-  if (input.cursor) {
-    const cursorDate = new Date(input.cursor);
-    if (!Number.isNaN(cursorDate.getTime())) query = query.startAfter(cursorDate);
-  }
   const pageSize = Math.min(input.limit ?? 20, 50);
-  const snap = await query.limit(pageSize + 1).get();
-  const docs = snap.docs.slice(0, pageSize);
-  const last = docs[docs.length - 1];
+  const snap = await query.limit(500).get();
+  const rows = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
+    .sort((a, b) => {
+      const ao = typeof a.data.displayOrder === "number" ? a.data.displayOrder : a.data.grade ?? 9999;
+      const bo = typeof b.data.displayOrder === "number" ? b.data.displayOrder : b.data.grade ?? 9999;
+      return Number(ao) - Number(bo) || createdAtMs(b.data) - createdAtMs(a.data);
+    });
+  const { page, nextCursor } = paginateRows(rows, input.cursor, pageSize, (row) =>
+    createdAtMs(row.data),
+  );
   return {
-    gradeConfigs: docs.map((d) => projectGradeConfig(d.id, d.data() as Record<string, unknown>)),
-    nextCursor:
-      snap.docs.length > pageSize && last
-        ? ((last.data().createdAt as { toDate?: () => Date })?.toDate?.()?.toISOString() ?? null)
-        : null,
+    gradeConfigs: page.map((entry) => projectGradeConfig(entry.id, entry.data)),
+    nextCursor,
   };
 });
 
@@ -748,7 +790,8 @@ const listCurriculaSchema = z
     subjectId: z.string().trim().min(1).max(200).optional(),
     status: z.string().optional(),
     limit: z.number().int().min(1).max(50).optional(),
-    cursor: z.string().optional(),
+    // Nullable: callable transports serialize undefined cursors as null.
+    cursor: z.string().nullable().optional(),
   })
   .strict();
 
@@ -756,25 +799,23 @@ export const listCurricula = onCall({ enforceAppCheck: false, cors: true }, asyn
   const input = parseInput(listCurriculaSchema, request.data ?? {});
   await requireAdmin(request, "content.read");
   const store = db();
-  let query = store.collection("curricula").orderBy("createdAt", "desc");
+  // Equality-only query + in-memory sort (Phase 5J.3 composite-index fix).
+  let query: FirebaseFirestore.Query = store.collection("curricula");
   if (input.boardId) query = query.where("boardId", "==", input.boardId);
   if (input.grade !== undefined) query = query.where("grade", "==", input.grade);
   if (input.subjectId) query = query.where("subjectIds", "array-contains", input.subjectId);
   if (input.status) query = query.where("status", "==", input.status);
-  if (input.cursor) {
-    const cursorDate = new Date(input.cursor);
-    if (!Number.isNaN(cursorDate.getTime())) query = query.startAfter(cursorDate);
-  }
   const pageSize = Math.min(input.limit ?? 20, 50);
-  const snap = await query.limit(pageSize + 1).get();
-  const docs = snap.docs.slice(0, pageSize);
-  const last = docs[docs.length - 1];
+  const snap = await query.limit(500).get();
+  const rows = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
+    .sort((a, b) => createdAtMs(b.data) - createdAtMs(a.data) || a.id.localeCompare(b.id));
+  const { page, nextCursor } = paginateRows(rows, input.cursor, pageSize, (row) =>
+    createdAtMs(row.data),
+  );
   return {
-    curricula: docs.map((d) => projectCurriculum(d.id, d.data() as Record<string, unknown>)),
-    nextCursor:
-      snap.docs.length > pageSize && last
-        ? ((last.data().createdAt as { toDate?: () => Date })?.toDate?.()?.toISOString() ?? null)
-        : null,
+    curricula: page.map((entry) => projectCurriculum(entry.id, entry.data)),
+    nextCursor,
   };
 });
 
@@ -899,6 +940,384 @@ export const restoreCurriculum = onCall({ enforceAppCheck: false, cors: true }, 
   await restoreRecord("curricula", id, caller.uid, "restoreCurriculum", "draft");
   return { id, restored: true };
 });
+
+// ---- Phase 5J.3 composite operations (single-transaction, duplicate-safe) ----
+
+function slugifyServer(name: string): string | null {
+  const slug = name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/g, "");
+  return slug.length >= 2 ? slug : null;
+}
+
+function normalizedName(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function subjectNameOf(data: Record<string, unknown>): string {
+  const nameObj = (data.name ?? {}) as Record<string, unknown>;
+  return normalizedName(data.nameEn ?? nameObj.en);
+}
+
+function defaultAcademicYear(now = new Date()): string {
+  const year = now.getFullYear();
+  // Indian academic year runs from April.
+  return now.getMonth() >= 3 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+}
+
+const addSubjectSchema = z
+  .object({
+    boardId: slug,
+    grade: z.number().int().min(1).max(12),
+    streamId: slug.nullable().optional(),
+    subjectNameEn: z.string().trim().min(1).max(200).optional(),
+    subjectNameHi: z.string().trim().max(200).nullable().optional(),
+    existingSubjectId: z.string().trim().min(1).max(200).optional(),
+    academicYear: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{4}$/)
+      .optional(),
+    version: z.string().trim().min(1).max(40).optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.existingSubjectId || v.subjectNameEn), {
+    message: "subjectNameEn or existingSubjectId is required.",
+  });
+
+/**
+ * Add a subject to a class/stream scope in ONE transaction: finds-or-creates
+ * the catalogue subject (deterministic slug id; reuse on equivalent name)
+ * and finds-or-creates/appends the curriculum mapping. No orphan subjects:
+ * if the mapping cannot be written the subject is not created either.
+ */
+export const addSubjectToCurriculum = onCall(
+  { enforceAppCheck: false, cors: true },
+  async (request) => {
+    const caller = await requireAdmin(request, "content.write");
+    const input = parseInput(addSubjectSchema, request.data);
+    if (input.grade >= 11 && !input.streamId) {
+      throw invalidArgument("streamId is required for Classes 11-12.");
+    }
+    if (input.grade <= 10 && input.streamId) {
+      throw invalidArgument("streamId applies only to Classes 11-12.");
+    }
+    const store = db();
+    const streamId = input.streamId ?? null;
+    const year = input.academicYear ?? defaultAcademicYear();
+    const version = input.version ?? "1";
+    const result = await store.runTransaction(async (tx) => {
+      const boardSnap = await tx.get(store.doc(`boards/${input.boardId}`));
+      if (!boardSnap.exists) throw invalidArgument(`Unknown board: ${input.boardId}`);
+      if ((boardSnap.data() as { status?: string }).status === "archived") {
+        throw failedPrecondition("Board is archived.");
+      }
+      if (streamId) {
+        const streamSnap = await tx.get(store.doc(`streams/${streamId}`));
+        if (!streamSnap.exists) throw invalidArgument(`Unknown stream: ${streamId}`);
+        if ((streamSnap.data() as { status?: string }).status === "archived") {
+          throw failedPrecondition("Stream is archived.");
+        }
+      }
+      // --- resolve subject (reuse wins over create) ---
+      // Firestore transactions require ALL reads before ANY writes, so every
+      // decision below is buffered and applied in the write phase at the end.
+      let subjectId: string;
+      let subjectCreated = false;
+      let pendingSubject: { slugId: string; data: Record<string, unknown> } | null = null;
+      let curriculumWrite: "create" | "update" | "none" = "none";
+      let curriculumCreateData: Record<string, unknown> | null = null;
+      const newCurriculumData = (ids: string[]) => ({
+        boardId: input.boardId,
+        grade: input.grade,
+        streamId,
+        academicYear: year,
+        version,
+        title: { en: `Class ${input.grade}`, hi: `Class ${input.grade}` },
+        description: { en: null, hi: null },
+        subjectIds: ids,
+        status: "draft",
+        visibility: "private",
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      const newSubjectData = () => {
+        const slugId = slugifyServer(input.subjectNameEn ?? "");
+        if (!slugId) throw invalidArgument("Subject name cannot produce a valid code.");
+        return {
+          slugId,
+          data: {
+            code: slugId,
+            slug: slugId,
+            name: { en: input.subjectNameEn!.trim(), hi: (input.subjectNameHi ?? input.subjectNameEn)!.trim() },
+            nameEn: input.subjectNameEn!.trim(),
+            nameHi: (input.subjectNameHi ?? input.subjectNameEn)!.trim(),
+            descriptionEn: null,
+            descriptionHi: null,
+            boardId: null,
+            order: 0,
+            sortOrder: 0,
+            status: "draft",
+            visibility: "private",
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+        };
+      };
+      if (input.existingSubjectId) {
+        const snap = await tx.get(store.doc(`subjects/${input.existingSubjectId}`));
+        if (!snap.exists) throw invalidArgument(`Unknown subject: ${input.existingSubjectId}`);
+        if ((snap.data() as { status?: string }).status === "archived") {
+          throw failedPrecondition("Subject is archived.");
+        }
+        subjectId = input.existingSubjectId;
+      } else {
+        const wanted = normalizedName(input.subjectNameEn);
+        const { slugId, data } = newSubjectData();
+        const slugSnap = await tx.get(store.doc(`subjects/${slugId}`));
+        if (slugSnap.exists) {
+          const existing = slugSnap.data() as Record<string, unknown>;
+          if ((existing as { status?: string }).status === "archived") {
+            throw failedPrecondition("A subject with this code exists but is archived.");
+          }
+          if (subjectNameOf(existing) !== wanted) {
+            throw failedPrecondition(
+              `Subject code "${slugId}" already belongs to a different subject. Reuse the existing subject instead of creating a duplicate.`,
+            );
+          }
+          subjectId = slugId;
+        } else {
+          const byName = await tx.get(
+            store.collection("subjects").where("nameEn", "==", input.subjectNameEn!.trim()).limit(5),
+          );
+          const equivalent = byName.docs.find(
+            (d) => subjectNameOf(d.data() as Record<string, unknown>) === wanted,
+          );
+          if (equivalent) {
+            subjectId = equivalent.id;
+          } else {
+            subjectId = slugId;
+            subjectCreated = true;
+            pendingSubject = { slugId, data: data as Record<string, unknown> };
+          }
+        }
+      }
+      // --- resolve curriculum mapping for the scope ---
+      const explicit = Boolean(input.academicYear || input.version);
+      let curriculumId: string;
+      let curriculumCreated = false;
+      let finalSubjectIds: string[] = [];
+      if (explicit) {
+        curriculumId = curriculumDocId({ boardId: input.boardId, grade: input.grade, streamId, academicYear: year, version });
+        const ref = store.doc(`curricula/${curriculumId}`);
+        const snap = await tx.get(ref);
+        if (snap.exists) {
+          const d = snap.data() as Record<string, unknown>;
+          if (d.status === "archived") throw failedPrecondition("Curriculum mapping is archived.");
+          const current = Array.isArray(d.subjectIds) ? (d.subjectIds as string[]) : [];
+          finalSubjectIds = current.includes(subjectId) ? current : [...current, subjectId];
+          if (finalSubjectIds.length !== current.length) curriculumWrite = "update";
+        } else {
+          curriculumCreated = true;
+          finalSubjectIds = [subjectId];
+          curriculumWrite = "create";
+          curriculumCreateData = newCurriculumData(finalSubjectIds);
+        }
+        void ref;
+      } else {
+        const scopeSnap = await tx.get(
+          store.collection("curricula").where("boardId", "==", input.boardId).where("grade", "==", input.grade).limit(50),
+        );
+        const candidates = scopeSnap.docs
+          .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
+          .filter(
+            (c) =>
+              ((c.data.streamId as string | null | undefined) ?? null) === streamId &&
+              c.data.status !== "archived",
+          )
+          .sort((a, b) => createdAtMs(b.data) - createdAtMs(a.data));
+        if (candidates.length > 0) {
+          const chosen = candidates[0]!;
+          curriculumId = chosen.id;
+          const current = Array.isArray(chosen.data.subjectIds) ? (chosen.data.subjectIds as string[]) : [];
+          finalSubjectIds = current.includes(subjectId) ? current : [...current, subjectId];
+          if (finalSubjectIds.length !== current.length) curriculumWrite = "update";
+        } else {
+          curriculumId = curriculumDocId({ boardId: input.boardId, grade: input.grade, streamId, academicYear: year, version });
+          const ref = store.doc(`curricula/${curriculumId}`);
+          const snap = await tx.get(ref);
+          if (!snap.exists) {
+            curriculumCreated = true;
+            finalSubjectIds = [subjectId];
+            curriculumWrite = "create";
+            curriculumCreateData = newCurriculumData(finalSubjectIds);
+          } else {
+            const d = snap.data() as Record<string, unknown>;
+            if (d.status === "archived") throw failedPrecondition("Curriculum mapping is archived.");
+            const current = Array.isArray(d.subjectIds) ? (d.subjectIds as string[]) : [];
+            finalSubjectIds = current.includes(subjectId) ? current : [...current, subjectId];
+            if (finalSubjectIds.length !== current.length) curriculumWrite = "update";
+          }
+          void ref;
+        }
+      }
+      // --- write phase (all reads complete) ---
+      if (pendingSubject) {
+        tx.set(store.doc(`subjects/${pendingSubject.slugId}`), pendingSubject.data);
+        await audit(tx, caller.uid, "curriculum_subject_created", pendingSubject.slugId, "addSubjectToCurriculum");
+      }
+      if (curriculumWrite === "create" && curriculumCreateData) {
+        tx.set(store.doc(`curricula/${curriculumId}`), curriculumCreateData);
+        await audit(tx, caller.uid, "curriculum_created", curriculumId, "addSubjectToCurriculum");
+      } else if (curriculumWrite === "update") {
+        tx.update(store.doc(`curricula/${curriculumId}`), {
+          subjectIds: finalSubjectIds,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        await audit(tx, caller.uid, "curriculum_updated", curriculumId, "addSubjectToCurriculum");
+      }
+      return { subjectId, curriculumId, subjectCreated, curriculumCreated, subjectIds: finalSubjectIds };
+    });
+    return result;
+  },
+);
+
+const associateStreamSchema = z
+  .object({
+    boardId: slug,
+    grade: z.number().int().min(1).max(12),
+    streamId: slug.optional(),
+    streamNameEn: z.string().trim().min(1).max(200).optional(),
+    streamNameHi: z.string().trim().max(200).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.streamId || v.streamNameEn), {
+    message: "streamId or streamNameEn is required.",
+  });
+
+/**
+ * Explicitly associate (or create+) a stream for a class in ONE transaction:
+ * find-or-create stream, then create/update the grade configuration's
+ * streamIds union. Nothing is auto-assigned — the caller names the stream.
+ */
+export const associateStreamToClass = onCall(
+  { enforceAppCheck: false, cors: true },
+  async (request) => {
+    const caller = await requireAdmin(request, "content.write");
+    const input = parseInput(associateStreamSchema, request.data);
+    const store = db();
+    return store.runTransaction(async (tx) => {
+      const boardSnap = await tx.get(store.doc(`boards/${input.boardId}`));
+      if (!boardSnap.exists) throw invalidArgument(`Unknown board: ${input.boardId}`);
+      if ((boardSnap.data() as { status?: string }).status === "archived") {
+        throw failedPrecondition("Board is archived.");
+      }
+      // Reads first, writes buffered (Firestore transaction read-before-write rule).
+      let streamId: string;
+      let streamCreated = false;
+      let pendingStream: { slugId: string; data: Record<string, unknown> } | null = null;
+      if (input.streamId) {
+        const snap = await tx.get(store.doc(`streams/${input.streamId}`));
+        if (!snap.exists) throw invalidArgument(`Unknown stream: ${input.streamId}`);
+        if ((snap.data() as { status?: string }).status === "archived") {
+          throw failedPrecondition("Stream is archived.");
+        }
+        streamId = input.streamId;
+      } else {
+        const slugId = slugifyServer(input.streamNameEn ?? "");
+        if (!slugId) throw invalidArgument("Stream name cannot produce a valid code.");
+        const wanted = normalizedName(input.streamNameEn);
+        const slugSnap = await tx.get(store.doc(`streams/${slugId}`));
+        if (slugSnap.exists) {
+          const existing = slugSnap.data() as Record<string, unknown>;
+          if ((existing as { status?: string }).status === "archived") {
+            throw failedPrecondition("A stream with this code exists but is archived.");
+          }
+          if (normalizedName(existing.nameEn) !== wanted) {
+            throw failedPrecondition(
+              `Stream code "${slugId}" already belongs to a different stream. Associate the existing stream instead.`,
+            );
+          }
+          streamId = slugId;
+        } else {
+          const byName = await tx.get(
+            store.collection("streams").where("nameEn", "==", input.streamNameEn!.trim()).limit(5),
+          );
+          const equivalent = byName.docs.find(
+            (d) => normalizedName((d.data() as Record<string, unknown>).nameEn) === wanted,
+          );
+          if (equivalent) {
+            streamId = equivalent.id;
+          } else {
+            const all = await tx.get(store.collection("streams").limit(500));
+            const nextOrder =
+              all.docs.reduce((max, d) => Math.max(max, Number(d.data().sortOrder ?? 0) || 0), 0) + 1;
+            streamId = slugId;
+            streamCreated = true;
+            pendingStream = {
+              slugId,
+              data: {
+                code: slugId,
+                nameEn: input.streamNameEn!.trim(),
+                nameHi: (input.streamNameHi ?? input.streamNameEn)!.trim(),
+                descriptionEn: null,
+                descriptionHi: null,
+                sortOrder: nextOrder,
+                status: "active",
+                createdAt: FieldValue.serverTimestamp(),
+                updatedAt: FieldValue.serverTimestamp(),
+              },
+            };
+          }
+        }
+      }
+      const configId = gradeConfigId(input.boardId, input.grade);
+      const configRef = store.doc(`gradeConfigs/${configId}`);
+      const configSnap = await tx.get(configRef);
+      let configCreated = false;
+      let finalStreamIds: string[];
+      let configWrite: "create" | "update" | "none" = "none";
+      if (configSnap.exists) {
+        const d = configSnap.data() as Record<string, unknown>;
+        if (d.status === "archived") throw failedPrecondition("Class configuration is archived.");
+        const current = Array.isArray(d.streamIds) ? (d.streamIds as string[]) : [];
+        finalStreamIds = current.includes(streamId) ? current : [...current, streamId];
+        if (finalStreamIds.length !== current.length) configWrite = "update";
+      } else {
+        configCreated = true;
+        finalStreamIds = [streamId];
+        configWrite = "create";
+      }
+      // --- write phase ---
+      if (pendingStream) {
+        tx.set(store.doc(`streams/${pendingStream.slugId}`), pendingStream.data);
+        await audit(tx, caller.uid, "curriculum_stream_created", pendingStream.slugId, "associateStreamToClass");
+      }
+      if (configWrite === "create") {
+        tx.set(configRef, {
+          boardId: input.boardId,
+          grade: input.grade,
+          displayOrder: input.grade,
+          labelEn: `Class ${input.grade}`,
+          labelHi: null,
+          streamIds: finalStreamIds,
+          status: "active",
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        await audit(tx, caller.uid, "curriculum_grade_config_created", configId, "associateStreamToClass");
+      } else if (configWrite === "update") {
+        tx.update(configRef, { streamIds: finalStreamIds, updatedAt: FieldValue.serverTimestamp() });
+        await audit(tx, caller.uid, "curriculum_grade_config_updated", configId, "associateStreamToClass");
+      }
+      return { streamId, gradeConfigId: configId, streamCreated, configCreated, streamIds: finalStreamIds };
+    });
+  },
+);
 
 const getRecordSchema = z
   .object({

@@ -573,3 +573,121 @@ to start while the persistent suite holds the standard ports. Startup never seed
 lose changes since the last export, so manual `firebase:backup` snapshots are required at
 milestones. Emulator exports remain sensitive synthetic artefacts and must never be committed or
 uploaded. The project lock means the persistence CLI cannot be pointed at a live project.
+
+## ADR-034 - Firestore rules keep the legacy `admin` claim; privileged operations stay callable-only
+
+**Date:** 2026-12-12
+**Status:** Accepted
+
+**Context:** The audit (F-13) noted `firestore.rules` `isAdmin()` only recognizes the `admin`
+custom claim. The newer staff roles (`super-admin`, `editor`, `reviewer`) are not recognized by
+client rules, and `isReviewer()` is currently unused. Broadening direct Firestore access for those
+roles would be a security-policy change requiring its own review and tests.
+
+**Decision:** Do not change rule semantics in the stabilization sprint. All privileged operations
+(admin reads, curriculum writes, provisioning, consent) remain server callables that re-read the
+stored `users/{uid}` role and enforce the permission matrix (`functions/src/modules/admin/
+permissions.ts`). Direct client Firestore access stays deny-by-default; the legacy `isAdmin()`
+claim continues to gate the few admin-readable collections exactly as before. Any future widening
+must arrive with dedicated rules tests proving no privilege expansion for students/parents.
+
+**Consequences:** Staff roles work through callables (the implemented admin UI), not direct
+Firestore access. A `super-admin` token alone does not unlock admin collections in client rules —
+this is intentional defence in depth, not a bug. Documented here so the asymmetry is not
+"fixed" casually later.
+
+## ADR-035 - Contributor is a dedicated non-admin role with server-enforced curriculum scopes
+
+**Date:** 2026-12-12
+**Status:** Accepted
+
+**Context:** Phase 5 adds website-managed educational content by non-staff authors. Reusing the
+admin permission matrix would either over-grant (admin.access exposes shell/audit surfaces) or
+force student/parent identity conversion, which the account safeguards forbid.
+
+**Decision:** Introduce role `contributor` (claim + `users.role`, accountKind `contributor`) with
+no `admin.access`. Scopes live in `contributorProfiles/{uid}` and are checked server-side on every
+authoring operation. Approval (super-admin callable) converts only unprovisioned verified
+accounts; provisioned student/parent/staff accounts are refused with a conflict. Suspension flips
+`accountStatus`, enforced per-request by every callable. Content revisions are versioned and
+immutable once submitted; publishing is super-admin-only (`content.publish`).
+
+**Consequences:** Contributors get a least-privilege workspace (studio routes) with zero admin
+surface; assignment granularity (board/grade/subject/curriculum) lives in data, not code.
+Cloud staging still needs the 5B.1F accounts-domain gate split before any of this runs live.
+
+## ADR-036 — Real Spark Auth with capability-gated backend features (Phase 5J)
+
+**Date:** 2026-12-13
+**Status:** Accepted (owner-directed; Blaze postponed over the ₹3,000 prepayment)
+
+**Context:** Cloud Functions/Storage need Blaze, but real Authentication and Firestore work on
+Spark. The previous build refused all cloud credential operations, so the existing Spark project
+could not be exercised at all.
+
+**Decision:** Enable real Firebase Auth in cloud-dev/cloud modes for owner-approved adult testers
+(UI self-declaration only — not proof of age), keep a typed fail-closed capability matrix
+(`src/lib/firebase/capabilities.ts`) so Functions/Storage-dependent UI parks at a restricted
+account hub instead of calling unavailable backends, and prepare (not deploy) asia-south1
+Functions with scale-to-zero conservative resources.
+
+**Consequences:** Verified Auth identities on Spark are explicitly *not* provisioned GyaniChacha
+accounts until the Blaze deploy. No billing, deployment, or public registration is implied.
+
+## ADR-037 — Default-deny cloud staging membership gates ordinary callables; synthetic fixture stays emulator-only
+
+**Date:** 2026-12-13
+**Status:** Accepted
+
+**Context:** Accounts/admin/CMS callables were blanket emulator-gated, which would either block a
+future Blaze staging deploy entirely or tempt an indiscriminate un-gating.
+
+**Decision:** Ordinary callables now require, outside the emulator, an explicit deploy-time flag
+(`GYANICHACHA_CLOUD_STAGING_ENABLED=true`), the allowlisted staging project, a verified email,
+and an active unexpired `stagingTesters/{uid}` document re-read per call. `syntheticVerifyGuardian`
+keeps the hard emulator gate permanently. The gate is inert until Functions are deployed.
+
+**Consequences:** Blaze staging needs deliberate membership provisioning (audited, revocable) and
+no code rewrite; emulator behaviour and synthetic-test semantics are unchanged.
+
+## ADR-038 — Trusted Next.js backend reuses canonical callable handlers on Spark (Phase 5J.1)
+
+**Date:** 2026-12-13
+**Status:** Accepted (owner-directed)
+
+**Context:** Dashboards/CMS need a trusted backend, but Cloud Functions require Blaze (postponed).
+Duplicating 83 callables into a second backend would fork authorization logic.
+
+**Decision:** The Next.js server route verifies the ID token (Admin SDK, project-pinned) and
+invokes each canonical handler via v2 `CallableFunction.run(CallableRequest)` — the exact code
+Cloud Functions will serve later. Frontend services use one typed transport
+(emulator callables / Next API / deployed Functions) with no silent fallback. Storage-dependent
+callables are denied at the route on Spark; synthetic guardian verification stays emulator-only.
+
+**Consequences:** One authorization implementation serves all transports; parity is testable
+(probe + integration). The route is a localhost testing backend only — public hosting requires
+the Blaze transport switch. Handler bundling loads `functions/lib` by absolute runtime path.
+
+## ADR-039 — Academic management collapses into Boards + Curriculum Explorer over existing callables (Phase 5J.2)
+
+**Date:** 2026-12-13
+**Status:** Accepted (owner-directed)
+
+**Context:** Seven separate academic pages (boards/classes/streams/subjects/curriculum/
+chapters/topics) made routine hierarchy edits multi-page. The normalized model already
+supports the full hierarchy; curricula link subjects, and chapters carry `subjectId` in
+seeded data — but `createChapter` only derived that field from a curriculum's singular
+subject, leaving multi-subject curricula with unpinned chapters.
+
+**Decision:** Present one hierarchical Curriculum Explorer (subject node = curriculum +
+subjectId pair; streams derived from grade configuration/curricula, never hardcoded) as the
+primary workspace, composing only existing trusted callables with lazy cached reads.
+Preserve all legacy routes. Add one backward-compatible extension: optional `subjectId` on
+chapter create/update/import rows, validated server-side against the curriculum's subjects.
+Reorder persists as trusted-update number swaps (no new callable/allowlist surface).
+Environment labels derive from verified mode/transport; `dev:cloud` binds loopback only.
+
+**Consequences:** No schema migration, rules change or data duplication; Explorer writes
+keep identical server authorization (contributors gain nothing). CSV (not XLSX) structured
+import reuses the idempotent import job with strengthened dry-run validation. Legacy pages
+can be retired/redirected in a later approved cleanup.

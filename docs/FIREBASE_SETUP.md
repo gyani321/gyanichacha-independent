@@ -128,7 +128,10 @@ Exactly one mode is selected (`getFirebaseMode` in `src/lib/firebase/emulators.t
   `NEXT_PUBLIC_APP_ENV=development`. Locked to `gyanichacha-913e9`; requires API key, auth
   domain, project ID, messaging sender ID and app ID, but **not** a Storage bucket.
   `measurementId` is preserved in config but never initialized.
-- **Cloud mode (staging/production)** — requires all six core client values.
+- **Cloud mode (staging/production)** — requires all six core client values. Since Phase 5B.1F:
+  `staging` is locked to `gyanichacha-913e9`, `production` must not use the staging project
+  (separate future project), and emulator mode is rejected under `staging` as well as
+  `production`. Missing keys fail closed with names. See `docs/CLOUD_STAGING_GUIDE.md`.
 - **Conflicting flags** (both emulator and cloud-dev true) throw immediately, as does plain
   development with neither mode enabled — a default dev server can never silently target a
   cloud project. Emulator credentials/tokens are synthetic demo values and are rejected by the
@@ -183,6 +186,11 @@ Trusted local scripts import `admin-core.ts` directly.
 App Check is **not enforced** in Phase 2. A debug token may only be enabled outside production.
 Enabling monitoring and enforcement is a later, owner-approved step. App Check does not replace
 Authentication, authorization, rules or validation.
+
+**Phase 5J update:** web App Check uses reCAPTCHA Enterprise (10,000 assessments/month no-cost on
+Spark); the site key is explicit env config, the debug flag now works only in `development` builds
+(never staging/production), emulator mode stays a no-op, and enforcement remains off pending token
+evidence + owner approval. Spark integration status: `docs/FIREBASE_SPARK_INTEGRATION.md`.
 
 ## 8. Local commands
 

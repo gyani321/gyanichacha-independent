@@ -1,6 +1,6 @@
 {
   "name": "@gyanichacha/functions",
-  "version": "0.1.0",
+  "version": "0.12.0",
   "private": true,
   "description": "GyaniChacha Firebase Cloud Functions foundation (Phase 2).",
   "main": "lib/index.js",

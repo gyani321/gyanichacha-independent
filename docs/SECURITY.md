@@ -332,6 +332,22 @@ advice and does not claim compliance with any law.
 
 Do not launch publicly until these are resolved and documented with the owner's approval.
 
+## 20. Phase 5J — real Spark auth posture (2026-12-13)
+
+Real Firebase Auth is enabled for owner-approved adult testers on the Spark project; synthetic
+guardian verification remains emulator-only and can never run in cloud. Client capability flags
+are UX signals, not controls: backend authorization (stored role + `stagingTesters/{uid}`
+membership for the future staging deploy, re-read per call) and Firestore rules stay authoritative.
+No role is ever inferred from email or client state; a verified Auth identity without deployed
+Functions is parked at the restricted account hub, not provisioned. Remote rules/indexes are not
+deployed; the unauthenticated probe is permission-denied, and rules deployment requires an exact
+diff + owner approval (never test mode). See `docs/FIREBASE_SPARK_INTEGRATION.md` and
+`docs/SPARK_TO_BLAZE_UPGRADE.md`.
+
+## 21. Phase 5J.1 — trusted Next.js Spark backend posture (2026-12-13)
+
+`/api/backend/<callable>` is a localhost controlled-testing backend, not a public API: ID tokens are verified with Admin SDK (project-pinned, emulator variables rejected in cloud), bodies are bounded (1 MB, per-client rate limit), responses are `private, no-store`, storage-dependent callables are denied on Spark, and unknown callables 404. Admin SDK bypasses Firestore rules, so handlers re-read stored role/status, `stagingTesters/{uid}` membership (cloud), contributor scopes and ownership on every call — client-supplied uid/role/status are never trusted, and there is no generic Firestore endpoint. Credentials are ADC-only (never `NEXT_PUBLIC_*`, never committed); see `docs/CLOUD_ADMIN_SDK_SETUP.md`. The privileged backend must never be publicly hosted; Blaze deployment replaces this transport with deployed Functions over identical handlers.
+
 ## 19. Security launch checklist
 
 - [ ] Threat model reviewed and accepted.

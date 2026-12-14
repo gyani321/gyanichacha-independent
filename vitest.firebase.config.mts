@@ -16,8 +16,13 @@ export default defineConfig({
     environment: "node",
     include: ["tests/firebase/**/*.test.ts"],
     reporters: "default",
+    // Bounded slow-path allowances (Phase 5B.1E, measured on this
+    // workstation): setup registers/signs-in several synthetic users, and a
+    // few multi-call consent/onboarding tests legitimately exceed 30s.
+    // Assertions and per-call timeouts are unchanged; see KNOWN_ISSUES #38.
     testTimeout: 30_000,
-    hookTimeout: 30_000,
+    hookTimeout: 60_000,
     fileParallelism: false,
+    globalSetup: ["./tests/firebase/global-setup.ts"],
   },
 });

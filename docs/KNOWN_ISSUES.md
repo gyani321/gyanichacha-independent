@@ -316,20 +316,132 @@ persistence work.
 warming Functions before the suite in a later approved test-hardening pass. Until a clean 94/94 run
 is observed, report emulator results with exact pass/fail counts.
 
+**Update 2026-12-12 (Phase 5B.1E):** Root cause measured — first-hit callable cold starts of
+8–17s per function plus intermittent `Failed to load function`. Hardening shipped
+(global-setup warmer for all 44 callables, shared bounded-retry helper, measured per-test
+timeouts). The full suite then passed **94/94 twice consecutively** (351s, 490s). The item stays
+open as an environment trait (cold-start latency still affects first-hit dev UX; login navigation
+is bounded to 4s with an `/account` fallback), but test outcomes are now reproducible. See
+`docs/PHASE_05B1E_REPORT.md`.
+
+**Update 2026-12-12 (Phase 5 closure):** Recurring hard crash `0xC0000409` (3221226505) seen
+again — once in a drive Node process (libuv assertion) and once killing the first closure
+`test:firebase` attempt during global warm-up (0 assertions ran). Immediate retry passed
+**104/104 (704s)**. Export/data verified intact after each crash. Tracked as BUG-20; root cause
+still unresolved (memory-pressure-related on this 8GB workstation is suspected, not proven).
+
+### 39. Remote Firestore rules/collections not inspectable via CLI — Medium (Phase 5J)
+
+Verified 2026-12-13: CLI confirms the default database and that remote indexes are empty, and a
+bounded unauthenticated read is `permission-denied`, but there is no `firestore:rules:list` command
+and no Admin credentials are configured, so the exact remote ruleset and existing collections are
+unknown until the owner inspects the Console (or ADC is approved). Reviewed local rules must not be
+deployed until the remote diff is shown and approved; never switch remote rules to test mode.
+
+### 40. Cloud Spark has Auth identities without provisioned accounts — Expected (Phase 5J)
+
+On Spark there are no deployed Functions, so verified cloud users park at the restricted account
+hub (`awaiting-backend-provisioning`). They are not GyaniChacha accounts, have no roles, and cannot
+reach onboarding/dashboards/admin/CMS. This is intentional fail-closed behaviour until the approved
+Blaze deployment; the manual Task-13 battery (real emails/Google/reset) still needs owner Console
+provider setup + manual execution — no accounts or emails were created by Phase 5J automation.
+
+### 41. asia-south1 is a Tier-2 Functions pricing region — Low (Phase 5J)
+
+Functions are prepared for asia-south1 (Gen2, co-located with Firestore Mumbai). Tier-2 unit prices
+are higher than us-central1 (Tier 1), so the no-cost quota (valued at Tier-1 rates) exhausts sooner;
+controlled staging volume keeps this negligible, and one constant (`FUNCTIONS_REGION` +
+`setGlobalOptions`) reverts it if cost ever dominates latency.
+
+### 42. Windows `0xC0000409` crash remains unresolved — Operational (see #38 update)
+
+Still recurring (BUG-20). Preserve logs; retries have passed. No new occurrence was attributed to
+Phase 5J code changes; any recurrence during 5J validation is recorded in `PHASE_05J_REPORT.md`.
+
+### 43. ADC not configured on this workstation — Medium (Phase 5J.1)
+
+`gcloud auth login` exists but application-default credentials do not (`NO_ADC_FOUND`), so the
+Spark Next backend cannot yet reach real Firestore and cloud collections/rules cannot be inspected
+with Admin SDK. Owner must run `gcloud auth application-default login` (see
+`docs/CLOUD_ADMIN_SDK_SETUP.md`); until then cloud writes/manual journeys are pending owner
+verification, and only the emulator-backed route probe is locally verified.
+
+### 44. Next backend loads compiled Functions lib by absolute path — Low (Phase 5J.1)
+
+`src/server/backend-handlers.ts` resolves `functions/lib/index.js` from `process.cwd()` (bundler
+chunk-relative requires fail). The server must be launched from the project root (dev-mode/npm do)
+and Functions must be rebuilt after handler changes (`npm run functions:build`; dev:cloud builds
+automatically). A stale lib would serve stale handlers silently — rebuild in the same workflow.
+
 ## Findings tracker — Phase 5B.1B (2026-12-12)
 
 Approved scope was limited to F-02, F-06 and F-07 from `docs/SYSTEM_AUDIT.md`. Everything else in
 that register remains open.
 
-| Finding                                                            | Status              | Evidence                                                                                                                                       |
-| ------------------------------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| F-02 — emulator state/stdin identity loss                          | **Resolved**        | Persistent launcher, validated import/export, snapshots, quarantine; restart drill preserved UID/role/claim/`users` doc and a Firestore record |
-| F-06 — bootstrap conflates missing user with unreachable emulators | **Resolved**        | `admin:doctor` plus bootstrap preflight/classification; emulator-down run says "unavailable … not a missing-user error" (exit 1)               |
-| F-07 — `firebase:emulators` did not build Functions                | **Resolved**        | Launcher runs `functions:build` before start; verified in every drill start                                                                    |
-| F-15 — admin error states lack retry                               | Open (not approved) | Listed in `SYSTEM_AUDIT.md` §5 (F-01…F-16); outside the approved 5B.1B scope, not implemented                                                  |
+| Finding                                                             | Status                   | Evidence                                                                                                                                                |
+| ------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-02 — emulator state/stdin identity loss                           | **Resolved**             | Persistent launcher, validated import/export, snapshots, quarantine; restart drill preserved UID/role/claim/`users` doc and a Firestore record          |
+| F-06 — bootstrap conflates missing user with unreachable emulators  | **Resolved**             | `admin:doctor` plus bootstrap preflight/classification; emulator-down run says "unavailable … not a missing-user error" (exit 1)                        |
+| F-07 — `firebase:emulators` did not build Functions                 | **Resolved**             | Launcher runs `functions:build` before start; verified in every drill start                                                                             |
+| F-03 — role-blind post-login routing, no admin entry point          | **Resolved (5B.1C)**     | Centralized resolver (`resolve-home.ts` + `home-service.ts`); login/register route by authoritative role/onboarding; account page is the role-aware hub |
+| F-04 — editor/reviewer land on unauthorized admin pages             | **Resolved (5B.1C)**     | Permission-filtered nav + shell redirect `/admin` → `/admin/boards` when overview is not permitted                                                      |
+| F-05 — unauthenticated admin visits go to `/login`; denied dead-end | **Resolved (5B.1C)**     | Redirect to `/admin/login`; denied/unavailable panels offer Retry, Open account, Sign out                                                               |
+| F-10 — staff sent into consent/onboarding loops                     | **Resolved (5B.1C)**     | Staff detected in onboarding/profile with admin messaging; dashboard splits forbidden/consent-required/blocked-account                                  |
+| F-13 — rules only recognize legacy dmin claim                       | **Documented (ADR-034)** | Callable-only privilege model retained; rules unchanged by decision                                                                                     |
+| F-01/F-08/F-09/F-11/F-12/F-14/F-15                                  | **Resolved (5B.1D)**     | Refetch loop, parent/verify/admin error+retry states, EN/HI copy, navigation accessibility, version 0.11.0 — see PHASE_05B1D_REPORT.md                  |
 
-F-15 is present in the audit register even though it was not part of the stabilization P0 scope
-approved for this pass. It must not be reported as fixed.
+F-15 was present in the audit register outside the 5B.1B scope and was resolved in the approved
+combined sprint's Phase 5B.1D (see `docs/PHASE_05B1D_REPORT.md`).
+
+### 45. Curriculum Explorer structured import is CSV-only — Expected (Phase 5J.2)
+
+No safe XLSX parser dependency exists in the repo, so the explorer's structured import accepts
+CSV (≤512 KB, browser-parsed) plus paste entry. XLSX support needs a reviewed parser
+dependency decision first. Question-bank bulk import is unaffected.
+
+### 46. Explorer chapter/topic deep links cannot reconstruct ancestors — Low (Phase 5J.2)
+
+`?node=chapter:<id>` / `topic:<id>` keys do not encode board/class/subject ancestors, so after a
+refresh the tree may not auto-expand to the selected chapter/topic (its data reads still load).
+Board/class/stream/subject selection (including the Boards `?board=` deep link) restores exactly.
+
+### 47. Explorer list scans are bounded at 500 documents per collection — Expected (Phase 5J.3 update)
+
+Phase 5J.3 handlers fetch equality-filtered sets (bounded 500) and paginate in memory;
+explorer loaders drain cursor pages. Collections beyond 500 matching documents would be
+truncated by the server scan (admin scale today is far below this). Explorer reorder is a
+neighbour number-swap via trusted updates — a mid-swap failure can transiently duplicate a
+display number until retried. Tree search covers loaded nodes only (labelled in the UI).
+
+## Resolved during Phase 5J.3
+
+- **Newly created cloud records invisible in the explorer** — root cause verified
+  read-only on live Spark: records were persisted (`cbse_g1`, `mp-state-board_g6/g4`),
+  but branch reads used `where + orderBy(different field)` queries requiring composite
+  indexes that are not deployed on Spark (`FAILED_PRECONDITION`); the emulator never
+  enforces this and the 5J.2 loader swallowed the error. Fixed in code with
+  equality-only queries + bounded in-memory sort + cursor pagination (no deploy needed);
+  explorer now shows per-branch errors with Retry. Also fixed in passing: callable
+  transport `undefined`→`null` cursor serialization (nullable schemas + client omission)
+  and a restored-expansion load race. See `docs/PHASE_05J3_REPORT.md`.
+
+## Resolved during Phase 5J.2
+
+- **Incorrect environment indicators in cloud mode** — the admin badge and overview notice were
+  hardcoded emulator copy. They now derive from verified runtime mode/transport
+  (`getEnvironmentBadgeKind`): emulator → `Dev · Emulator`, Spark cloud →
+  `Cloud Dev · Firebase Spark`, verified Blaze transport → `Cloud · Firebase Functions`.
+  `dev:cloud` also now binds exclusively to `127.0.0.1` (verified by TCP listener + GET 200).
+  See `docs/PHASE_05J2_REPORT.md`.
+
+## Resolved during Phase 5J.1
+
+- **Windows `npm run dev:cloud` startup blocker** — `spawnSync npm.cmd EINVAL` when spawning the
+  npm batch file without a shell. Fixed in `scripts/dev-mode.mjs` by invoking
+  `cmd.exe /d /s /c "npm run functions:build"` on win32 (mandatory fresh build preserved; errors now
+  expose code/exit/message). Other scripts audited: `admin-check`/`curriculum-check` already use
+  `shell: win32`; emulator launcher uses node binaries + shell-for-npm. Verified: cloud startup +
+  health 200 with no emulator listeners. See `docs/PHASE_05J1_REPORT.md` §4.
 
 ## Resolved during Phase 5B
 

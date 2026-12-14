@@ -1,5 +1,4 @@
-import { httpsCallable } from "firebase/functions";
-import { getFirebaseAuth, getFirebaseFunctions } from "@/lib/firebase/client";
+import { callBackend } from "@/lib/firebase/callable-transport";
 
 /**
  * Client wrappers for curriculum structure callables (Phase 5B).
@@ -81,16 +80,52 @@ export interface CurriculumRecord {
   readonly updatedAt: string | null;
 }
 
-async function refreshIdToken(): Promise<void> {
-  await getFirebaseAuth()
-    .currentUser?.getIdToken(true)
-    .catch(() => undefined);
+async function call<TArgs, TResult>(name: string, args: TArgs): Promise<TResult> {
+  return callBackend<TArgs, TResult>(name, args);
 }
 
-async function call<TArgs, TResult>(name: string, args: TArgs): Promise<TResult> {
-  await refreshIdToken();
-  const fn = httpsCallable<TArgs, TResult>(getFirebaseFunctions(), name);
-  return (await fn(args)).data;
+export interface AddSubjectResult {
+  readonly subjectId: string;
+  readonly curriculumId: string;
+  readonly subjectCreated: boolean;
+  readonly curriculumCreated: boolean;
+  readonly subjectIds: readonly string[];
+}
+
+/**
+ * Phase 5J.3 composite operation: find-or-create the catalogue subject and
+ * its curriculum mapping for a class/stream scope in one transaction.
+ */
+export async function addSubjectToCurriculum(input: {
+  boardId: string;
+  grade: number;
+  streamId?: string | null;
+  subjectNameEn?: string;
+  subjectNameHi?: string;
+  existingSubjectId?: string;
+  academicYear?: string;
+  version?: string;
+}): Promise<AddSubjectResult> {
+  return call("addSubjectToCurriculum", input);
+}
+
+export interface AssociateStreamResult {
+  readonly streamId: string;
+  readonly gradeConfigId: string;
+  readonly streamCreated: boolean;
+  readonly configCreated: boolean;
+  readonly streamIds: readonly string[];
+}
+
+/** Phase 5J.3: explicitly associate (or create) a stream for a class, atomically. */
+export async function associateStreamToClass(input: {
+  boardId: string;
+  grade: number;
+  streamId?: string;
+  streamNameEn?: string;
+  streamNameHi?: string;
+}): Promise<AssociateStreamResult> {
+  return call("associateStreamToClass", input);
 }
 
 export interface ListInput {
@@ -102,6 +137,7 @@ export interface ListInput {
 
 export async function listBoards(input: ListInput = {}): Promise<{
   boards: readonly BoardRecord[];
+  nextCursor?: string | null;
 }> {
   return call("listBoards", input);
 }
@@ -146,6 +182,7 @@ export async function restoreBoard(id: string): Promise<{ id: string; restored: 
 
 export async function listStreams(input: ListInput = {}): Promise<{
   streams: readonly StreamRecord[];
+  nextCursor?: string | null;
 }> {
   return call("listStreams", input);
 }
@@ -180,6 +217,7 @@ export async function restoreStream(id: string): Promise<{ id: string; restored:
 
 export async function listSubjects(input: ListInput = {}): Promise<{
   subjects: readonly SubjectRecord[];
+  nextCursor?: string | null;
 }> {
   return call("listSubjects", input);
 }
@@ -219,7 +257,7 @@ export async function listGradeConfigs(
     limit?: number;
     cursor?: string;
   } = {},
-): Promise<{ gradeConfigs: readonly GradeConfigRecord[] }> {
+): Promise<{ gradeConfigs: readonly GradeConfigRecord[]; nextCursor?: string | null }> {
   return call("listGradeConfigs", input);
 }
 
@@ -262,7 +300,7 @@ export async function listCurricula(
     limit?: number;
     cursor?: string;
   } = {},
-): Promise<{ curricula: readonly CurriculumRecord[] }> {
+): Promise<{ curricula: readonly CurriculumRecord[]; nextCursor?: string | null }> {
   return call("listCurricula", input);
 }
 

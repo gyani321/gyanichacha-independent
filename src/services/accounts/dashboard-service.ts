@@ -1,5 +1,4 @@
-import { httpsCallable } from "firebase/functions";
-import { getFirebaseAuth, getFirebaseFunctions } from "@/lib/firebase/client";
+import { callBackend } from "@/lib/firebase/callable-transport";
 
 /**
  * Client wrapper for the personalized dashboard callable (Phase 4B.5).
@@ -61,12 +60,8 @@ export type DashboardResult =
 export async function getPersonalizedDashboard(
   learnerId?: string,
 ): Promise<DashboardResult> {
-  await getFirebaseAuth()
-    .currentUser?.getIdToken(true)
-    .catch(() => undefined);
-  const fn = httpsCallable<{ learnerId?: string }, DashboardResult>(
-    getFirebaseFunctions(),
+  return callBackend<{ learnerId?: string }, DashboardResult>(
     "getPersonalizedDashboard",
+    learnerId ? { learnerId } : {},
   );
-  return (await fn(learnerId ? { learnerId } : {})).data;
 }

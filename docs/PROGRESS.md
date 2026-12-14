@@ -1,6 +1,6 @@
 # Project Progress
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 **Authoritative status:** This file records what is implemented and tested. Other documents may
 describe proposed architecture; do not confuse the two.
 
@@ -22,6 +22,15 @@ describe proposed architecture; do not confuse the two.
 | Phase 5A — Secure admin foundation                         | Complete 2026-12-11; emulator-only, read-only admin (see §4i)               |
 | Phase 5B — Curriculum structure management                 | Complete 2026-12-11; emulator-only boards/grades/streams/subjects (see §4j) |
 | Phase 5B.1A — System audit & stabilization planning        | Complete 2026-12-12; read-only, docs only (see §4k)                         |
+| Phase 5B.1F — Cloud staging readiness                      | Complete 2026-12-12; readiness only, nothing deployed (see §4p)             |
+| Phase 5 (5C–5I) — Multi-user educational CMS               | Complete 2026-12-12 at v0.12.0; emulator-only, website-managed (see §4q)   |
+| Phase 5J — Real Spark integration & Blaze preparation      | Code complete 2026-12-13; nothing deployed/billed (see §4r)                |
+| Phase 5J.1 — Trusted Next.js Spark backend                 | Complete 2026-12-13; live activation pending owner ADC/applies (see §4s)   |
+| Phase 5J.2 — Simplified Academic Mgmt & Curriculum Explorer | Complete 2026-12-13; no cloud mutations (see §4t)                        |
+| Phase 5J.3 — Explorer accordion redesign & persistence fix | Complete 2026-12-14; cloud root cause fixed, no cloud writes (see §4u)   |
+| Phase 5B.1E — Integration testing & test hardening         | Complete 2026-12-12; Firebase 94/94 ×2, drives green (see §4o)              |
+| Phase 5B.1D — Interaction & UI stabilization               | Complete 2026-12-12; F-01/F-08/F-09/F-11/F-12/F-14/F-15 (see §4n)           |
+| Phase 5B.1C — Systematic authentication & navigation       | Complete 2026-12-12; resolver + role-aware guards (see §4m)                 |
 | Phase 5B.1B — Persistent emulator storage & admin recovery | Complete 2026-12-12; F-02/F-06/F-07 fixed, drill verified (see §4l)         |
 | Phases 4–12                                                | Not started                                                                 |
 
@@ -466,6 +475,219 @@ then confirmed restart import and client sign-in. Documented in `EMULATOR_GUIDE.
 Not done: F-15 (admin retry states) and the P1 role-routing work remain open and were outside the
 approved scope.
 
+## 4m. Phase 5B.1C systematic authentication & navigation (2026-12-12)
+
+Owner-approved first third of the combined 5B.1C+5B.1D+5B.1E sprint. See
+`docs/PHASE_05B1C_REPORT.md` and `docs/SPRINT_TRACKER.md`.
+
+- **Resolver:** `src/lib/auth/resolve-home.ts` — typed `resolveHome` decision matrix
+  (unauthenticated/admin-login, auth-error, account-unavailable, unverified, blocked,
+  unprovisioned, student onboarding states, parent, staff landings), `sanitizeReturnPath`
+  (open-redirect rejection), `adminLandingPath`/`canAccessAdminPath` permission checks.
+  `src/services/accounts/home-service.ts` fetches authoritative state (getMyAccount /
+  getAdminContext / getOnboardingState) and delegates; login + Google registration route through it.
+- **Account page:** staff see role + admin-workspace CTA (no provisioning/onboarding actions);
+  blocked accounts see a suspended panel; backend-unavailable shows Retry (not type selection);
+  auth-error shows a recoverable panel instead of a login redirect loop.
+- **Admin shell:** permission-filtered navigation (`src/config/admin-navigation.ts`); editor/
+  reviewer redirected from `/admin` to `/admin/boards`; unauthenticated → `/admin/login`;
+  permission-denied vs unavailable distinguished, both with Sign out (+ Retry when unavailable).
+- **Guards:** onboarding wizard and profile detect staff at boot and show admin messaging instead
+  of guardian-consent copy; dashboard splits `forbidden`/`consent-required`/`blocked-account`;
+  blank `?learnerId=` normalized in dashboard/profile.
+- **Verified:** lint ✓ typecheck ✓ unit **111/111** (18 new resolver/nav/parity tests in
+  `tests/config/resolve-home.test.ts`). Browser journeys deferred to 5B.1E evidence.
+
+## 4n. Phase 5B.1D interaction & UI stabilization (2026-12-12)
+
+Second third of the combined sprint. See `docs/PHASE_05B1D_REPORT.md`.
+
+- **F-01:** `useAdminLoader` rewritten — loader kept in a ref (effect-updated), loads run once per
+  mount, explicit `reload()` for retry/mutations, stale responses dropped via
+  `createLatestRequestGuard` (`src/components/admin/latest-request-guard.ts`, unit-tested).
+- **F-08:** parent dashboard gains an explicit load-failed state with Retry/Back-to-account;
+  sequence-guarded reloads; permission-denied remains a distinct panel.
+- **F-11:** verify page renders a recoverable error panel on auth-state error (no indefinite
+  "redirecting").
+- **F-15:** retry actions on admin overview, users, audit logs, and all five curriculum managers.
+- **F-09:** obsolete EN/HI copy fixed in both locales (parent accounts exist in dev build,
+  guardian-managed onboarding available, dashboard ready after onboarding, server-side resume
+  saves); unused `common.soonHint` removed. Legitimate future copy (lessons, chapters,
+  assessments, gamification, premium) retained and clearly marked.
+- **F-12:** mobile menu focus trap + scroll lock; admin drawer Escape/focus-return; collapsed
+  sidebar labels.
+- **F-14/F-13:** version **0.11.0** aligned (root + functions manifests + CHANGELOG); ADR-034
+  records that Firestore rules keep the legacy `admin` claim and privileged ops stay
+  callable-only.
+- **Verified:** lint ✓ typecheck ✓ unit **114/114**. Browser regression evidence in 5B.1E.
+
+## 4o. Phase 5B.1E integration testing & test hardening (2026-12-12)
+
+Third third of the combined sprint (v0.11.0). See `docs/PHASE_05B1E_REPORT.md`,
+`docs/QA_TEST_RESULTS.md`, `docs/STABILIZATION_SPRINT_REPORT.md`.
+
+- **Root cause (measured):** first-hit callable cold starts 8–17s per function + intermittent
+  `Failed to load function`; curriculum fixtures cascade-failed when the concurrent-create test
+  was aborted. No assertion failures ever observed.
+- **Hardening:** `tests/firebase/global-setup.ts` (healthCheck readiness + warm all 44 callables),
+  `tests/firebase/callable-helper.ts` (60s bounded attempts, one transport-only retry),
+  measured timeouts (onboarding consent + curriculum boundary tests → 120s), `hookTimeout` 60s.
+- **Results:** unit **114/114** ✓ · Firebase **94/94 twice consecutively** (351s/490s) ✓ ·
+  lint/typecheck/build ✓ · browser drives auth 15/15, onboarding 4/4, dashboard 14/14,
+  parent 9/9, admin 8/8, curriculum 7/7, overflow 84/84 ✓.
+- **App fix from evidence:** login resolver bounded to 4s with `/account` fallback (BUG-14);
+  drives switched from fixed sleeps to state-based waits.
+- **Persistence:** pre-test manual backup; isolated runs never touched persistent data;
+  restart re-verified (UID/claim/record/login). Interactive Ctrl+C export remains NOT TESTED
+  in automation (documented limitation).
+- **Security:** zero diff to rules/`functions/src`; secret scan clean; no cloud mutation.
+
+## 4p. Phase 5B.1F cloud readiness (2026-12-12)
+
+Readiness only — no deploy/billing/cloud writes. See `docs/PHASE_05B1F_REPORT.md` (16-deliverable
+report) plus `CLOUD_STAGING_GUIDE`, `CLOUD_FUNCTIONS_INVENTORY`, `CLOUD_AUTH_SETUP`,
+`CLOUD_SECURITY_CHECKLIST`, `FIREBASE_COST_ESTIMATE`, `CLOUD_DEPLOYMENT_RUNBOOK`,
+`CLOUD_ROLLBACK_PLAN`.
+
+- **Preflight verified (read-only):** CLI owner login; sole project `gyanichacha-913e9`;
+  WEB app “GyaniChacha Web”; Firestore `(default)` STANDARD **asia-south1**, freeTier true;
+  `functions:list` failed via CLI (none verified); buckets/providers/billing/APIs need Console.
+- **Env hardening:** staging locked to `gyanichacha-913e9`; production must differ; emulator
+  rejected under staging (client + Functions runtime); verify page hides emulator note in cloud.
+- **Key blocker:** accounts-domain callables (13) are emulator-gated (`assertSyntheticEmulatorOnly`)
+  — need reviewed gate split before deploy; admin/curriculum/auth/health deployable as-is.
+  Functions region should move us-central1 → asia-south1 at deploy time.
+- **Costs:** controlled staging ≈ ₹0–₹200/mo inside Blaze no-cost quotas (assumptions stated);
+  budget alerts do not auto-stop billing.
+- **Verified:** lint ✓ typecheck ✓ unit **128/128** · emulator-guard **6/6** · build ✓.
+  Full suite not re-run (no logic changes beyond env guard; 5B.1E 94/94×2 stands).
+
+## 4q. Phase 5 (5C–5I) multi-user educational CMS (2026-12-12, v0.12.0)
+
+Emulator-only; all content operations through the website (see `docs/PHASE_05_COMPLETE_REPORT.md`,
+`docs/CMS_ARCHITECTURE.md`, tracker `docs/PHASE_05_MASTER_TRACKER.md`). No cloud deploy/billing.
+
+- **5C** chapters/topics CRUD + cascade selectors · **5D** videos (verified MP4/WebM upload +
+  validated YouTube links) · **5E** notes/lessons/resources (structured blocks, PDF/image
+  pipeline) · **5F** question bank (7 types, answer keys in `questionKeys`, duplicate detection)
+  + question sets · **5G** review (assigned, no self-review) → super-admin publish with
+  `publishedContent` projection, immutable versioned revisions · **5H** bulk CSV/JSON import
+  (dry-run, idempotent) · **5I** contributor apply→approve-with-scopes→studio, suspension,
+  notifications, grouped permission-filtered admin nav, CMS overview. 38 new callables (83 total).
+- **Contributor = dedicated non-admin role** (ADR-035) with `content.read` only; scopes in
+  `contributorProfiles/{uid}` enforced server-side per request.
+- **Verified (final closure runs):** lint ✓ (0 warnings) · typecheck ✓ · unit **142/142** ·
+  Firebase **104/104** (704s; attempt 1 crashed `0xC0000409` in warm-up, retry green) ·
+  production build ✓ (149 pages) · CMS browser drive **13/13** (all via UI).
+- **Persistence:** manual backup `2026-12-12T15-13-40-145Z-phase5-drive-complete-manual`;
+  suite stopped cleanly after isolated tests; `current/` valid (doctor ready). Next start:
+  `npm run firebase:emulators` (imports `current/`; functions may need a watcher touch if the
+  initial 10s load timeout hits under memory pressure).
+- **Open items:** `0xC0000409` environment crash (BUG-20); interactive Ctrl+C export NOT TESTED
+  in automation; malware scanning + cloud gate-split/region/deploy remain production blockers.
+
+## 4r. Implemented in Phase 5J (real Spark integration + Blaze preparation, 2026-12-13)
+
+Owner-directed after postponing Blaze (₹3,000 prepayment). See `docs/PHASE_05J_REPORT.md`,
+`docs/FIREBASE_SPARK_INTEGRATION.md`, `docs/FIREBASE_CAPABILITY_MATRIX.md`,
+`docs/SPARK_TO_BLAZE_UPGRADE.md`, tracker `docs/PHASE_05J_TRACKER.md`.
+
+- **Cloud Auth enabled** in cloud-dev/cloud modes (email/password, Google, verify/resend/refresh,
+  reset, remember-me, logout); emulator-specific copy conditionalized out of cloud UI. No accounts
+  created/emails sent by automation; Console provider setup + manual battery pending owner.
+- **Capability system** (`src/lib/firebase/capabilities.ts`): Spark = Auth + Firestore client only;
+  Functions/Storage/CMS/provisioning fail closed until verified-deploy flags; synthetic guardian
+  verification emulator-only forever. Wired into client accessors, home-service, account hub.
+- **Resolver/hub:** explicit `AccountAccessState`s; verified cloud users park at `/account`
+  (`awaiting-backend-provisioning`, zero Functions calls) with the restricted `CloudAccountHub`.
+- **Gate split:** `assertBackendAccountAccess` (default-deny `stagingTesters/{uid}` + deploy flag
+  + allowlisted staging project) for ordinary accounts/admin/CMS callables;
+  `syntheticVerifyGuardian` unchanged emulator-only. Pure predicate in `state-machine.ts`.
+- **Region/resources:** asia-south1 everywhere (backend options `minInstances 0, maxInstances 10,
+  256MiB, 60s`; client/tests/scripts constants). Emulator probe 200; not deployed.
+- **Cloud tools (dry-run default, not executed remotely):** reference-data initializer (18 curated
+  records, create-only/conflict-aborting) + cloud admin bootstrap; read-only `cloud:verify` probe
+  → real outcome `permission-denied` (reachable; remote rules deny unauth read; remote indexes []).
+- **App Check:** reCAPTCHA Enterprise prep; debug token development-only; enforcement off.
+- **Verified:** lint ✓ typecheck ✓ unit **155/155** · targeted Firebase **21/21** (provisioning/
+  onboarding/functions; attempt 1 warm-up flake, probe + retry green) · build ✓.
+- **Not done (by design):** Blaze/billing, any deploy, bucket, rules/index deploy, remote writes,
+  cloud accounts/emails, Analytics/hosting/RTDB/FCM integration, commits/pushes. Phase 6 not started.
+
+## 4s. Implemented in Phase 5J.1 (trusted Next.js Spark backend, 2026-12-13)
+
+See `docs/PHASE_05J1_REPORT.md` (incl. §8 Owner Cloud Activation Commands),
+`docs/SPARK_BACKEND_ARCHITECTURE.md`, `docs/BACKEND_TRANSPORT_GUIDE.md`, `docs/CLOUD_ADMIN_SDK_SETUP.md`.
+
+- **Shared-handler backend:** `/api/backend/<callable>` verifies ID tokens (Admin SDK,
+  `checkRevoked=true`, project-pinned, emulator vars rejected in cloud) and invokes canonical
+  handlers via `.run(CallableRequest)` — no duplicated logic; Blaze switch = one transport flag.
+- **Explicit allowlist:** 75 storage-independent callables allowed; `createUploadIntent`/
+  `finalizeAsset` storage-gated; synthetic guardian + 5 guardian/consent operations hard-denied
+  (404) through the route in all modes. Route pre-checks staging membership + suspension in cloud.
+- **Transport:** `callBackend()` for all six client services (emulator callables / Next API /
+  future Functions); capabilities derive from transport; storage-dependent UI denied with Blaze copy.
+- **Windows startup fix:** `dev:cloud` functions build via `cmd.exe /d /s /c` (Node `spawnSync
+  npm.cmd EINVAL` root cause), detailed errors; other scripts audited (already shell-safe).
+- **Verified:** lint ✓ typecheck ✓ unit **165/165** · full Firebase **104/104** (1436s) · CMS drive
+  **13/13** after warm-up (initial 6/13 = Functions-emulator cold-load flake; `0xC0000409` recurred
+  once, no data loss) · build ✓ · route probe 401/404/200 matrix incl. revoked token · `dev:cloud`
+  health 200 with no emulator listeners · `dev:local` unaffected.
+- **Pending owner:** ADC login (`NO_ADC_FOUND` verified), then dry-run → membership → reference
+  init (18) → Super Admin bootstrap → `dev:cloud` sign-in. No remote writes/deploys/billing occurred.
+
+## 4t. Implemented in Phase 5J.2 (Curriculum Explorer, 2026-12-13)
+
+See `docs/PHASE_05J2_REPORT.md`. Owner-directed UX restructuring; no backend rewrite, no
+cloud mutations, no Blaze/deploys/commits.
+
+- **Navigation:** academic sidebar group = Educational Boards + Curriculum Explorer only;
+  legacy class/stream/subject/curriculum/chapter/topic routes preserved; board rows
+  deep-link `?board=`; editor/reviewer landing → explorer.
+- **Explorer:** lazy/cached two-panel tree (Board→Class→Stream-if-configured→Subject→Chapter→
+  Topic) over existing collections; subject node = (curriculum, subjectId); contextual
+  inline CRUD + reorder-via-trusted-updates + archive guards; paste-bulk and structured CSV
+  import (template/preview/dry-run/confirm, drafts only, no XLSX); EN+HI; keyboard tree nav;
+  URL-persisted selection; read-only roles see no forms. Contributors unchanged (no
+  `admin.access`; chapter/topic writes remain `content.write`-only server-side).
+- **Backend (backward-compatible):** optional server-validated chapter `subjectId` on
+  create/update/import rows; structure-import dry-runs now validate parents/subjects/
+  duplicates. No new callables, rules or indexes.
+- **Environment truthfulness:** badge + overview notice derive from verified mode/transport
+  (`Dev · Emulator` / `Cloud Dev · Firebase Spark` / `Cloud · Firebase Functions`);
+  root cause was stale hardcoded copy. `dev:cloud` binds `127.0.0.1` only (verified).
+- **Verified:** lint ✓ typecheck ✓ unit **176/176** · targeted Firebase **20/20**
+  (curriculum+cms integration) · build ✓ · browser drive **19/19**
+  (`scripts/explorer-check.mjs`, emulator synthetic fixtures; screenshots
+  `docs/screenshots/phase5j2/`).
+
+## 4u. Implemented in Phase 5J.3 (accordion redesign + persistence fix, 2026-12-14)
+
+See `docs/PHASE_05J3_REPORT.md`. Owner-directed redesign of the 5J.2 explorer; read-only
+cloud investigation; no cloud writes/deploys/commits.
+
+- **Root cause (verified live, read-only ADC):** owner-created classes persisted fine, but
+  branch reads (`where + orderBy` on different fields) failed on Spark with
+  `FAILED_PRECONDITION` (no composite indexes deployed); emulator never enforces this and
+  the 5J.2 loader swallowed the error. Fixed in code: equality-only queries + bounded
+  in-memory sort + offset-cursor pagination across curriculum/cms/admin list handlers;
+  explorer drains cursor pages and shows per-branch errors with Retry.
+- **Redesign:** full-width accordion replacing the two panels; inline essential-only forms
+  under parent rows (Advanced collapsed); manual-only structure — class number pick (no
+  stream controls), explicit **+ Add stream** only on Classes 11–12, subject-by-name with
+  catalogue reuse offer; overflow menus for edit/bulk/CSV/move/archive. Creation reveals,
+  highlights and scrolls to the new row; expansion persists (localStorage + URL); failures
+  preserve input with plain-language errors.
+- **Backend:** transactional `addSubjectToCurriculum` + `associateStreamToClass`
+  (find-or-create with dedupe, read-phase/write-phase transactions, audited;
+  allowlist 75→77). Nullable-cursor schema hardening for callable transport
+  (`undefined`→`null` serialization defect found via browser probe).
+- **Verified:** lint ✓ typecheck ✓ unit **177/177** · Firebase targeted **25/25**
+  (curriculum 15/15 incl. 5 new tests; CMS 10/10) · build ✓ · browser drive **21/21**
+  (`scripts/explorer-check.mjs`; `docs/screenshots/phase5j3/`). Cloud read-only probes:
+  `cbse_g1`/`mp-state-board_g6`/`mp-state-board_g4` intact; equality-only shapes succeed
+  live, old shapes still reproduce the index failure.
+
 ### Phase 3 tests
 
 - 30 new unit tests: theme presentation distinctness, English/Hindi message parity, synthetic
@@ -597,6 +819,10 @@ Run on 2026-12-10 (Phase 3) and 2026-12-11 (Phase 3.1 rows marked †) in the pr
 | Emulator restart drill (5B.1B) †     | Passed | UID/role/claim/`users` doc + `boards/drill_board_5b1b` preserved                                                                             |
 | Live-project & data-dir guards †     | Passed | Both refused with exit 1; no write, no export inside the repo                                                                                |
 | Disposable test-suite conflict †     | Passed | Launcher and `test:firebase` reported occupied ports + PIDs                                                                                  |
+| `npm run test` (5B.1C-E sprint) †    | Passed | 12 files, 114 tests (resolver matrix, nav filtering, loader guard)                                                                           |
+| `npm run test:firebase` (5B.1E) †    | Passed | **94/94 twice consecutively** after hardening (warmer 44/44, bounded-retry helper); pre-hardening baseline 92/94 (KNOWN_ISSUES #38)          |
+| Browser drives (5B.1E) †             | Passed | auth 15/15 · onboarding 4/4 · dashboard 14/14 · parent 9/9 · admin 8/8 · curriculum 7/7 · overflow 84/84 NO OVERFLOW                         |
+| Persistence re-verification (5B.1E)† | Passed | Restart import: same UID/claim, board record preserved, client sign-in OK; Ctrl+C export NOT TESTED in automation                            |
 | Development smoke test               | Passed | `/en`, `/hi`, previews, class 99 (404), robots/sitemap OK                                                                                    |
 | Production smoke test                | Passed | `/` returned HTTP 200; `/dev/firebase` returned HTTP 404                                                                                     |
 | Emulator seed/reset                  | Passed | Seed and reset both executed; re-seed after reset succeeded                                                                                  |

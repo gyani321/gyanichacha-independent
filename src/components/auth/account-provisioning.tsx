@@ -15,6 +15,9 @@ import {
   type AccountType,
   type MyAccount,
 } from "@/services/accounts/account-service";
+import { adminLandingPath, isStaffRole } from "@/lib/auth/resolve-home";
+import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 
 /**
  * Server-provisioning panel for the temporary account page. Provisioning is
@@ -34,6 +37,7 @@ export function AccountProvisioning() {
   const [intent, setIntent] = useState<AccountType | null>(null);
 
   const reload = useCallback(async () => {
+    setLoading(true);
     try {
       setAccount(await getMyAccount());
     } catch {
@@ -44,6 +48,9 @@ export function AccountProvisioning() {
   }, []);
 
   useEffect(() => {
+    if (!getFirebaseCapabilities(getFirebaseEnvRecord()).functions) {
+      return; // Render guard below handles this mode; no callable is invoked.
+    }
     if (status !== "authenticated" && status !== "verification-required") {
       return;
     }
@@ -91,6 +98,27 @@ export function AccountProvisioning() {
     return null;
   }
 
+  // Defense in depth (Phase 5J): without deployed Functions there is no
+  // trusted provisioning callable to invoke — never fire doomed requests.
+  // The account view renders the full restricted cloud hub instead.
+  if (!getFirebaseCapabilities(getFirebaseEnvRecord()).functions) {
+    return (
+      <section
+        aria-labelledby="cloud-awaiting-heading"
+        className="rounded-2xl border border-border bg-surface px-4 py-4"
+      >
+        <h2
+          id="cloud-awaiting-heading"
+          className="flex items-center gap-2 font-display text-base font-extrabold text-ink"
+        >
+          <Icon name="lock" size={18} className="text-brand-strong" />
+          {t("cloudTitle")}
+        </h2>
+        <p className="mt-1.5 text-sm leading-6 text-muted">{t("cloudBody")}</p>
+      </section>
+    );
+  }
+
   if (loading) {
     return (
       <div
@@ -103,6 +131,54 @@ export function AccountProvisioning() {
   }
 
   if (!account?.provisioned) {
+    // Spark staging gate (Phase 5J.1): verified Auth identity without
+    // authorized staging membership waits here — never type selection.
+    if (account?.reason === "awaiting-backend-provisioning") {
+      return (
+        <section
+          aria-labelledby="awaiting-provisioning-heading"
+          className="rounded-2xl border border-border bg-surface px-4 py-4"
+        >
+          <h2
+            id="awaiting-provisioning-heading"
+            className="flex items-center gap-2 font-display text-base font-extrabold text-ink"
+          >
+            <Icon name="lock" size={18} className="text-brand-strong" />
+            {t("cloudTitle")}
+          </h2>
+          <p className="mt-1.5 text-sm leading-6 text-muted">{t("cloudBody")}</p>
+          <p className="mt-2 text-sm leading-6 text-muted">{t("cloudBackendUnavailable")}</p>
+        </section>
+      );
+    }
+    // Backend failure is distinct from an unprovisioned account: show a
+    // recoverable error instead of account-type selection.
+    if (account?.reason === "unavailable") {
+      return (
+        <section
+          aria-labelledby="account-unavailable-heading"
+          className="rounded-2xl border border-border bg-surface px-4 py-4"
+        >
+          <h2
+            id="account-unavailable-heading"
+            className="font-display text-base font-extrabold text-ink"
+          >
+            {t("accountUnavailableTitle")}
+          </h2>
+          <p className="mt-1.5 text-sm leading-6 text-muted">{t("accountUnavailableBody")}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            className="mt-3"
+            disabled={busy}
+            onClick={() => void reload()}
+          >
+            {t("retry")}
+          </Button>
+        </section>
+      );
+    }
     const needsVerification = !user?.emailVerified;
     return (
       <section
@@ -156,7 +232,56 @@ export function AccountProvisioning() {
     );
   }
 
-  const isParent = account.role === "parent";
+  const isParent = account.role === "parent" || account.accountKind === "parent";
+  const staffRole = isStaffRole(account.role) ? account.role : null;
+  const isBlocked = !!account.accountStatus && account.accountStatus !== "active";
+
+  if (isBlocked) {
+    return (
+      <section
+        aria-labelledby="blocked-heading"
+        className="rounded-2xl border border-danger/30 bg-danger-soft/40 px-4 py-4"
+      >
+        <h2
+          id="blocked-heading"
+          className="flex items-center gap-2 font-display text-base font-extrabold text-ink"
+        >
+          <Icon name="lock" size={18} className="text-danger" />
+          {t("blockedTitle")}
+        </h2>
+        <p className="mt-1.5 text-sm leading-6 text-muted">{t("blockedBody")}</p>
+      </section>
+    );
+  }
+
+  if (staffRole) {
+    // Staff never see learner/parent provisioning or onboarding actions.
+    return (
+      <section
+        aria-labelledby="staff-heading"
+        className="rounded-2xl border border-border bg-surface px-4 py-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="staff-heading"
+            className="flex items-center gap-2 font-display text-base font-extrabold text-ink"
+          >
+            <Icon name="badge" size={18} className="text-brand-strong" />
+            {t("provisionedTitle")}
+          </h2>
+          <Badge variant="brand">{staffRole}</Badge>
+        </div>
+        <p className="mt-1.5 text-sm leading-6 text-muted">{t("provisionedStaffBody")}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href={adminLandingPath(staffRole)} className={buttonStyles({ size: "md" })}>
+            {t("openAdminWorkspace")}
+            <Icon name="arrow-right" size={16} />
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby="provisioned-heading"
@@ -171,29 +296,34 @@ export function AccountProvisioning() {
           {t("provisionedTitle")}
         </h2>
         <Badge variant="success">
-          {isParent
-            ? t("parentRole")
-            : account.role === "student"
-              ? t("studentRole")
-              : (account.role ?? t("studentRole"))}
+          {isParent ? t("parentRole") : (account.role ?? t("studentRole"))}
         </Badge>
       </div>
       <p className="mt-1.5 text-sm leading-6 text-muted">
         {isParent ? t("provisionedParentBody") : t("provisionedStudentBody")}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link href="/onboarding" className={buttonStyles({ size: "md" })}>
-          {t("openOnboarding")}
-          <Icon name="arrow-right" size={16} />
-        </Link>
-        <Link href="/dashboard" className={buttonStyles({ variant: "ghost", size: "md" })}>
-          {t("openDashboard")}
-        </Link>
         {isParent ? (
-          <Link href="/parent" className={buttonStyles({ variant: "secondary", size: "md" })}>
-            {t("openParentDashboard")}
-          </Link>
-        ) : null}
+          <>
+            <Link href="/parent" className={buttonStyles({ size: "md" })}>
+              {t("openParentDashboard")}
+              <Icon name="arrow-right" size={16} />
+            </Link>
+            <Link href="/onboarding" className={buttonStyles({ variant: "ghost", size: "md" })}>
+              {t("openOnboarding")}
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href="/onboarding" className={buttonStyles({ size: "md" })}>
+              {t("openOnboarding")}
+              <Icon name="arrow-right" size={16} />
+            </Link>
+            <Link href="/dashboard" className={buttonStyles({ variant: "ghost", size: "md" })}>
+              {t("openDashboard")}
+            </Link>
+          </>
+        )}
       </div>
     </section>
   );

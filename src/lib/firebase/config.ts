@@ -49,6 +49,11 @@ function readEnv(): EnvRecord {
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
     NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
+    NEXT_PUBLIC_FIREBASE_FUNCTIONS_DEPLOYED: process.env.NEXT_PUBLIC_FIREBASE_FUNCTIONS_DEPLOYED,
+    NEXT_PUBLIC_FIREBASE_STORAGE_DEPLOYED: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_DEPLOYED,
+    NEXT_PUBLIC_FIREBASE_APPCHECK_SITE_KEY: process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_SITE_KEY,
+    NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN:
+      process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN,
   };
 }
 
@@ -170,6 +175,22 @@ export function getFirebaseClientConfig(): FirebaseClientConfig {
     );
   }
 
+  // Environment architecture (Phase 5B.1F): staging is locked to the current
+  // cloud project; production must use a separate future project so staging
+  // data/identities can never be promoted by accident.
+  const projectId = env.NEXT_PUBLIC_FIREBASE_PROJECT_ID as string;
+  if (appEnv === "staging" && projectId !== CLOUD_DEV_PROJECT_ID) {
+    throw new FirebaseConfigurationError(
+      `Staging mode only supports the "${CLOUD_DEV_PROJECT_ID}" project. Received "${projectId}".`,
+    );
+  }
+  if (appEnv === "production" && projectId === CLOUD_DEV_PROJECT_ID) {
+    throw new FirebaseConfigurationError(
+      `Production mode must not use the staging project "${CLOUD_DEV_PROJECT_ID}". ` +
+        "Configure the separate production Firebase project first.",
+    );
+  }
+
   return {
     apiKey: env.NEXT_PUBLIC_FIREBASE_API_KEY as string,
     authDomain: env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN as string,
@@ -187,8 +208,11 @@ export function getAppCheckSiteKey(): string | undefined {
 }
 
 export function isAppCheckDebugTokenEnabled(): boolean {
+  // Phase 5J hardening: the debug provider may only ever be enabled by a
+  // development (local/cloud-dev) build. A stray flag in a staging/production
+  // build must not mint debug tokens in a public deployment.
   return (
     process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN === "true" &&
-    getAppEnvironment() !== "production"
+    getAppEnvironment() === "development"
   );
 }

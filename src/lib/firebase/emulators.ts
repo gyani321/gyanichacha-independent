@@ -17,7 +17,16 @@ export const EMULATOR_PORTS = {
   ui: 4000,
 } as const;
 
-export const FUNCTIONS_REGION = "us-central1";
+/**
+ * Single Functions region for emulator, client and future deployment
+ * (Phase 5J). `asia-south1` (Mumbai) co-locates with the Firestore database;
+ * it is a Gen2 Tier-2 pricing region (see docs/FIREBASE_SPARK_INTEGRATION.md).
+ * Keep in lockstep with `setGlobalOptions` in `functions/src/index.ts` and
+ * the emulator test/script constants. Changing it is a one-constant reviewed
+ * change before deploy.
+ */
+export const FUNCTIONS_REGION = "asia-south1";
+export const CLOUD_FUNCTIONS_DEPLOY_REGION = FUNCTIONS_REGION;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -88,6 +97,14 @@ export function assertEmulatorEnvironmentIsSafe(env: Env = process.env): void {
     throw new Error(
       "Firebase emulator mode is enabled while NEXT_PUBLIC_APP_ENV=production. " +
         "Disable NEXT_PUBLIC_USE_FIREBASE_EMULATORS before deploying.",
+    );
+  }
+
+  if (getAppEnvironment(env) === "staging") {
+    throw new Error(
+      "Firebase emulator mode is enabled while NEXT_PUBLIC_APP_ENV=staging. " +
+        "Staging must use the explicit cloud-staging configuration (project " +
+        `${CLOUD_DEV_PROJECT_ID}); emulator mode is local development only.`,
     );
   }
 

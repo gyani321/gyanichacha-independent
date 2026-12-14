@@ -40,6 +40,8 @@ import {
   type SubjectRecord,
 } from "@/services/accounts/curriculum-service";
 import { cn } from "@/lib/utils";
+import { Link } from "@/i18n/navigation";
+import { buttonStyles } from "@/components/ui/button";
 
 const selectClass =
   "min-h-11 rounded-lg border border-border bg-surface px-2.5 text-sm font-bold text-ink";
@@ -311,6 +313,11 @@ export function BoardsManager() {
   return (
     <ManagerShell title={t("title")} intro={t("intro")}>
       <AuthErrorAlert message={error} />
+      {error ? (
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {tc("retry")}
+        </Button>
+      ) : null}
       <AuthSuccessAlert message={notice} />
       <FilterBar
         status={status}
@@ -337,6 +344,12 @@ export function BoardsManager() {
                 </span>
               </span>
               <Badge variant="neutral">{board.status ?? "—"}</Badge>
+              <Link
+                href={`/admin/curriculum-explorer?board=${encodeURIComponent(board.id)}`}
+                className={buttonStyles({ variant: "secondary", size: "sm" })}
+              >
+                {t("openInExplorer")}
+              </Link>
               {canWrite && board.status !== "archived" ? (
                 <Button
                   type="button"
@@ -542,6 +555,11 @@ export function StreamsManager() {
   return (
     <ManagerShell title={t("title")} intro={t("intro")}>
       <AuthErrorAlert message={error} />
+      {error ? (
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {tc("retry")}
+        </Button>
+      ) : null}
       <AuthSuccessAlert message={notice} />
       <label className="text-sm font-semibold text-ink-soft">
         {tc("status")}{" "}
@@ -765,6 +783,11 @@ export function SubjectsManager() {
   return (
     <ManagerShell title={t("title")} intro={t("intro")}>
       <AuthErrorAlert message={error} />
+      {error ? (
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {tc("retry")}
+        </Button>
+      ) : null}
       <AuthSuccessAlert message={notice} />
       <FilterBar
         status={status}
@@ -992,6 +1015,11 @@ export function ClassesManager() {
   return (
     <ManagerShell title={t("title")} intro={t("intro")}>
       <AuthErrorAlert message={error} />
+      {error ? (
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {tc("retry")}
+        </Button>
+      ) : null}
       <AuthSuccessAlert message={notice} />
       <label className="text-sm font-semibold text-ink-soft">
         {t("boardFilter")}{" "}
@@ -1262,6 +1290,11 @@ export function CurriculumManager() {
   return (
     <ManagerShell title={t("title")} intro={t("intro")}>
       <AuthErrorAlert message={error} />
+      {error ? (
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {tc("retry")}
+        </Button>
+      ) : null}
       <AuthSuccessAlert message={notice} />
       <label className="text-sm font-semibold text-ink-soft">
         {tc("status")}{" "}

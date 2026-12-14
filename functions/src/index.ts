@@ -11,9 +11,16 @@ import { setGlobalOptions } from "firebase-functions/v2";
  * verifyPayment, generateAIResponse, ...) are intentionally not implemented.
  */
 
+// Phase 5J: deployment-prepared region/resources (NOT deployed). Region
+// matches Firestore (asia-south1, Mumbai) and the client/emulator constant
+// `FUNCTIONS_REGION` in src/lib/firebase/emulators.ts. Conservative
+// staging resources: scale-to-zero, bounded instances/memory/timeout.
 setGlobalOptions({
-  region: "us-central1",
+  region: "asia-south1",
+  minInstances: 0,
   maxInstances: 10,
+  memory: "256MiB",
+  timeoutSeconds: 60,
 });
 
 export { getAuthenticatedContext } from "./modules/auth/context";
@@ -42,8 +49,10 @@ export {
   listAdminUsers,
 } from "./modules/admin/admin";
 export {
+  addSubjectToCurriculum,
   archiveBoard,
   archiveCurriculum,
+  associateStreamToClass,
   archiveGradeConfig,
   archiveStream,
   archiveSubject,
@@ -69,3 +78,48 @@ export {
   updateStream,
   updateSubject,
 } from "./modules/curriculum/curriculum";
+// Phase 5 CMS (chapters/topics, contributors, assets, content lifecycle,
+// review/publishing, import, notifications, overview).
+export {
+  archiveChapter,
+  archiveTopic,
+  createChapter,
+  createTopic,
+  listChapters,
+  listTopics,
+  restoreChapter,
+  restoreTopic,
+  updateChapter,
+  updateTopic,
+} from "./modules/cms/chapters";
+export {
+  getContributorProfile,
+  getMyContributorApplication,
+  listContributorApplications,
+  reviewContributorApplication,
+  setContributorScopes,
+  setContributorStatus,
+  submitContributorApplication,
+} from "./modules/cms/contributors";
+export { createUploadIntent, finalizeAsset, getAsset } from "./modules/cms/assets";
+export {
+  archiveContentRevision,
+  createContentRevision,
+  getContentRevision,
+  listContentRevisions,
+  submitContentForReview,
+  updateContentRevision,
+} from "./modules/cms/content";
+export {
+  approveRevision,
+  listPublishedContent,
+  listReviewQueue,
+  publishRevision,
+  rejectRevision,
+  requestRevisionChanges,
+  startReview,
+  unpublishContent,
+} from "./modules/cms/review";
+export { importContentRows } from "./modules/cms/imports";
+export { listMyNotifications, markNotificationRead } from "./modules/cms/notifications";
+export { getCmsOverview } from "./modules/cms/overview";

@@ -2,6 +2,110 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [Unreleased] — Phase 5J.3 (2026-12-14)
+
+### Added / Changed / Fixed
+
+- **Missing-records root cause fixed:** list handlers that used `where + orderBy` on
+  different fields (requires composite indexes absent on live Spark) now use
+  equality-only queries with bounded in-memory sort + cursor pagination. Explorer shows
+  per-branch errors with Retry instead of silent empty branches.
+- **Explorer redesigned** from two panels to a full-width accordion: folder rows with
+  contextual Add buttons and overflow menus, inline essential-only forms (Advanced
+  collapsed), no stream controls in class creation, explicit Add-stream only for
+  Classes 11–12, manual subject creation with catalogue reuse offer. Creation reveals,
+  highlights and scrolls to new rows; expansion persists.
+- **New transactional callables:** `addSubjectToCurriculum`, `associateStreamToClass`
+  (server-side slug/dedupe, audited; Spark allowlist 75→77). Nullable-cursor hardening
+  for callable transport serialization.
+- Tests: unit 177/177 · targeted Firebase 25/25 · browser drive 21/21 · build ✓.
+  Read-only cloud probes only; no cloud writes/deploys/commits. See `docs/PHASE_05J3_REPORT.md`.
+
+## [Unreleased] — Phase 5J.2 (2026-12-13)
+
+### Added / Changed
+
+- **Simplified Academic Management:** admin sidebar academic group collapses from seven
+  entries to **Educational boards** + **Curriculum Explorer**. Legacy academic routes remain
+  functional. Boards rows deep-link into the explorer (`?board=`); editor/reviewer landing
+  now the explorer.
+- **Curriculum Explorer** (`/[locale]/admin/curriculum-explorer`): two-panel hierarchical
+  workspace (Board → Class → Stream where configured → Subject → Chapter → Topic) with lazy
+  cached loading, breadcrumbs, URL-persisted selection, keyboard tree navigation, contextual
+  inline create/edit/reorder/archive, subject chapter index, paste-bulk chapters/topics and
+  structured CSV import (template → preview → dry-run → confirm; drafts only; XLSX
+  unsupported). EN+HI. All operations reuse existing trusted callables; no new callables.
+- **Backward-compatible chapter `subjectId`:** optional, server-validated against the
+  curriculum's subjects, on `createChapter`/`updateChapter` and the chapter import row;
+  legacy unassigned chapters surface with an assign action.
+- **Environment indicators fixed:** admin badge + overview notice now derive from verified
+  runtime mode/transport (`Dev · Emulator` / `Cloud Dev · Firebase Spark` /
+  `Cloud · Firebase Functions`); `dev:cloud` binds exclusively to `127.0.0.1`.
+- Tests: unit 176/176 · targeted Firebase 20/20 · browser drive 19/19 · build ✓. No cloud
+  mutations, Blaze, deploys or commits. See `docs/PHASE_05J2_REPORT.md`; ADR-039.
+
+## [Unreleased] — Phase 5J.1 (2026-12-13)
+
+### Added / Changed
+
+- **Trusted Next.js Spark backend:** `/api/backend/<callable>` invokes canonical handlers via
+  `.run()` behind an explicit allowlist (75 allowed / 2 storage-gated / 6 hard-denied); typed
+  3-mode transport for all services; route-level staging/suspension pre-checks; `checkRevoked`
+  token verification. Dashboards/admin/storage-independent CMS are Spark-ready for staging members.
+- **Windows fix:** `dev:cloud` Functions build via `cmd.exe /d /s /c` (fixes `spawnSync npm.cmd
+  EINVAL`), with exposed subprocess errors.
+- Tests: unit 165/165 · full Firebase 104/104 · CMS browser drive 13/13 (warmed; cold-load flake
+  documented). Docs: `PHASE_05J1_REPORT.md` (+ Owner Cloud Activation Commands), architecture/
+  transport/credential guides, ADR-038. No Blaze/deploys/remote writes.
+
+## [Unreleased] — Phase 5J (2026-12-13)
+
+### Added / Changed
+
+- **Real Firebase Spark integration (code) + Blaze preparation:** cloud Auth enabled for approved
+  adult testers; typed capability matrix; Spark resolver states + restricted cloud account hub;
+  backend gate split (default-deny `stagingTesters/{uid}`, synthetic fixture remains
+  emulator-only); Functions prepared for asia-south1 (scale-to-zero, bounded resources);
+  dry-run-default cloud reference-data initializer (18 curated records) and cloud admin bootstrap;
+  read-only `cloud:verify` probe; generated functions inventory (83 callables). No Blaze, billing,
+  deployment, bucket, rules deploy, remote writes, accounts or emails in this phase.
+- Docs: `PHASE_05J_TRACKER.md`, `FIREBASE_SPARK_INTEGRATION.md`, `FIREBASE_CAPABILITY_MATRIX.md`,
+  `SPARK_TO_BLAZE_UPGRADE.md` (+ report on completion); ADR-036/037.
+
+## [0.12.0] — 2026-12-12
+
+### Added
+
+- **Phase 5 complete CMS (5C–5I), website-only content management (emulator-only):**
+  chapters/topics CRUD with cascading selectors; contributor applications with super-admin
+  approval + curriculum scopes + suspension; unified versioned content revisions for videos
+  (direct MP4/WebM upload with magic-byte verification + validated YouTube links), PDF notes,
+  structured lessons, resources, questions (7 types, answer keys in separate protected
+  collection) and question sets; review workflow (assignment, no self-review, comments);
+  super-admin publishing with public-safe projection; bulk CSV/JSON import (dry-run,
+  idempotent, injection-safe reports); in-app notifications; CMS overview counts.
+  38 new callables (83 total). No cloud deployment/billing changes (5B.1F readiness stands).
+- Tests: unit 142/142 · Firebase integration 104/104 (94 prior + 10 CMS) · CMS browser drive
+  13/13 (register→apply→approve→studio→video/PDF→review→approve→publish, all via UI).
+
+## [0.11.0] — 2026-12-12
+
+### Added
+
+- Combined stabilization sprint Phases 5B.1C + 5B.1D + 5B.1E (emulator-only; no deploy, no billing):
+  - **5B.1C** — centralized typed account-destination resolver (`src/lib/auth/resolve-home.ts`,
+    `home-service.ts`); login/registration routing by authoritative role/onboarding state;
+    role-aware account page (staff/blocked/unavailable states); permission-filtered admin
+    navigation with `/admin/login` routing and denied-state recovery; staff guard fixes in
+    onboarding/profile/dashboard (F-03, F-04, F-05, F-10).
+  - **5B.1D** — admin overview refetch loop fixed (stable loader, stale-response guard, F-01);
+    parent dashboard error/retry states (F-08); verify-email error state (F-11); retry actions on
+    admin overview/users/audit/curriculum managers (F-15); obsolete EN/HI copy corrected (F-09);
+    mobile/admin navigation focus management (F-12); version metadata aligned (F-14).
+  - **5B.1E** — test hardening and full integration/browser verification (see
+    `docs/STABILIZATION_SPRINT_REPORT.md` for exact results).
+- Version metadata aligned: root and Functions `package.json` now `0.11.0` (were stale `0.1.0`).
+
 ## [0.10.0] — 2026-12-11
 
 ### Added

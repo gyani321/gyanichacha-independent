@@ -1535,3 +1535,22 @@ kind + status`; `programQuizzes: programId + kind + status + publishedAt`;
 - Whether dropper/batch cohorts need teacher/mentor roles beyond §4 roles.
 - Mission Achievers theme: grade-independent workspace; must not reuse Future Achievers (10–12)
   assumptions (timetable by class time, stream labels, etc.).
+
+## 9. CMS collections (Phase 5C–5I, implemented v0.12.0)
+
+See `docs/CMS_ARCHITECTURE.md` for the full model. Summary of new collections (all callable-only;
+client rules deny by default except pre-existing chapters/topics/questions reads):
+
+- `contributorApplications/{uid}` — application + status + scopes snapshot.
+- `contributorProfiles/{uid}` — approved scopes + contributor status.
+- `contentRevisions/{contentId}-r{n}` — versioned revisions for video/note/lesson/resource/
+  question/question_set; immutable once submitted/approved/published.
+- `questionKeys/{revisionId}` — answer keys, never on the revision doc.
+- `assets/{assetId}` — upload intent + verification state (bytes in Storage `pending/{uid}/…`).
+- `publishedContent/{contentId}` — publication projection (Phase 6 student APIs will consume).
+- `importJobs/{hash}` — bulk import runs with per-row results.
+- `notifications/{id}` — existing collection, now written by CMS workflow events.
+
+Indexes added: contentRevisions (type/contributorUid/curriculumId + status + updatedAt),
+contributorApplications (status, createdAt), publishedContent (type, curriculumId),
+importJobs (createdByUid, createdAt), notifications (uid, createdAt).

@@ -4,13 +4,18 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue, type Firestore } from "firebase-admin/firestore";
 import { onCall, type CallableRequest, HttpsError } from "firebase-functions/v2/https";
 import { z } from "zod";
-import { isSyntheticEmulatorEnvironment } from "../../config/env";
+import {
+  getFunctionsEnvironment,
+  getProjectId,
+  isSyntheticEmulatorEnvironment,
+} from "../../config/env";
 import { requireAuthenticated } from "../../middleware/auth";
 import { parseInput } from "../../utils/validation";
 import { permissionDenied } from "../../utils/errors";
 import {
   canTransition,
   computeEffectiveAccess,
+  isActiveCloudStagingAccess,
   effectiveConsentStatus,
   isConsentStatus,
   type ConsentStatus,
@@ -45,6 +50,68 @@ export function assertSyntheticEmulatorOnly(): void {
     throw new HttpsError(
       "failed-precondition",
       "Synthetic account provisioning is available in the local emulator only.",
+    );
+  }
+}
+
+/**
+ * Phase 5J gate split for ordinary (non-synthetic) account callables.
+ *
+ * - Emulator: allowed exactly as before (synthetic test accounts).
+ * - Cloud: default-DENY. Ordinary provisioning/onboarding/dashboard/admin/
+ *   CMS callables only run when the deployment explicitly enables cloud
+ *   staging (`GYANICHACHA_CLOUD_STAGING_ENABLED=true`, set by the future
+ *   Blaze deploy runbook — never from client input), the project is the
+ *   allowlisted staging project, and the caller holds an active, verified,
+ *   unexpired `stagingTesters/{uid}` membership re-read on every call.
+ *   Nothing here is reachable from the client; Functions are not deployed
+ *   on Spark, so this path is inert until the approved Blaze upgrade.
+ * - `syntheticVerifyGuardian` never uses this gate: it stays
+ *   emulator-only via `assertSyntheticEmulatorOnly`.
+ */
+export const CLOUD_STAGING_PROJECT_ID = "gyanichacha-913e9";
+
+export function isCloudStagingEnabled(): boolean {
+  return process.env.GYANICHACHA_CLOUD_STAGING_ENABLED === "true";
+}
+
+/**
+ * Phase 5J.1: the trusted Next.js API backend (localhost dev:cloud) sets
+ * `GYANICHACHA_SPARK_BACKEND=true` server-side only. It takes the same
+ * staging-membership path as a future deployed staging backend — the flag
+ * can never be set by a client, and membership is still re-read per call.
+ */
+export function isSparkNextBackend(): boolean {
+  return process.env.GYANICHACHA_SPARK_BACKEND === "true";
+}
+
+export async function assertBackendAccountAccess(request: CallableRequest): Promise<void> {
+  if (isSyntheticEmulatorEnvironment()) {
+    return;
+  }
+  if (!isCloudStagingEnabled()) {
+    throw new HttpsError(
+      "failed-precondition",
+      "Trusted backend provisioning is not deployed yet. This feature requires the owner-approved Blaze deployment.",
+    );
+  }
+  const environmentOk =
+    getFunctionsEnvironment() === "staging" || isSparkNextBackend();
+  if (!environmentOk || getProjectId() !== CLOUD_STAGING_PROJECT_ID) {
+    throw permissionDenied("Cloud staging access is not available for this project.");
+  }
+  const caller = requireAuthenticated(request);
+  if (!caller.emailVerified) {
+    throw new HttpsError(
+      "failed-precondition",
+      "A verified email address is required for this operation.",
+    );
+  }
+  const snap = await db().doc(`stagingTesters/${caller.uid}`).get();
+  const data = snap.exists ? (snap.data() as Record<string, unknown>) : null;
+  if (!isActiveCloudStagingAccess(data, caller.uid, Date.now())) {
+    throw permissionDenied(
+      "This account is not an authorized cloud staging tester. Access requires active staging membership granted by the project owner.",
     );
   }
 }
@@ -118,7 +185,7 @@ const provisionInputSchema = z
 export const requestAccountProvisioning = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
-    assertSyntheticEmulatorOnly();
+    await assertBackendAccountAccess(request);
     const { uid } = requireVerifiedEmail(request);
     const input = parseInput(provisionInputSchema, request.data);
 
@@ -182,10 +249,16 @@ export const requestAccountProvisioning = onCall(
 
 /** Provisioning status for the signed-in user (no profile data beyond role/status). */
 export const getMyAccount = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
-  assertSyntheticEmulatorOnly();
   const caller = requireAuthenticated(request);
   if (!caller.emailVerified) {
     return { provisioned: false, reason: "email-not-verified" };
+  }
+  // Cloud Spark / unprovisioned staging: report the explicit awaiting state
+  // instead of throwing, so the client resolver parks at the account hub.
+  try {
+    await assertBackendAccountAccess(request);
+  } catch {
+    return { provisioned: false, reason: "awaiting-backend-provisioning" };
   }
   const user = await loadUserDoc(caller.uid);
   if (!user) {
@@ -217,7 +290,7 @@ const createLearnerSchema = z
 export const createGuardianLearnerProfile = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
-    assertSyntheticEmulatorOnly();
+    await assertBackendAccountAccess(request);
     const { uid: parentUid } = requireVerifiedEmail(request);
     const input = parseInput(createLearnerSchema, request.data);
     await requireParentUser(parentUid);
@@ -326,8 +399,17 @@ async function transitionConsent(
   request: CallableRequest,
   action: string,
   apply: (current: ConsentStatus) => { to: ConsentStatus; method: string },
+  options: { syntheticOnly?: boolean } = {},
 ): Promise<{ learnerId: string; consentStatus: string }> {
-  assertSyntheticEmulatorOnly();
+  // Phase 5J split: the synthetic verification fixture is emulator-only
+  // forever; ordinary consent decisions use the default-deny backend gate
+  // (they remain unreachable in cloud until the approved Blaze staging
+  // deployment, and real guardian verification is still a launch blocker).
+  if (options.syntheticOnly) {
+    assertSyntheticEmulatorOnly();
+  } else {
+    await assertBackendAccountAccess(request);
+  }
   const { uid: parentUid } = requireVerifiedEmail(request);
   const { learnerId } = parseInput(learnerInputSchema, request.data);
   await requireParentUser(parentUid);
@@ -426,15 +508,20 @@ async function transitionConsent(
 export const syntheticVerifyGuardian = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) =>
-    transitionConsent(request, "syntheticVerifyGuardian", (current) => {
-      if (current !== "pending_verification") {
-        throw new HttpsError(
-          "failed-precondition",
-          "Synthetic verification is only available from pending_verification.",
-        );
-      }
-      return { to: "pending_consent", method: "synthetic_emulator_fixture" };
-    }),
+    transitionConsent(
+      request,
+      "syntheticVerifyGuardian",
+      (current) => {
+        if (current !== "pending_verification") {
+          throw new HttpsError(
+            "failed-precondition",
+            "Synthetic verification is only available from pending_verification.",
+          );
+        }
+        return { to: "pending_consent", method: "synthetic_emulator_fixture" };
+      },
+      { syntheticOnly: true },
+    ),
 );
 
 export const grantLearnerConsent = onCall({ enforceAppCheck: false, cors: true }, async (request) =>
@@ -471,7 +558,7 @@ export const withdrawLearnerConsent = onCall(
 export const getGuardianDashboard = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
-    assertSyntheticEmulatorOnly();
+    await assertBackendAccountAccess(request);
     const { uid: parentUid } = requireVerifiedEmail(request);
     await requireParentUser(parentUid);
 

@@ -1,8 +1,17 @@
 # Cloud Deployment Plan — Phase 4B.6 (no deployment performed)
 
-**Status:** Plan only. Nothing is deployed to `gyanichacha-913e9`; Spark plan unchanged;
-no Blaze billing enabled. Recommendation: **preserve the current architecture** (Next.js +
-Firebase Auth/Firestore/Functions) unless a demonstrated need emerges.
+**Status:** Plan only, updated by Phase 5B.1F readiness (2026-12-12). Nothing is deployed to
+`gyanichacha-913e9`; Spark plan unchanged; no Blaze billing enabled. Recommendation: **preserve
+the current architecture** (Next.js + Firebase Auth/Firestore/Functions) unless a demonstrated
+need emerges. Detailed staging sequence: `docs/CLOUD_DEPLOYMENT_RUNBOOK.md`; inventory:
+`docs/CLOUD_FUNCTIONS_INVENTORY.md`; costs: `docs/FIREBASE_COST_ESTIMATE.md`.
+
+**5B.1F verified preflight (read-only CLI):** owner login; sole project `gyanichacha-913e9`;
+one WEB app; Firestore `(default)` STANDARD in asia-south1 (`freeTier: true`); `functions:list`
+failed via CLI (none verified deployed). Key blocker found: the accounts-domain callables
+(provisioning/consent/onboarding/dashboard) are emulator-gated and refuse in cloud — a reviewed
+gate split (synthetic fixture stays emulator-only) must precede any deploy. Functions region
+should move `us-central1` → `asia-south1` to match Firestore.
 
 ## Options compared
 

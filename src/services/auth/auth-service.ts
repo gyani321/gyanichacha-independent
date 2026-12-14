@@ -23,26 +23,28 @@ export type { AuthErrorCategory } from "./auth-errors";
 export { isPlausibleEmail, MIN_PASSWORD_LENGTH, validatePasswordPolicy } from "./auth-errors";
 
 /**
- * Authentication operations (Phase 4B.2).
+ * Authentication operations (Phase 4B.2; real-cloud enabled Phase 5J).
  *
- * - Emulator-first: account creation and credential operations are refused
- *   outside emulator mode until the owner explicitly approves cloud testing.
- *   (Client-side refusal is a UX/dev control only — direct Firebase Auth API
- *   calls could still create cloud accounts if providers were enabled there;
- *   public launch additionally requires reviewed server/App Check controls.)
+ * - Emulator mode: synthetic adult test accounts.
+ * - Cloud Spark (`dev:cloud`, project-locked `gyanichacha-913e9`): real
+ *   Firebase Auth for owner-approved adult test identities only. The UI
+ *   eligibility gate (adult/parent self-declaration) is NOT proof of age and
+ *   NOT a launch control — direct Auth API sign-ups remain possible if
+ *   providers are enabled in the Console, so Console configuration must keep
+ *   public child registration closed (see docs/FIREBASE_SPARK_INTEGRATION.md).
+ * - Configuration failures fail closed in `getFirebaseClientConfig()`.
  * - Passwords and tokens are never stored manually: the Firebase SDK owns
  *   session persistence (local or session, per "remember me").
  * - No Firestore profiles or roles are created here; registration assigns no
- *   privileged claims.
+ *   privileged claims. Cloud-signed-in users are Auth identities only until
+ *   trusted backend provisioning runs (Blaze) — see the account hub.
  */
 
-function assertEmulatorAuthAvailable(): void {
-  if (getFirebaseMode(getFirebaseEnvRecord()) !== "emulator") {
-    throw new AuthServiceError(
-      "cloud-auth-disabled",
-      "Authentication is available in local emulator mode only during this phase.",
-    );
-  }
+function assertAuthAvailable(): void {
+  // All resolved modes (emulator / cloud-dev / cloud) may use Auth; mode and
+  // project locks are enforced by getFirebaseClientConfig. Kept as an
+  // explicit seam so future mode restrictions have one place to live.
+  void getFirebaseMode(getFirebaseEnvRecord());
 }
 
 async function applyPersistence(remember: boolean): Promise<void> {
@@ -63,7 +65,7 @@ export async function registerWithEmail(
   password: string,
   options: RegisterOptions = {},
 ): Promise<User> {
-  assertEmulatorAuthAvailable();
+  assertAuthAvailable();
   const policy = validatePasswordPolicy(password);
   if (policy) {
     throw new AuthServiceError(policy);
@@ -95,7 +97,7 @@ export async function signInWithEmail(
   password: string,
   options: SignInOptions = {},
 ): Promise<User> {
-  assertEmulatorAuthAvailable();
+  assertAuthAvailable();
   try {
     await applyPersistence(options.remember ?? true);
     const credential = await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
@@ -107,7 +109,7 @@ export async function signInWithEmail(
 
 /** Google sign-in via popup (emulator supports a fake Google account flow). */
 export async function signInWithGoogle(options: SignInOptions = {}): Promise<User> {
-  assertEmulatorAuthAvailable();
+  assertAuthAvailable();
   try {
     await applyPersistence(options.remember ?? true);
     const credential = await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider());
@@ -127,7 +129,7 @@ export async function signOutCurrentUser(): Promise<void> {
 
 /** Resend the verification email to the current user. Caller enforces cooldown. */
 export async function resendVerificationEmail(): Promise<void> {
-  assertEmulatorAuthAvailable();
+  assertAuthAvailable();
   const user = getFirebaseAuth().currentUser;
   if (!user) {
     throw new AuthServiceError("unknown", "No signed-in user to verify.");
@@ -158,7 +160,7 @@ export async function refreshEmailVerification(): Promise<boolean> {
  * not exist (anti-enumeration): the caller always shows the same confirmation.
  */
 export async function sendPasswordReset(email: string): Promise<void> {
-  assertEmulatorAuthAvailable();
+  assertAuthAvailable();
   try {
     await sendPasswordResetEmail(getFirebaseAuth(), email.trim());
   } catch (error) {

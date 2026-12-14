@@ -16,6 +16,7 @@ import {
 } from "firebase/auth";
 import { initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, updateDoc, Timestamp, type Firestore } from "firebase/firestore";
+import { callCallable } from "./callable-helper";
 
 /**
  * Personalized dashboard callable integration tests (Phase 4B.5).
@@ -25,7 +26,6 @@ import { doc, updateDoc, Timestamp, type Firestore } from "firebase/firestore";
 
 const PROJECT_ID = "demo-gyanichacha";
 const AUTH_EMULATOR_URL = "http://127.0.0.1:9099";
-const FUNCTIONS_BASE = "http://127.0.0.1:5001/demo-gyanichacha/us-central1";
 
 let app: FirebaseApp;
 let auth: Auth;
@@ -81,16 +81,7 @@ interface CallableResult {
 }
 
 async function call(user: User | null, name: string, data: unknown): Promise<CallableResult> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (user) {
-    headers.Authorization = `Bearer ${await user.getIdToken(true)}`;
-  }
-  const res = await fetch(`${FUNCTIONS_BASE}/${name}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ data }),
-  });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  return callCallable(user, name, data);
 }
 
 function resultData(res: CallableResult): Record<string, unknown> {

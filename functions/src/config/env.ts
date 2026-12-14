@@ -35,8 +35,12 @@ export function getProjectId(): string {
  * deployments must not have the emulator flag enabled.
  */
 export function assertSafeRuntime(): void {
-  if (getFunctionsEnvironment() === "production" && isEmulator()) {
-    throw new Error("Emulator mode is enabled in a production functions environment.");
+  const environment = getFunctionsEnvironment();
+  if ((environment === "production" || environment === "staging") && isEmulator()) {
+    throw new Error(
+      `Emulator mode is enabled in a ${environment} functions environment. ` +
+        "Emulator signals must never be present in staging or production runtimes.",
+    );
   }
 }
 

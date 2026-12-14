@@ -5,13 +5,8 @@ import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase
 import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import { FirebaseConfigurationError } from "@/lib/errors";
 import { getFirebaseClientConfig, getFirebaseEnvRecord } from "./config";
-import {
-  EMULATOR_HOST,
-  EMULATOR_PORTS,
-  FUNCTIONS_REGION,
-  getFirebaseMode,
-  isEmulatorMode,
-} from "./emulators";
+import { getFirebaseCapabilities } from "./capabilities";
+import { EMULATOR_HOST, EMULATOR_PORTS, FUNCTIONS_REGION, isEmulatorMode } from "./emulators";
 
 /**
  * Browser-only Firebase client.
@@ -102,15 +97,29 @@ export function getFirebaseFirestore(): Firestore {
 }
 
 /**
- * Cloud Storage and Cloud Functions are deferred in cloud-dev mode (Spark:
- * Auth + Firestore only). Accessors throw a clear, catchable error when
- * called so application startup (app/Auth/Firestore) still succeeds.
+ * Cloud Storage and Cloud Functions are unavailable on Spark (Phase 5J
+ * capability system). Accessors throw a clear, catchable error when called
+ * so application startup (app/Auth/Firestore) still succeeds, and callers
+ * should check `getFirebaseCapabilities` first to avoid doomed requests.
  */
 function assertServiceAvailable(service: "Cloud Storage" | "Cloud Functions"): void {
-  if (getFirebaseMode(getFirebaseEnvRecord()) === "cloud-dev") {
+  const capabilities = getFirebaseCapabilities(getFirebaseEnvRecord());
+  if (service === "Cloud Storage") {
+    if (!capabilities.storage) {
+      throw new FirebaseConfigurationError(
+        "Cloud Storage requires the Blaze plan and a verified bucket; file uploads are " +
+          "unavailable on the current Spark setup. Text content and external video references work.",
+      );
+    }
+    return;
+  }
+  // Direct Functions SDK is only used by the emulator-callables and future
+  // cloud-functions transports. On Spark the Next.js API transport serves
+  // the same handlers (see callable-transport.ts).
+  if (capabilities.backendTransport === "nextjs-api") {
     throw new FirebaseConfigurationError(
-      `${service} is not available in cloud-dev mode yet (deferred on the Spark plan). ` +
-        "Use the local emulator for this service, or wait for the owner-approved cloud deployment phase.",
+      "Cloud Functions are not deployed on Spark; backend calls go through the trusted " +
+        "Next.js API transport (callBackend), not the Functions SDK.",
     );
   }
 }

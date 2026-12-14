@@ -1,5 +1,4 @@
-import { httpsCallable } from "firebase/functions";
-import { getFirebaseAuth, getFirebaseFunctions } from "@/lib/firebase/client";
+import { callBackend } from "@/lib/firebase/callable-transport";
 
 /**
  * Client wrappers for administrative callables (Phase 5A). All authorization
@@ -52,16 +51,8 @@ export interface AdminAuditEntry {
   readonly createdAt: string | null;
 }
 
-async function refreshIdToken(): Promise<void> {
-  await getFirebaseAuth()
-    .currentUser?.getIdToken(true)
-    .catch(() => undefined);
-}
-
 async function call<TArgs, TResult>(name: string, args: TArgs): Promise<TResult> {
-  await refreshIdToken();
-  const fn = httpsCallable<TArgs, TResult>(getFirebaseFunctions(), name);
-  return (await fn(args)).data;
+  return callBackend<TArgs, TResult>(name, args);
 }
 
 export async function getAdminContext(): Promise<AdminContext> {

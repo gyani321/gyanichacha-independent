@@ -1,16 +1,10 @@
-import { httpsCallable } from "firebase/functions";
-import { getFirebaseAuth, getFirebaseFunctions } from "@/lib/firebase/client";
+import { createCallable } from "@/lib/firebase/callable-transport";
 
 /**
- * Force-refresh the ID token before server calls so freshly applied email
- * verification (and provisioning role claims) are reflected in token
- * claims instead of a stale cached token.
+ * The transport force-refreshes the ID token before server calls so freshly
+ * applied email verification (and provisioning role claims) are reflected
+ * instead of a stale cached token (Phase 5J.1 `callable-transport.ts`).
  */
-async function refreshIdToken(): Promise<void> {
-  await getFirebaseAuth()
-    .currentUser?.getIdToken(true)
-    .catch(() => undefined);
-}
 
 /**
  * Client wrappers for the provisioning/guardian callables (Phase 4B.3).
@@ -55,8 +49,7 @@ export interface GuardianDashboard {
 }
 
 async function callable<TArgs, TResult>(name: string) {
-  await refreshIdToken();
-  return httpsCallable<TArgs, TResult>(getFirebaseFunctions(), name);
+  return createCallable<TArgs, TResult>(name);
 }
 
 export async function requestProvisioning(

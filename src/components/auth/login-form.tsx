@@ -20,6 +20,7 @@ import {
   signInWithEmail,
   signInWithGoogle,
 } from "@/services/auth";
+import { signedInHomePathBounded } from "@/services/accounts/home-service";
 
 export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
   const t = useTranslations("auth.login");
@@ -53,7 +54,13 @@ export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
     setBusy("email");
     try {
       const user = await signInWithEmail(email, password, { remember });
-      router.push(user.emailVerified ? (afterLoginPath ?? "/account") : "/verify-email");
+      if (!user.emailVerified) {
+        router.push("/verify-email");
+      } else {
+        // Centralized resolver: staff → admin landing, parent → /parent,
+        // student → onboarding/dashboard, failures → /account error state.
+        router.push(await signedInHomePathBounded(afterLoginPath));
+      }
     } catch (caught) {
       showError(mapAuthError(caught).category);
     } finally {
@@ -66,7 +73,11 @@ export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
     setBusy("google");
     try {
       const user = await signInWithGoogle({ remember });
-      router.push(user.emailVerified ? (afterLoginPath ?? "/account") : "/verify-email");
+      if (!user.emailVerified) {
+        router.push("/verify-email");
+      } else {
+        router.push(await signedInHomePathBounded(afterLoginPath));
+      }
     } catch (caught) {
       const mapped = caught instanceof AuthServiceError ? caught : mapAuthError(caught);
       if (mapped.category !== "popup-closed") {

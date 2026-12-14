@@ -317,6 +317,36 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
+    // CMS collections (Phase 5). Callable-only: no direct client access.
+    // Published projection is served via Phase 6 student callables later;
+    // drafts, answer keys and review data must never be client-readable.
+    // ---------------------------------------------------------------------
+
+    match /contributorApplications/{applicationId} {
+      allow read, write: if false;
+    }
+
+    match /contributorProfiles/{profileId} {
+      allow read, write: if false;
+    }
+
+    match /contentRevisions/{revisionId} {
+      allow read, write: if false;
+    }
+
+    match /assets/{assetId} {
+      allow read, write: if false;
+    }
+
+    match /publishedContent/{contentId} {
+      allow read, write: if false;
+    }
+
+    match /importJobs/{jobId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------------
     // Default deny. Every new collection requires an explicit policy.
     // ---------------------------------------------------------------------
 

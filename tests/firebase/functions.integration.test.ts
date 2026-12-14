@@ -21,7 +21,7 @@ async function callFunction(
   data: Record<string, unknown>,
   idToken?: string,
 ): Promise<CallableResult> {
-  const response = await fetch(`${FUNCTIONS_ORIGIN}/${PROJECT_ID}/us-central1/${name}`, {
+  const response = await fetch(`${FUNCTIONS_ORIGIN}/${PROJECT_ID}/asia-south1/${name}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

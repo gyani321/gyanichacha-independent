@@ -1,6 +1,6 @@
 {
   "name": "gyanichacha",
-  "version": "0.1.0",
+  "version": "0.12.0",
   "private": true,
   "description": "GyaniChacha — an age-adaptive, multilingual learning platform for Indian students.",
   "engines": {
@@ -30,6 +30,11 @@
     "admin:doctor": "cross-env NEXT_PUBLIC_APP_ENV=development NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-gyanichacha NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-gyanichacha.appspot.com FIREBASE_ADMIN_PROJECT_ID=demo-gyanichacha GCLOUD_PROJECT=demo-gyanichacha FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199 STORAGE_EMULATOR_HOST=http://127.0.0.1:9199 tsx scripts/admin-doctor.ts",
     "firebase:seed": "cross-env NEXT_PUBLIC_APP_ENV=development NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-gyanichacha NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-gyanichacha.appspot.com FIREBASE_ADMIN_PROJECT_ID=demo-gyanichacha GCLOUD_PROJECT=demo-gyanichacha FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199 STORAGE_EMULATOR_HOST=http://127.0.0.1:9199 tsx scripts/seed-emulator.ts",
     "firebase:reset": "cross-env NEXT_PUBLIC_APP_ENV=development NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-gyanichacha NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-gyanichacha.appspot.com FIREBASE_ADMIN_PROJECT_ID=demo-gyanichacha GCLOUD_PROJECT=demo-gyanichacha FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199 STORAGE_EMULATOR_HOST=http://127.0.0.1:9199 tsx scripts/reset-emulator.ts",
+    "cloud:reference:init": "tsx scripts/init-cloud-reference-data.ts",
+    "cloud:verify": "node scripts/verify-cloud-spark.mjs",
+    "admin:bootstrap:cloud": "tsx scripts/bootstrap-cloud-admin.ts",
+    "cloud:staging:grant": "tsx scripts/grant-cloud-staging-tester.ts",
+    "functions:inventory": "node scripts/generate-functions-inventory.mjs",
     "functions:build": "npm --prefix functions run build",
     "functions:typecheck": "npm --prefix functions run typecheck",
     "format": "prettier --write .",

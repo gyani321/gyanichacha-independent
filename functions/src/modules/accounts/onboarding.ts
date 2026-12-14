@@ -5,7 +5,7 @@ import { z } from "zod";
 import { parseInput } from "../../utils/validation";
 import { permissionDenied } from "../../utils/errors";
 import {
-  assertSyntheticEmulatorOnly,
+  assertBackendAccountAccess,
   db,
   loadUserDoc,
   requireParentUser,
@@ -56,7 +56,7 @@ async function assertActiveProvisioned(uid: string): Promise<UserDoc> {
 }
 
 async function resolveTarget(request: CallableRequest, learnerId?: string): Promise<Target> {
-  assertSyntheticEmulatorOnly();
+  await assertBackendAccountAccess(request);
   const { uid } = requireVerifiedEmail(request);
   const user = await assertActiveProvisioned(uid);
 

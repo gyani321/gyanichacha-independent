@@ -16,6 +16,7 @@ import {
 import { initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, updateDoc, Timestamp, type Firestore } from "firebase/firestore";
 import { readFileSync } from "node:fs";
+import { callCallable } from "./callable-helper";
 
 /**
  * Provisioning/guardian callable integration tests (Phase 4B.3).
@@ -25,7 +26,6 @@ import { readFileSync } from "node:fs";
 
 const PROJECT_ID = "demo-gyanichacha";
 const AUTH_EMULATOR_URL = "http://127.0.0.1:9099";
-const FUNCTIONS_BASE = "http://127.0.0.1:5001/demo-gyanichacha/us-central1";
 
 let app: FirebaseApp;
 let auth: Auth;
@@ -79,17 +79,7 @@ interface CallableResult {
 }
 
 async function call(user: User | null, name: string, data: unknown): Promise<CallableResult> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (user) {
-    // Force-refresh so a just-applied email verification is in the claims.
-    headers.Authorization = `Bearer ${await user.getIdToken(true)}`;
-  }
-  const res = await fetch(`${FUNCTIONS_BASE}/${name}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ data }),
-  });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  return callCallable(user, name, data);
 }
 
 function resultData(res: CallableResult): Record<string, unknown> {

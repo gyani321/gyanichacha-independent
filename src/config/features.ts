@@ -22,8 +22,10 @@ export interface PlatformFeature {
  * Honest feature status for the public feature grid.
  *
  * "Available" only describes the frontend capabilities that can actually be
- * exercised in this preview. No lesson content, assessment engine, reward system
- * or parent account exists yet.
+ * exercised in this preview. No lesson content, assessment engine or reward
+ * system exists yet. Accounts, onboarding, dashboards and parent flows are
+ * implemented in the emulator development build (see `docs/PROGRESS.md`) but
+ * are not publicly launched, so the dashboard stays "inDevelopment" here.
  */
 export const PLATFORM_FEATURES: readonly PlatformFeature[] = [
   { id: "video", icon: "video", status: "planned" },

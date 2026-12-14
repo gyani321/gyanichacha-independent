@@ -12,7 +12,7 @@ const exe =
   process.env.PLAYWRIGHT_CHROMIUM_PATH ??
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const AUTH = "http://127.0.0.1:9099";
-const FN = "http://127.0.0.1:5001/demo-gyanichacha/us-central1";
+const FN = "http://127.0.0.1:5001/demo-gyanichacha/asia-south1";
 const KEY = "demo-api-key";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stamp = Date.now();

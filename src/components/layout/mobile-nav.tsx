@@ -27,6 +27,24 @@ export function MobileNav() {
       if (event.key === "Escape") {
         setOpen(false);
         buttonRef.current?.focus();
+        return;
+      }
+      if (event.key === "Tab" && panelRef.current) {
+        // Simple focus trap: keep Tab cycling inside the open panel.
+        const focusables = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !panelRef.current.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -34,7 +52,12 @@ export function MobileNav() {
     const firstLink = panelRef.current?.querySelector<HTMLElement>("a, button");
     firstLink?.focus();
 
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [open]);
 
   return (
@@ -75,22 +98,42 @@ export function MobileNav() {
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
               <LanguageSwitcher className="self-start" />
 
-              <Link
-                href={signedIn ? "/account" : "/login"}
-                onClick={() => setOpen(false)}
-                className={buttonStyles({ variant: "secondary", size: "md", className: "w-full" })}
-              >
-                {signedIn ? t("account") : t("signIn")}
-              </Link>
-
-              <Link
-                href={signedIn ? "/account" : "/register"}
-                onClick={() => setOpen(false)}
-                className={buttonStyles({ variant: "primary", size: "md", className: "w-full" })}
-              >
-                {t("startLearning")}
-                <Icon name="arrow-right" size={18} />
-              </Link>
+              {signedIn ? (
+                <Link
+                  href="/account"
+                  onClick={() => setOpen(false)}
+                  className={buttonStyles({ variant: "primary", size: "md", className: "w-full" })}
+                >
+                  {t("account")}
+                  <Icon name="arrow-right" size={18} />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setOpen(false)}
+                    className={buttonStyles({
+                      variant: "secondary",
+                      size: "md",
+                      className: "w-full",
+                    })}
+                  >
+                    {t("signIn")}
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => setOpen(false)}
+                    className={buttonStyles({
+                      variant: "primary",
+                      size: "md",
+                      className: "w-full",
+                    })}
+                  >
+                    {t("startLearning")}
+                    <Icon name="arrow-right" size={18} />
+                  </Link>
+                </>
+              )}
             </div>
           </nav>
         </div>

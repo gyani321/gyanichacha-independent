@@ -43,6 +43,7 @@ export const USER_ROLES = [
   "admin",
   "super-admin",
   "editor",
+  "contributor",
 ] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];

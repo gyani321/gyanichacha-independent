@@ -83,4 +83,74 @@ describe("firebase mode resolution", () => {
 
     expect(() => getFirebaseClientConfig()).toThrow(/NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET/);
   });
+
+  // Phase 5B.1F environment architecture: local demo vs cloud staging are
+  // locked, and a future production project must be separate from staging.
+  test("staging resolves only for the staging project with complete config", () => {
+    for (const [key, value] of Object.entries(CLOUD_ENV)) {
+      vi.stubEnv(key, value);
+    }
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_CLOUD_DEV", "false");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", "gyanichacha-913e9.firebasestorage.app");
+
+    expect(getFirebaseClientConfig().projectId).toBe(CLOUD_DEV_PROJECT_ID);
+  });
+
+  test("staging with a foreign project is rejected (fail closed)", () => {
+    for (const [key, value] of Object.entries(CLOUD_ENV)) {
+      vi.stubEnv(key, value);
+    }
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_CLOUD_DEV", "false");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", "someone-elses-project");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", "someone-elses-project.appspot.com");
+
+    expect(() => getFirebaseClientConfig()).toThrow(/Staging mode only supports/);
+  });
+
+  test("production must not target the staging project", () => {
+    for (const [key, value] of Object.entries(CLOUD_ENV)) {
+      vi.stubEnv(key, value);
+    }
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_CLOUD_DEV", "false");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", "gyanichacha-913e9.firebasestorage.app");
+
+    expect(() => getFirebaseClientConfig()).toThrow(/must not use the staging project/);
+  });
+
+  test("production resolves for a separate non-demo project", () => {
+    for (const [key, value] of Object.entries(CLOUD_ENV)) {
+      vi.stubEnv(key, value);
+    }
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_CLOUD_DEV", "false");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", "gyanichacha-prod-future");
+    vi.stubEnv(
+      "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
+      "gyanichacha-prod-future.firebasestorage.app",
+    );
+
+    expect(getFirebaseClientConfig().projectId).toBe("gyanichacha-prod-future");
+  });
+
+  test("emulator mode under a staging environment is rejected (no mixed modes)", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_USE_FIREBASE_EMULATORS", "true");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", "demo-gyanichacha");
+
+    expect(() => getFirebaseClientConfig()).toThrow(/staging.*emulator|emulator.*staging/i);
+  });
+
+  test("missing cloud configuration fails closed with named keys", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_USE_FIREBASE_EMULATORS", "false");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_CLOUD_DEV", "false");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", CLOUD_DEV_PROJECT_ID);
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_API_KEY", "");
+    vi.stubEnv("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", "");
+
+    expect(() => getFirebaseClientConfig()).toThrow(/NEXT_PUBLIC_FIREBASE_API_KEY/);
+  });
 });

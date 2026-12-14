@@ -11,7 +11,7 @@
  * running server for the other backend.
  */
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -101,13 +101,64 @@ if (requestedMode === "emulator") {
     }
   }
 
+  for (const key of [
+    "FIRESTORE_EMULATOR_HOST",
+    "FIREBASE_AUTH_EMULATOR_HOST",
+    "FIREBASE_STORAGE_EMULATOR_HOST",
+    "STORAGE_EMULATOR_HOST",
+    "FUNCTIONS_EMULATOR",
+  ]) {
+    if (process.env[key] || fileValues[key]) {
+      fail(
+        `Cloud mode refuses to start with ${key} set (emulator/cloud mixing is forbidden). ` +
+          "Unset emulator host variables first.",
+      );
+    }
+  }
+
   enforced = {
     NEXT_PUBLIC_APP_ENV: "development",
     NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "false",
     NEXT_PUBLIC_FIREBASE_CLOUD_DEV: "true",
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: CLOUD_DEV_PROJECT_ID,
+    // Phase 5J.1 server-only backend (never NEXT_PUBLIC_*): trusted Next.js
+    // API transport with the same staging-membership gate as Blaze staging.
+    FIREBASE_ADMIN_PROJECT_ID: CLOUD_DEV_PROJECT_ID,
+    GYANICHACHA_CLOUD_STAGING_ENABLED: "true",
+    GYANICHACHA_SPARK_BACKEND: "true",
   };
-  console.log("[dev-mode] cloud-dev mode (gyanichacha-913e9, Spark) — Auth + Firestore only");
+  // The Next backend invokes the compiled shared handlers — ensure fresh lib.
+  // Windows: spawning npm.cmd directly fails with spawnSync EINVAL (Node
+  // blocks .cmd/.bat batch files without a shell). Invoke via cmd.exe
+  // (an .exe, allowed without a shell) with /d /s /c — the command string
+  // is a fixed literal with no user input. Other platforms call npm.
+  try {
+    if (process.platform === "win32") {
+      execFileSync("cmd.exe", ["/d", "/s", "/c", "npm run functions:build"], {
+        cwd: root,
+        stdio: "inherit",
+      });
+    } else {
+      execFileSync("npm", ["run", "functions:build"], { cwd: root, stdio: "inherit" });
+    }
+  } catch (error) {
+    const detail = [
+      error && typeof error === "object" && "code" in error ? `code=${String(error.code)}` : null,
+      error && typeof error === "object" && "status" in error && error.status != null
+        ? `exit=${String(error.status)}`
+        : null,
+      error instanceof Error ? error.message.split("\n")[0] : String(error),
+    ]
+      .filter(Boolean)
+      .join(" | ");
+    fail(
+      `Functions build failed; refusing to start cloud mode without shared handlers. (${detail}) ` +
+        "Run `npm run functions:build` manually to see the compiler output.",
+    );
+  }
+  console.log(
+    "[dev-mode] cloud mode (gyanichacha-913e9, Spark) — real Auth + Firestore + trusted Next.js backend (no emulators, no Storage)",
+  );
 } else {
   fail(`Unknown mode "${requestedMode}". Use "emulator" or "cloud".`);
 }
@@ -120,7 +171,17 @@ const env = { ...process.env, ...fileValues, ...enforced };
 rmSync(resolve(root, ".next/dev"), { recursive: true, force: true });
 
 const nextBin = resolve(root, "node_modules/next/dist/bin/next");
-const child = spawn(process.execPath, [nextBin, "dev", "-p", String(port)], {
+// Phase 5J.2: the privileged cloud-mode server (real Firebase credentials in
+// play) binds exclusively to loopback. Emulator mode keeps the default bind
+// for local tooling; cloud mode must never listen on LAN interfaces.
+const devArgs =
+  requestedMode === "cloud"
+    ? [nextBin, "dev", "-H", "127.0.0.1", "-p", String(port)]
+    : [nextBin, "dev", "-p", String(port)];
+if (requestedMode === "cloud") {
+  console.log("[dev-mode] cloud server binds exclusively to 127.0.0.1");
+}
+const child = spawn(process.execPath, devArgs, {
   cwd: root,
   env,
   stdio: "inherit",

@@ -1,46 +1,24 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
-import { Icon, type IconName } from "@/components/ui/icons";
+import { Icon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { getAdminContext, type AdminContext } from "@/services/accounts/admin-service";
 import { accountErrorCode } from "@/services/accounts/account-service";
 import { signOutCurrentUser } from "@/services/auth";
 import { cn } from "@/lib/utils";
-
-interface NavItem {
-  readonly key: string;
-  readonly href?: string;
-  readonly icon: IconName;
-  readonly implemented: boolean;
-}
-
-const NAV_ITEMS: readonly NavItem[] = [
-  { key: "overview", href: "/admin", icon: "dashboard", implemented: true },
-  { key: "users", href: "/admin/users", icon: "parents", implemented: true },
-  { key: "boards", href: "/admin/boards", icon: "globe", implemented: true },
-  { key: "classes", href: "/admin/classes", icon: "book", implemented: true },
-  { key: "streams", href: "/admin/streams", icon: "layers", implemented: true },
-  { key: "subjects", href: "/admin/subjects", icon: "sparkles", implemented: true },
-  { key: "curriculum", href: "/admin/curriculum", icon: "notebook", implemented: true },
-  { key: "chapters", icon: "notebook", implemented: false },
-  { key: "videos", icon: "video", implemented: false },
-  { key: "notes", icon: "notebook", implemented: false },
-  { key: "questions", icon: "quiz", implemented: false },
-  { key: "review", icon: "check", implemented: false },
-  { key: "import", icon: "layers", implemented: false },
-  { key: "auditLogs", href: "/admin/audit-logs", icon: "clock", implemented: true },
-  { key: "settings", icon: "dashboard", implemented: false },
-];
+import { visibleAdminNavGroups } from "@/config/admin-navigation";
+import { getFirebaseCapabilities, getEnvironmentBadgeKind } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 
 /**
- * Administrative shell + authorization gate (Phase 5A). Authorization is
+ * Administrative shell + authorization gate (Phase 5A/5B.1C). Authorization is
  * decided by the server (`getAdminContext`); this component only renders
  * loading/denied states without leaking protected content. No public
  * admin registration exists — bootstrap is a server-side script only.
@@ -52,10 +30,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
 
   const [context, setContext] = useState<AdminContext | null>(null);
-  const [denied, setDenied] = useState(false);
+  const [deniedReason, setDeniedReason] = useState<"permission-denied" | "unavailable" | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
 
   const isAdminLoginRoute = pathname.endsWith("/admin/login");
 
@@ -63,8 +46,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     if (isAdminLoginRoute) {
       return;
     }
-    if (status === "unauthenticated" || status === "error") {
-      router.replace("/login");
+    if (status === "unauthenticated") {
+      // Admin areas always use the localized admin login (F-05).
+      router.replace("/admin/login");
+      return;
+    }
+    if (status === "error") {
+      // Auth-state failure: render-time unavailable panel below. Never
+      // redirect to login (that would loop account → login → account).
       return;
     }
     if (status !== "authenticated" && status !== "verification-required") {
@@ -76,14 +65,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
         const adminContext = await getAdminContext();
         if (!cancelled) {
           setContext(adminContext);
-          setDenied(false);
+          setDeniedReason(null);
         }
       } catch (caught) {
         if (!cancelled) {
-          setDenied(accountErrorCode(caught) === "permission-denied");
-          if (accountErrorCode(caught) !== "permission-denied") {
-            setDenied(true);
-          }
+          setDeniedReason(
+            accountErrorCode(caught) === "permission-denied" ? "permission-denied" : "unavailable",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -92,7 +80,33 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [status, router, user?.uid, isAdminLoginRoute]);
+  }, [status, router, user?.uid, isAdminLoginRoute, reloadKey]);
+
+  // Roles without admin.overview (editor/reviewer) land on their permitted
+  // curriculum workspace instead of an overview error page (F-04).
+  useEffect(() => {
+    if (!context) return;
+    const onOverview =
+      pathname === "/en/admin" || pathname === "/hi/admin" || pathname.endsWith("/admin");
+    if (onOverview && !context.permissions.includes("admin.overview")) {
+      router.replace("/admin/curriculum-explorer");
+    }
+  }, [context, pathname, router]);
+
+  // Mobile drawer: Escape closes and returns focus to the menu button;
+  // opening moves focus to the first nav item (F-12).
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    mobileNavRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen]);
 
   async function handleLogout() {
     await signOutCurrentUser().catch(() => undefined);
@@ -102,6 +116,27 @@ export function AdminShell({ children }: { children: ReactNode }) {
   // The admin login page renders bare (inside AuthCardShell) — no shell guard.
   if (pathname.endsWith("/admin/login")) {
     return <>{children}</>;
+  }
+
+  if (status === "error") {
+    return (
+      <GuardPanel message={t("unavailable")}>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className={buttonStyles({ size: "md" })}
+        >
+          {t("retry")}
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          className={buttonStyles({ variant: "secondary", size: "md" })}
+        >
+          {t("logout")}
+        </button>
+      </GuardPanel>
+    );
   }
 
   if (status === "initializing" || loading) {
@@ -119,67 +154,89 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Link href="/verify-email" className={buttonStyles({ size: "md" })}>
           {t("verifyCta")}
         </Link>
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          className={buttonStyles({ variant: "secondary", size: "md" })}
+        >
+          {t("logout")}
+        </button>
       </GuardPanel>
     );
   }
 
-  if (denied || !context) {
+  if (deniedReason || !context) {
     return (
-      <GuardPanel message={t("denied")}>
+      <GuardPanel message={deniedReason === "unavailable" ? t("unavailable") : t("denied")}>
+        {deniedReason === "unavailable" ? (
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setReloadKey((key) => key + 1);
+            }}
+            className={buttonStyles({ size: "md" })}
+          >
+            {t("retry")}
+          </button>
+        ) : null}
         <Link href="/account" className={buttonStyles({ variant: "secondary", size: "md" })}>
           {t("openAccount")}
         </Link>
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          className={buttonStyles({ variant: "secondary", size: "md" })}
+        >
+          {t("logout")}
+        </button>
       </GuardPanel>
     );
   }
 
   const navList = (
-    <ul className="space-y-1">
-      {NAV_ITEMS.map((item) => {
-        const active = item.href
-          ? item.href === "/admin"
-            ? pathname === "/en/admin" || pathname === "/hi/admin" || pathname.endsWith("/admin")
-            : pathname.endsWith(item.href.replace(/^\//, ""))
-          : false;
-        const label = t(`nav.${item.key}` as never);
-        const content = (
-          <>
-            <Icon name={item.icon} size={18} className="shrink-0" />
-            {!collapsed ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
-            {!collapsed && !item.implemented ? (
-              <Badge variant="neutral">{t("comingSoon")}</Badge>
-            ) : null}
-          </>
-        );
-        return (
-          <li key={item.key}>
-            {item.implemented && item.href ? (
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors",
-                  active
-                    ? "bg-brand text-on-brand"
-                    : "text-ink-soft hover:bg-surface-muted hover:text-ink",
-                )}
-              >
-                {content}
-              </Link>
-            ) : (
-              <span
-                aria-disabled="true"
-                title={label}
-                className="flex min-h-11 cursor-not-allowed items-center gap-2.5 rounded-lg px-3 text-sm font-semibold text-muted/70"
-              >
-                {content}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-4">
+      {visibleAdminNavGroups(context.permissions).map((group) => (
+        <div key={group.key}>
+          {!collapsed ? (
+            <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+              {t(`navGroups.${group.key}` as never)}
+            </p>
+          ) : null}
+          <ul className="space-y-1">
+            {group.items.map((item) => {
+              const active =
+                item.href === "/admin"
+                  ? pathname === "/en/admin" ||
+                    pathname === "/hi/admin" ||
+                    pathname.endsWith("/admin")
+                  : pathname.endsWith(item.href.replace(/^\//, ""));
+              const label = t(`nav.${item.key}` as never);
+              return (
+                <li key={item.key}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={collapsed ? label : undefined}
+                    title={collapsed ? label : undefined}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors",
+                      active
+                        ? "bg-brand text-on-brand"
+                        : "text-ink-soft hover:bg-surface-muted hover:text-ink",
+                    )}
+                  >
+                    <Icon name={item.icon} size={18} className="shrink-0" />
+                    {!collapsed ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 
   return (
@@ -211,8 +268,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
           <div className="flex min-h-[4rem] items-center gap-3 px-4 sm:px-6">
             <button
+              ref={mobileMenuButtonRef}
               type="button"
               aria-expanded={mobileOpen}
+              aria-controls="admin-mobile-nav"
               aria-label={t("openMenu")}
               onClick={() => setMobileOpen((value) => !value)}
               className="grid size-10 place-items-center rounded-lg border border-border bg-surface text-ink lg:hidden"
@@ -227,8 +286,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 {context.role} · {context.uid.slice(0, 8)}…
               </p>
             </div>
-            <Badge variant="warning" className="hidden sm:inline-flex">
-              {t("devBadge")}
+            <Badge
+              variant={
+                getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord())) ===
+                "emulator"
+                  ? "warning"
+                  : "success"
+              }
+              className="hidden sm:inline-flex"
+            >
+              {t(
+                `environment.${getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord()))}` as never,
+              )}
             </Badge>
             <LanguageSwitcher />
             <button
@@ -240,7 +309,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </button>
           </div>
           {mobileOpen ? (
-            <div className="border-t border-border bg-surface px-4 py-3 lg:hidden">
+            <div
+              ref={mobileNavRef}
+              id="admin-mobile-nav"
+              className="border-t border-border bg-surface px-4 py-3 lg:hidden"
+            >
               <nav aria-label={t("navLabel")}>{navList}</nav>
             </div>
           ) : null}

@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 
 export type EligibilityChoice = "adult-learner" | "parent" | "minor" | null;
 
@@ -10,9 +12,10 @@ export type EligibilityChoice = "adult-learner" | "parent" | "minor" | null;
  * Development-phase eligibility step.
  *
  * This is a self-declaration gate for synthetic adult test accounts only —
- * it is NOT verified proof of age, collects no children's personal
- * information, and implements no parental consent. Guardian onboarding for
- * minors is a Phase 4B.3 concern; here it is an honest coming-soon panel.
+ * it is NOT verified proof of age and collects no children's personal
+ * information. Minors use guardian-managed profiles created by a verified
+ * parent in the parent dashboard (Phase 4B.3, synthetic verification in the
+ * emulator build; real guardian verification is a launch requirement).
  * Client-side gating alone cannot stop direct Firebase Auth API sign-ups;
  * launch requires additional reviewed controls (see docs/AUTHENTICATION.md).
  */
@@ -24,12 +27,15 @@ export function EligibilityGate({
   onChange: (value: "adult-learner" | "parent" | "minor") => void;
 }) {
   const t = useTranslations("auth.eligibility");
+  // Synthetic-verification copy is emulator language; cloud mode must never
+  // present it (Phase 5J). Minor accounts are closed in cloud testing.
+  const cloudMode = !getFirebaseCapabilities(getFirebaseEnvRecord()).syntheticGuardianVerification;
 
   const options = [
     {
       id: "adult-learner" as const,
       title: t("adultTitle"),
-      body: t("adultBody"),
+      body: cloudMode ? t("adultBodyCloud") : t("adultBody"),
       icon: "sparkles" as const,
     },
     {
@@ -85,7 +91,7 @@ export function EligibilityGate({
         >
           <Icon name="lock" size={16} className="mt-0.5 shrink-0 text-brand-strong" />
           <span>
-            <strong>{t("guardianTitle")}</strong> {t("guardianBody")}
+            <strong>{t("guardianTitle")}</strong> {cloudMode ? t("guardianBodyCloud") : t("guardianBody")}
           </span>
         </div>
       ) : null}

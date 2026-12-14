@@ -16,6 +16,7 @@ import {
 import { initializeApp as initializeAdminApp, getApps as getAdminApps } from "firebase-admin/app";
 import { getAuth as getAdminAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { callCallable } from "./callable-helper";
 
 /**
  * Admin callable integration tests (Phase 5A, emulator-only).
@@ -25,7 +26,6 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 
 const PROJECT_ID = "demo-gyanichacha";
 const AUTH_EMULATOR_URL = "http://127.0.0.1:9099";
-const FUNCTIONS_BASE = "http://127.0.0.1:5001/demo-gyanichacha/us-central1";
 
 let app: FirebaseApp;
 let auth: Auth;
@@ -74,16 +74,7 @@ interface CallableResult {
 }
 
 async function call(user: User | null, name: string, data: unknown): Promise<CallableResult> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (user) {
-    headers.Authorization = `Bearer ${await user.getIdToken(true)}`;
-  }
-  const res = await fetch(`${FUNCTIONS_BASE}/${name}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ data }),
-  });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  return callCallable(user, name, data);
 }
 
 function resultData(res: CallableResult): Record<string, unknown> {

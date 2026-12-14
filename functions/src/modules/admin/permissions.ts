@@ -17,6 +17,7 @@ export const ADMIN_PERMISSIONS = [
   "content.write",
   "content.review",
   "admin.bootstrap",
+  "content.publish",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
@@ -26,6 +27,10 @@ const ROLE_PERMISSIONS: Readonly<Record<string, readonly AdminPermission[]>> = {
   admin: ["admin.access", "admin.overview", "users.read", "audit.read", "content.read"],
   editor: ["admin.access", "content.read", "content.write"],
   reviewer: ["admin.access", "content.read", "content.review"],
+  // Contributors (Phase 5) get NO admin.access — they cannot enter the admin
+  // shell or any write callable — but structure *reads* (needed by CMS
+  // selectors) require content.read, so it is granted read-only here.
+  contributor: ["content.read"],
 };
 
 export function permissionsForRole(role: string | null | undefined): readonly AdminPermission[] {

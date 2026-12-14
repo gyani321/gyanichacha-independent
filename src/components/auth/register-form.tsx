@@ -22,6 +22,7 @@ import {
   signInWithGoogle,
   validatePasswordPolicy,
 } from "@/services/auth";
+import { signedInHomePathBounded } from "@/services/accounts/home-service";
 
 export function RegisterForm() {
   const t = useTranslations("auth.register");
@@ -90,7 +91,7 @@ export function RegisterForm() {
       if (eligibility === "adult-learner" || eligibility === "parent") {
         sessionStorage.setItem("gyani.accountIntent", eligibility);
       }
-      router.push(user.emailVerified ? "/account" : "/verify-email");
+      router.push(user.emailVerified ? await signedInHomePathBounded() : "/verify-email");
     } catch (caught) {
       const mapped = caught instanceof AuthServiceError ? caught : mapAuthError(caught);
       if (mapped.category !== "popup-closed") {

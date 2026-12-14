@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseInput } from "../../utils/validation";
 import { permissionDenied } from "../../utils/errors";
 import {
-  assertSyntheticEmulatorOnly,
+  assertBackendAccountAccess,
   db,
   loadUserDoc,
   requireVerifiedEmail,
@@ -29,7 +29,7 @@ export async function requireAdmin(
   request: CallableRequest,
   permission: AdminPermission,
 ): Promise<AdminCaller> {
-  assertSyntheticEmulatorOnly();
+  await assertBackendAccountAccess(request);
   const { uid } = requireVerifiedEmail(request);
   const user = await loadUserDoc(uid);
   if (!user || user.accountStatus !== "active") {
@@ -156,17 +156,27 @@ export const listAdminUsers = onCall({ enforceAppCheck: false, cors: true }, asy
   const input = parseInput(listUsersSchema, request.data ?? {});
   const pageSize = input.limit ?? 20;
 
-  let query = db().collection("users").orderBy("createdAt", "desc");
+  // Phase 5J.3: equality-only + in-memory sort (composite-index fix);
+  // the ISO-date cursor contract is preserved as a date threshold.
+  let query: FirebaseFirestore.Query = db().collection("users");
   if (input.role) query = query.where("role", "==", input.role);
   if (input.status) query = query.where("accountStatus", "==", input.status);
+  const snap = await query.limit(500).get();
+  let allDocs = [...snap.docs].sort((a, b) => {
+    const ams = (a.data().createdAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+    const bms = (b.data().createdAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+    return bms - ams || a.id.localeCompare(b.id);
+  });
   if (input.cursor) {
-    const cursorDate = new Date(input.cursor);
-    if (!Number.isNaN(cursorDate.getTime())) {
-      query = query.startAfter(cursorDate);
+    const cursorMs = Date.parse(input.cursor);
+    if (!Number.isNaN(cursorMs)) {
+      allDocs = allDocs.filter((d) => {
+        const ms = (d.data().createdAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+        return ms < cursorMs;
+      });
     }
   }
-  const snap = await query.limit(pageSize + 1).get();
-  const docs = snap.docs.slice(0, pageSize);
+  const docs = allDocs.slice(0, pageSize);
   const users = docs.map((docSnap) => {
     const data = docSnap.data() as Record<string, unknown>;
     // Minimal fields only: no email, tokens, evidence or child data.
@@ -191,7 +201,7 @@ export const listAdminUsers = onCall({ enforceAppCheck: false, cors: true }, asy
       : null;
   return {
     users,
-    nextCursor: snap.docs.length > pageSize ? lastCreated : null,
+    nextCursor: allDocs.length > pageSize ? lastCreated : null,
   };
 });
 
