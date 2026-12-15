@@ -2,6 +2,43 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [Unreleased] — Phase 5J.5 (2026-12-15)
+
+### Added / Changed / Fixed
+
+- **Simplified registration:** name/email/password + one adult-confirmation
+  checkbox. Removed eligibility cards, confirm-password, register remember-me;
+  login no longer gates Google behind eligibility.
+- **Verification failures surfaced:** register no longer swallows
+  `sendEmailVerification` errors (`verificationSent` + resend path).
+- **Automatic adult provisioning:** server requires `adultConfirmed` for new
+  accounts, records eligibility, converges claims to the stored role, never
+  converts/escalates. Contributor-purpose signups excluded. Cloud non-members
+  see "Your account is verified. Access is awaiting approval."
+- **2-step catalogue onboarding:** new bounded `getOnboardingCatalogue`
+  (allowlist 81); board/class + stream only when configured, then languages;
+  no defaults/program step; backend association validation; completion goes
+  to `/dashboard`, not previews. Profile options catalogue-derived.
+- **Parent signup UI deferred** (machinery, consent records, fixture retained;
+  existing parent accounts unaffected).
+- Tests: unit 180/180 · Firebase targeted 26/26 · drives 7/7 + 15/15 + 10/10 · build ✓.
+  No cloud writes/deploys/commits. See `docs/PHASE_05J5_REPORT.md`.
+
+## [Unreleased] — Phase 5J.4 (2026-12-15)
+
+### Added / Changed
+
+- **Unified admin UX:** WORKSPACE/MANAGEMENT/TOOLS navigation; Content Studio
+  (videos/lessons/notes/resources/questions, shared filters/pagination, editor
+  hydration/blocks/preview/unsaved protection); Question Bank tabs with
+  duplicate/add-to-set/ordered sets; unified Review & Publish with preflight;
+  structured contributor scope picker; Users & Access cloud-tester management
+  (audited callables, allowlist 80); actionable overview with coverage counts;
+  Import & Export workspace. Legacy routes preserved as presets.
+- Tests: unit 177/177 · Firebase targeted 35/35 · build ✓ · split-run browser
+  evidence (explorer 21/21, j4 targeted 12/12). No cloud writes/deploys.
+  See `docs/PHASE_05J4_REPORT.md`.
+
 ## [Unreleased] — Phase 5J.3 (2026-12-14)
 
 ### Added / Changed / Fixed

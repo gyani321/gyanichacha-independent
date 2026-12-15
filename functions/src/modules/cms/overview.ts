@@ -40,6 +40,7 @@ export const getCmsOverview = onCall({ enforceAppCheck: false, cors: true }, asy
     videosDraft,
     notesDraft,
     questionsDraft,
+    drafts,
   ] = await Promise.all([
     count("boards"),
     count("gradeConfigs"),
@@ -55,7 +56,29 @@ export const getCmsOverview = onCall({ enforceAppCheck: false, cors: true }, asy
     count("contentRevisions", "type", "video"),
     count("contentRevisions", "type", "note"),
     count("contentRevisions", "type", "question"),
+    count("contentRevisions", "status", "draft"),
   ]);
+  // Topics without any live learning content (bounded scan; null when the
+  // collections exceed the scan bound so the UI can say "unavailable"
+  // instead of inventing a number). A topic "has content" when at least one
+  // non-archived revision references it.
+  let topicsWithoutContent: number | null = null;
+  {
+    const [topicSnap, revisionSnap] = await Promise.all([
+      store.collection("topics").limit(500).get(),
+      store.collection("contentRevisions").limit(500).get(),
+    ]);
+    if (topicSnap.size < 500 && revisionSnap.size < 500) {
+      const covered = new Set<string>();
+      for (const doc of revisionSnap.docs) {
+        const data = doc.data() as Record<string, unknown>;
+        if (data.status !== "archived" && typeof data.topicId === "string") {
+          covered.add(data.topicId);
+        }
+      }
+      topicsWithoutContent = topicSnap.docs.filter((d) => !covered.has(d.id)).length;
+    }
+  }
   const recentSnap = await store
     .collection("auditLogs")
     .orderBy("createdAt", "desc")
@@ -76,6 +99,8 @@ export const getCmsOverview = onCall({ enforceAppCheck: false, cors: true }, asy
       videos: videosDraft,
       notes: notesDraft,
       questions: questionsDraft,
+      drafts,
+      topicsWithoutContent,
     },
     recentActivity: recentSnap.docs.map((d) => {
       const data = d.data() as Record<string, unknown>;

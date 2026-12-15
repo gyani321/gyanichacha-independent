@@ -1,33 +1,45 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ref, getDownloadURL } from "firebase/storage";
 import { getFirebaseStorage } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert } from "@/components/auth/auth-ui";
-import { StatusBadge } from "./shared";
+import { LessonBlocks, StatusBadge } from "./shared";
+import { ConfirmInline, FilterLabel, adminInputClass, adminSelectClass } from "@/components/admin/admin-ui";
+import { collectPages } from "@/components/admin/curriculum-explorer-utils";
+import { listCurricula, type CurriculumRecord } from "@/services/accounts/curriculum-service";
 import {
   archiveContentRevision,
   getAsset,
   getContentRevision,
   listContentRevisions,
+  listContributorApplications,
   submitContentForReview,
   type ContentRevision,
 } from "@/services/cms/cms-service";
+import { listChapters, listTopics, type ChapterRecord, type TopicRecord } from "@/services/cms/cms-service";
 
 /**
- * CMS content library (Phase 5D–5F): scoped lists with preview. Preview
- * shows the exact revision (blocks rendered as text, external video as a
- * thumbnail link — never an autoplay embed; uploads via authorized
- * Storage download URLs) plus revision history. Answer keys are shown
- * only when the server returns them (reviewer/editor/super/owner).
+ * CMS content library (Phase 5J.4 upgrade): one shared list with academic
+ * filters (curriculum/chapter/topic), language + contributor + status +
+ * search, cursor pagination ("Load more"), breadcrumb + author context per
+ * row, and a safe student-style preview. Server authorization unchanged;
+ * failures surface the server's message instead of a generic blob.
  */
 
 interface Props {
-  type: string;
+  type: string | readonly string[];
   onEdit?: (revision: ContentRevision) => void;
-  onCreateNewRevision?: (revision: ContentRevision) => void;
+  onDuplicate?: (revision: ContentRevision) => void;
+  onAddToQuestionSet?: (revision: ContentRevision) => void;
+  initialCurriculumId?: string;
+  initialChapterId?: string | null;
+  initialTopicId?: string | null;
+  initialStatus?: string;
+  /** Hide the filter bar when the host workspace owns filtering. */
+  hideFilters?: boolean;
 }
 
 const STATUS_FILTERS = [
@@ -43,37 +55,120 @@ const STATUS_FILTERS = [
   "archived",
 ] as const;
 
-export function ContentLibrary({ type, onEdit }: Props) {
+const RESOURCE_KINDS = ["pdf", "image", "worksheet", "diagram", "revision_notes", "formula_sheet", "summary"] as const;
+
+function errorText(caught: unknown, fallback: string): string {
+  const message = caught instanceof Error ? caught.message : "";
+  return message && message.length < 240 && !message.startsWith("FirebaseError") ? message : fallback;
+}
+
+export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, initialCurriculumId, initialChapterId, initialTopicId, initialStatus }: Props) {
   const t = useTranslations("auth.cms.library");
   const tc = useTranslations("auth.cms.common");
   const [items, setItems] = useState<readonly ContentRevision[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialStatus ?? "");
   const [search, setSearch] = useState("");
+  const [language, setLanguage] = useState("");
+  const [contributorUid, setContributorUid] = useState("");
+  const [kind, setKind] = useState("");
+  const [curriculumId, setCurriculumId] = useState(initialCurriculumId ?? "");
+  const [chapterId, setChapterId] = useState<string | null>(initialChapterId ?? null);
+  const [topicId, setTopicId] = useState<string | null>(initialTopicId ?? null);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ContentRevision | null>(null);
   const [previewKey, setPreviewKey] = useState<Record<string, unknown> | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [history, setHistory] = useState<readonly ContentRevision[]>([]);
 
+  const [curricula, setCurricula] = useState<readonly CurriculumRecord[]>([]);
+  const [chapters, setChapters] = useState<readonly ChapterRecord[]>([]);
+  const [topics, setTopics] = useState<readonly TopicRecord[]>([]);
+  const [authorNames, setAuthorNames] = useState<Map<string, string>>(new Map());
+  const typesKey: string = Array.isArray(type) ? type.join(",") : (type as string);
+  const types = useMemo(() => typesKey.split(","), [typesKey]);
+
+  // Reference maps for breadcrumbs/authors (best-effort, bounded).
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const result = await listContentRevisions({
-          ...(type ? { type } : {}),
-          ...(status ? { status } : {}),
-          ...(search ? { search } : {}),
-          limit: 50,
-        });
+        const [curr, chaps, tops] = await Promise.all([
+          collectPages((c) => listCurricula({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({ items: r.curricula, nextCursor: r.nextCursor }))),
+          collectPages((c) => listChapters({ limit: 50, ...(c ? { cursor: c } : {}) })),
+          collectPages((c) => listTopics({ limit: 50, ...(c ? { cursor: c } : {}) })),
+        ]);
         if (!cancelled) {
-          setItems(result.items);
-          setError(null);
+          setCurricula(curr);
+          setChapters(chaps);
+          setTopics(tops);
         }
       } catch {
-        if (!cancelled) setError(tc("loadError"));
+        // Breadcrumbs degrade to curriculum ids; library itself still works.
+      }
+      try {
+        const apps = await listContributorApplications({ limit: 50 });
+        if (!cancelled) {
+          setAuthorNames(
+            new Map(apps.applications.map((a) => [a.uid, a.displayName ?? a.email ?? a.uid])),
+          );
+        }
+      } catch {
+        // Non-super-admins cannot list applications; uids shown short.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const curriculaById = useMemo(() => new Map(curricula.map((c) => [c.id, c])), [curricula]);
+  const chaptersById = useMemo(() => new Map(chapters.map((c) => [c.id, c])), [chapters]);
+  const topicsById = useMemo(() => new Map(topics.map((tp) => [tp.id, tp])), [topics]);
+
+  const fetchPage = useCallback(
+    async (cursorIn?: string) => {
+      const base = {
+        ...(status ? { status } : {}),
+        ...(search ? { search } : {}),
+        ...(language ? { language } : {}),
+        ...(contributorUid ? { contributorUid } : {}),
+        ...(curriculumId ? { curriculumId } : {}),
+        ...(chapterId ? { chapterId } : {}),
+        ...(topicId ? { topicId } : {}),
+        ...(cursorIn ? { cursor: cursorIn } : {}),
+        limit: 50,
+      };
+      const results = await Promise.all(
+        types.map((tp) => listContentRevisions({ ...base, ...(tp ? { type: tp } : {}) })),
+      );
+      const merged = results
+        .flatMap((r) => r.items)
+        .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
+      const nextCursor = results.map((r) => r.nextCursor ?? null).find(Boolean) ?? null;
+      return { merged, nextCursor };
+    },
+    [types, status, search, language, contributorUid, curriculumId, chapterId, topicId],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const { merged, nextCursor } = await fetchPage();
+        if (!cancelled) {
+          setItems(merged);
+          setCursor(nextCursor);
+          setError(null);
+        }
+      } catch (caught) {
+        if (!cancelled) setError(errorText(caught, tc("loadError")));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -81,7 +176,24 @@ export function ContentLibrary({ type, onEdit }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [type, status, search, tc, reloadKey]);
+  }, [fetchPage, reloadKey, tc]);
+
+  async function loadMore() {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const { merged, nextCursor } = await fetchPage(cursor);
+      setItems((prev) => {
+        const seen = new Set(prev.map((i) => i.id));
+        return [...prev, ...merged.filter((i) => !seen.has(i.id))];
+      });
+      setCursor(nextCursor);
+    } catch (caught) {
+      setError(errorText(caught, tc("loadError")));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function openPreview(revision: ContentRevision) {
     setError(null);
@@ -100,8 +212,8 @@ export function ContentLibrary({ type, onEdit }: Props) {
           setPreviewUrl(url);
         }
       }
-    } catch {
-      setError(tc("loadError"));
+    } catch (caught) {
+      setError(errorText(caught, tc("loadError")));
     }
   }
 
@@ -111,122 +223,203 @@ export function ContentLibrary({ type, onEdit }: Props) {
     try {
       await fn();
       setNotice(done);
+      setConfirmingId(null);
       setReloadKey((k) => k + 1);
-    } catch {
-      setError(tc("loadError"));
+    } catch (caught) {
+      setError(errorText(caught, tc("loadError")));
     }
+  }
+
+  const contributorOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const item of items) {
+      if (item.contributorUid && !seen.has(item.contributorUid)) {
+        seen.set(item.contributorUid, authorNames.get(item.contributorUid) ?? item.contributorUid.slice(0, 8));
+      }
+    }
+    return [...seen.entries()];
+  }, [items, authorNames]);
+
+  const visibleItems = kind
+    ? items.filter((i) => i.resourceKind === kind)
+    : items;
+
+  function breadcrumb(item: ContentRevision): string {
+    const parts: string[] = [];
+    const curr = item.curriculumId ? curriculaById.get(item.curriculumId) : undefined;
+    if (curr) parts.push(`${curr.titleEn ?? curr.id} · Class ${curr.grade ?? "—"}`);
+    else if (item.curriculumId) parts.push(item.curriculumId);
+    const chap = item.chapterId ? chaptersById.get(item.chapterId) : undefined;
+    if (chap) parts.push(chap.titleEn ?? chap.id);
+    const top = item.topicId ? topicsById.get(item.topicId) : undefined;
+    if (top) parts.push(top.titleEn ?? top.id);
+    return parts.join(" · ");
   }
 
   return (
     <div className="space-y-4">
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
+
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-semibold text-ink-soft">
-          {tc("status")}
+        <FilterLabel label={tc("curriculum")}>
           <select
-            className="ml-2 min-h-11 rounded-lg border border-border bg-surface px-2 text-sm font-bold text-ink"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            className={adminSelectClass}
+            value={curriculumId}
+            onChange={(e) => { setCurriculumId(e.target.value); setChapterId(null); setTopicId(null); }}
           >
-            <option value="">{tc("allStatuses")}</option>
-            {STATUS_FILTERS.filter(Boolean).map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
+            <option value="">{tc("selectCurriculum")}</option>
+            {curricula.map((c) => (
+              <option key={c.id} value={c.id}>{c.titleEn ?? c.id} (Class {c.grade ?? "—"})</option>
             ))}
           </select>
-        </label>
-        <label className="text-sm font-semibold text-ink-soft">
-          {tc("search")}
-          <input
-            className="ml-2 min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-ink"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          onClick={() => setReloadKey((k) => k + 1)}
-        >
+        </FilterLabel>
+        <FilterLabel label={tc("chapter")}>
+          <select
+            className={adminSelectClass}
+            value={chapterId ?? ""}
+            disabled={!curriculumId}
+            onChange={(e) => { setChapterId(e.target.value || null); setTopicId(null); }}
+          >
+            <option value="">{tc("noChapter")}</option>
+            {chapters.filter((c) => c.curriculumId === curriculumId).map((c) => (
+              <option key={c.id} value={c.id}>{c.chapterNumber ?? ""}. {c.titleEn ?? c.id}</option>
+            ))}
+          </select>
+        </FilterLabel>
+        <FilterLabel label={tc("topic")}>
+          <select
+            className={adminSelectClass}
+            value={topicId ?? ""}
+            disabled={!chapterId}
+            onChange={(e) => setTopicId(e.target.value || null)}
+          >
+            <option value="">{tc("noTopic")}</option>
+            {topics.filter((tp) => tp.chapterId === chapterId).map((tp) => (
+              <option key={tp.id} value={tp.id}>{tp.order ?? ""}. {tp.titleEn ?? tp.id}</option>
+            ))}
+          </select>
+        </FilterLabel>
+        <FilterLabel label={tc("status")}>
+          <select className={adminSelectClass} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">{tc("allStatuses")}</option>
+            {STATUS_FILTERS.filter(Boolean).map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </FilterLabel>
+        <FilterLabel label={t("author")}>
+          <select className={adminSelectClass} value={contributorUid} onChange={(e) => setContributorUid(e.target.value)}>
+            <option value="">{t("allContributors")}</option>
+            {contributorOptions.map(([uid, label]) => (
+              <option key={uid} value={uid}>{label}</option>
+            ))}
+          </select>
+        </FilterLabel>
+        <FilterLabel label={t("allLanguages")}>
+          <select className={adminSelectClass} value={language} onChange={(e) => setLanguage(e.target.value)}>
+            <option value="">{t("allLanguages")}</option>
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="mr">मराठी</option>
+            <option value="gu">ગુજરાતી</option>
+          </select>
+        </FilterLabel>
+        <FilterLabel label={t("kind")}>
+          <select className={adminSelectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">{t("allKinds")}</option>
+            {RESOURCE_KINDS.map((k) => (
+              <option key={k} value={k}>{k}</option>
+            ))}
+          </select>
+        </FilterLabel>
+        <FilterLabel label={tc("search")}>
+          <input className={adminInputClass} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </FilterLabel>
+        <Button type="button" variant="secondary" size="md" onClick={() => setReloadKey((k) => k + 1)}>
           {tc("retry")}
         </Button>
       </div>
 
       {loading ? (
-        <div
-          aria-busy="true"
-          role="status"
-          className="h-36 animate-pulse rounded-2xl bg-surface-muted"
-        />
-      ) : items.length === 0 ? (
+        <div aria-busy="true" role="status" className="h-36 animate-pulse rounded-2xl bg-surface-muted" />
+      ) : visibleItems.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold text-ink">{item.titleEn}</span>
-                <span className="block text-xs tabular-nums text-muted">
-                  r{item.revisionNumber} · {item.type} ·{" "}
-                  {typeof item.updatedAt === "string" ? item.updatedAt.slice(0, 10) : "—"}
+        <>
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+            {visibleItems.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-ink">{item.titleEn}</span>
+                  <span className="block truncate text-xs text-muted">{breadcrumb(item)}</span>
+                  <span className="block text-xs tabular-nums text-muted">
+                    {t("author")}: {authorNames.get(item.contributorUid) ?? item.contributorUid?.slice(0, 8) ?? "—"} · r{item.revisionNumber} · {item.type}
+                    {typeof item.resourceKind === "string" ? ` · ${item.resourceKind}` : ""} ·{" "}
+                    {typeof item.updatedAt === "string" ? item.updatedAt.slice(0, 10) : "—"}
+                  </span>
+                  {typeof item.reviewComment === "string" && item.reviewComment ? (
+                    <span className="mt-1 block text-xs text-warning">{item.reviewComment}</span>
+                  ) : null}
                 </span>
-                {typeof item.reviewComment === "string" && item.reviewComment ? (
-                  <span className="mt-1 block text-xs text-warning">{item.reviewComment}</span>
-                ) : null}
-              </span>
-              <StatusBadge status={item.status} />
-              <span className="flex flex-wrap gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void openPreview(item)}
-                >
-                  {t("preview")}
-                </Button>
-                {(item.status === "draft" || item.status === "changes_requested") && onEdit ? (
-                  <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(item)}>
-                    {t("edit")}
+                <StatusBadge status={item.status} />
+                <span className="flex flex-wrap items-center gap-1">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void openPreview(item)}>
+                    {t("preview")}
                   </Button>
-                ) : null}
-                {item.status === "draft" || item.status === "changes_requested" ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      void act(item.id, () => submitContentForReview(item.id), t("submitted"))
-                    }
-                  >
-                    {t("submit")}
-                  </Button>
-                ) : null}
-                {item.status !== "published" && item.status !== "archived" ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      void act(item.id, () => archiveContentRevision(item.id), t("archived"))
-                    }
-                  >
-                    {t("archive")}
-                  </Button>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
+                  {(item.status === "draft" || item.status === "changes_requested") && onEdit ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(item)}>
+                      {t("edit")}
+                    </Button>
+                  ) : null}
+                  {(item.status === "draft" || item.status === "changes_requested") && onDuplicate ? (
+                    <Button type="button" variant="ghost" size="sm" disabled={item.type !== "question"} onClick={() => onDuplicate(item)}>
+                      {t("duplicate")}
+                    </Button>
+                  ) : null}
+                  {onAddToQuestionSet && item.type === "question" && (item.status === "approved" || item.status === "published") ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => onAddToQuestionSet(item)}>
+                      {t("addToSet")}
+                    </Button>
+                  ) : null}
+                  {item.status === "draft" || item.status === "changes_requested" ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void act(item.id, () => submitContentForReview(item.id), t("submitted"))}
+                    >
+                      {t("submit")}
+                    </Button>
+                  ) : null}
+                  {item.status !== "published" && item.status !== "archived" ? (
+                    confirmingId === item.id ? (
+                      <ConfirmInline
+                        prompt={t("confirmArchive")}
+                        confirmLabel={t("archive")}
+                        onConfirm={() => void act(item.id, () => archiveContentRevision(item.id), t("archived"))}
+                        onCancel={() => setConfirmingId(null)}
+                      />
+                    ) : (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingId(item.id)}>
+                        {t("archive")}
+                      </Button>
+                    )
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {cursor ? (
+            <Button type="button" variant="secondary" size="md" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? tc("loading") : t("loadMore")}
+            </Button>
+          ) : null}
+        </>
       )}
 
       {preview ? (
-        <section
-          aria-labelledby="cms-preview-title"
-          className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4"
-        >
+        <section aria-labelledby="cms-preview-title" className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="cms-preview-title" className="font-display text-base font-extrabold text-ink">
               {preview.titleEn}
@@ -234,7 +427,7 @@ export function ContentLibrary({ type, onEdit }: Props) {
             <StatusBadge status={preview.status} />
           </div>
           <p className="text-xs font-semibold text-muted">
-            {preview.type} · revision {preview.revisionNumber} · {String(preview.contentId)}
+            {breadcrumb(preview)} · {preview.type} · revision {preview.revisionNumber}
           </p>
           {typeof preview.descriptionEn === "string" && preview.descriptionEn ? (
             <p className="text-sm leading-6 text-ink-soft">{preview.descriptionEn}</p>
@@ -253,46 +446,32 @@ export function ContentLibrary({ type, onEdit }: Props) {
           ) : null}
           {previewUrl ? (
             preview.type === "video" ? (
-              <video
-                controls
-                preload="metadata"
-                src={previewUrl}
-                className="max-h-80 w-full rounded-xl bg-black"
-              />
+              <video controls preload="metadata" src={previewUrl} className="max-h-80 w-full rounded-xl bg-black" />
             ) : (
               <p className="text-sm">
-                <a
-                  className="font-bold text-brand-strong hover:underline"
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
+                <a className="font-bold text-brand-strong hover:underline" href={previewUrl} target="_blank" rel="noreferrer noopener">
                   {t("openFile")}
                 </a>
               </p>
             )
           ) : null}
-          {Array.isArray(preview.blocks)
-            ? (preview.blocks as { type: string; text?: string }[]).map((block, i) =>
-                block.type === "heading" ? (
-                  <h4 key={i} className="font-display text-base font-bold text-ink">
-                    {block.text}
-                  </h4>
-                ) : (
-                  <p key={i} className="whitespace-pre-wrap text-sm leading-6 text-ink-soft">
-                    {block.text}
-                  </p>
-                ),
-              )
-            : null}
+          {preview.type === "question" ? (
+            <div className="space-y-2 text-sm leading-6 text-ink-soft">
+              <p className="font-semibold text-ink">{String(preview.statementEn ?? "")}</p>
+              {Array.isArray(preview.options) && preview.options.length > 0 ? (
+                <ul className="list-disc pl-5">
+                  {(preview.options as { id?: unknown; labelEn?: unknown }[]).map((o, i) => (
+                    <li key={i}>{String(o.labelEn ?? "")}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+          <LessonBlocks blocks={preview.blocks} />
           {previewKey ? (
             <div className="rounded-xl border border-border bg-surface-muted/50 px-3 py-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                {t("answerKey")}
-              </p>
-              <pre className="mt-1 overflow-x-auto text-xs text-ink">
-                {JSON.stringify(previewKey, null, 2)}
-              </pre>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">{t("answerKey")}</p>
+              <pre className="mt-1 overflow-x-auto text-xs text-ink">{JSON.stringify(previewKey, null, 2)}</pre>
             </div>
           ) : null}
           {history.length > 1 ? (
@@ -308,4 +487,3 @@ export function ContentLibrary({ type, onEdit }: Props) {
     </div>
   );
 }
-

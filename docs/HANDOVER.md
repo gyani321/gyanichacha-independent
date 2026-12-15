@@ -1,6 +1,48 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-14 (Phase 5J.3 complete: accordion Explorer redesign + missing-records root-cause fix; see `docs/PHASE_05J3_REPORT.md`)
+**Last updated:** 2026-12-15 (Phase 5J.5 complete: simplified auth, auto-provisioning, 2-step catalogue onboarding; see `docs/PHASE_05J5_REPORT.md`)
+
+## Phase 5J.5 status (2026-12-15) — complete; signup is now one checkbox + verify
+
+Register = name/email/password (show/hide) + single adult-confirmation
+checkbox (no eligibility cards, no confirm-password, no remember-me);
+login has no eligibility gate. Verification-send failures are surfaced
+(was fire-and-forget). Verified adult learners **auto-provision** via the
+trusted callable (server requires `adultConfirmed`, idempotent/type-locked,
+claim-converging; contributor-purpose signups excluded so approval still
+works), landing in onboarding without any account-type step. Cloud users
+without staging membership see "Your account is verified. Access is awaiting
+approval." Onboarding is **2 steps** (board/class + stream only when the
+Firestore catalogue configures it, then languages; no defaults, no program
+step) driven by the new bounded `getOnboardingCatalogue` callable
+(allowlist 81) with backend association validation, completing straight to
+`/dashboard`. Parent self-service signup UI is deferred; all consent
+records/state machine/rules/synthetic fixture retained (existing parent
+accounts unaffected). **Verified:** lint/typecheck ✓ · unit **180/180** ·
+Firebase targeted **26/26** · build ✓ · drives onboarding 7/7, auth 15/15,
+parent 10/10. No cloud writes/deploys/commits. Docs:
+`SIMPLIFIED_AUTH_ARCHITECTURE.md`, `STUDENT_REGISTRATION_GUIDE.md`,
+`FUTURE_PARENT_EMAIL_REPORTING.md` (assessed only).
+
+## Phase 5J.4 status (2026-12-15) — complete; admin reorganized around daily work
+
+Sidebar regrouped to WORKSPACE (Overview/Curriculum/Content Studio/Question Bank),
+MANAGEMENT (Contributors/Review & Publish/Users & Access), TOOLS (Import & Export/
+Activity Logs/Settings); legacy routes preserved as presets. Content Studio unifies
+videos/lessons/notes/resources/questions with shared filters + pagination;
+ContentForm gained edit hydration, preset context, block editor + preview, unsaved
+protection, Spark upload gating. Explorer topics expand into learning content with
+preset Add/Edit. Question Bank tabs (duplicate drafts, add-to-set, ordered sets);
+Review & Publish unified with preflight + history. Contributor scopes are now a
+structured picker (no free-text). New Super-Admin tester callables
+(`list/grant/revokeCloudTester`, allowlist 80) power Users & Access — grant needs
+explicit adult confirmation + verified identity; membership grants no role.
+Overview is actionable (quick actions, pending queues, topics-without-resources
+from bounded server scan, alerts). **Verified:** lint/typecheck ✓ · unit **177/177** ·
+Firebase targeted **35/35** · build ✓ · browser evidence across split drives
+(explorer 21/21; j4 surfaces incl. tester grant/revoke 12/12 targeted run).
+No cloud writes/deploys/commits. Next: Phase 5J.5 simplified auth (see
+`docs/AUTH_AND_ONBOARDING_AUDIT.md`).
 
 ## Phase 5J.3 status (2026-12-14) — complete; records created in cloud are now visible
 

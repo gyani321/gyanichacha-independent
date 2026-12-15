@@ -150,7 +150,7 @@ describe("personalized dashboard authorization", () => {
 
   test("provisioned but incomplete onboarding redirects to onboarding state", async () => {
     adultUser = await registerAndVerify(adultEmail);
-    await call(adultUser, "requestAccountProvisioning", { accountType: "adult-learner" });
+    await call(adultUser, "requestAccountProvisioning", { accountType: "adult-learner", adultConfirmed: true });
     const res = await call(adultUser, "getPersonalizedDashboard", {});
     expect(resultData(res)).toMatchObject({ status: "onboarding-incomplete" });
   }, 120_000);
@@ -184,7 +184,7 @@ describe("personalized dashboard authorization", () => {
 
   test("guardian consent gates dashboard access across the lifecycle", async () => {
     parentUser = await registerAndVerify(parentEmail);
-    await call(parentUser, "requestAccountProvisioning", { accountType: "parent" });
+    await call(parentUser, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
 
     const noLearner = await call(parentUser, "getPersonalizedDashboard", {});
     expect(resultData(noLearner)).toMatchObject({ status: "learner-required" });
@@ -222,7 +222,7 @@ describe("personalized dashboard authorization", () => {
 
     // Cross-parent isolation
     const other = await registerAndVerify(parent2Email);
-    await call(other, "requestAccountProvisioning", { accountType: "parent" });
+    await call(other, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
     const cross = await call(other, "getPersonalizedDashboard", { learnerId });
     expect(resultData(cross)).toMatchObject({ status: "forbidden" });
     await signInWithEmailAndPassword(auth, parentEmail, password);

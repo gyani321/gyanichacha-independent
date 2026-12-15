@@ -31,8 +31,35 @@ export interface OnboardingState {
   readonly effectiveAccess?: boolean;
 }
 
+/** Phase 5J.5 Firestore catalogue projection (trusted bounded callable). */
+export interface OnboardingCatalogue {
+  readonly boards: readonly {
+    readonly id: string;
+    readonly code: string;
+    readonly nameEn: string | null;
+    readonly nameHi: string | null;
+    readonly shortName: string | null;
+  }[];
+  readonly gradeConfigs: readonly {
+    readonly id: string;
+    readonly boardId: string;
+    readonly grade: number;
+    readonly streamIds: readonly string[];
+  }[];
+  readonly streams: readonly {
+    readonly id: string;
+    readonly code: string;
+    readonly nameEn: string | null;
+    readonly nameHi: string | null;
+  }[];
+}
+
 async function call<TArgs, TResult>(name: string, args: TArgs): Promise<TResult> {
   return callBackend<TArgs, TResult>(name, args);
+}
+
+export async function getOnboardingCatalogue(): Promise<OnboardingCatalogue> {
+  return call("getOnboardingCatalogue", {});
 }
 
 export async function getOnboardingState(learnerId?: string): Promise<OnboardingState> {

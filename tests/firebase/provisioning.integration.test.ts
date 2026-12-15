@@ -127,7 +127,7 @@ afterAll(async () => {
 
 describe("account provisioning callables", () => {
   test("unauthenticated requests are rejected", async () => {
-    const res = await call(null, "requestAccountProvisioning", { accountType: "parent" });
+    const res = await call(null, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
     expect(res.status).toBe(401);
     expect(errorStatus(res)).toMatch(/UNAUTHENTICATED/);
   });
@@ -140,6 +140,7 @@ describe("account provisioning callables", () => {
     );
     const res = await call(credential.user, "requestAccountProvisioning", {
       accountType: "parent",
+      adultConfirmed: true,
     });
     expect(res.status).toBe(400);
     expect(errorStatus(res)).toMatch(/FAILED_PRECONDITION/);
@@ -150,12 +151,14 @@ describe("account provisioning callables", () => {
     parentUser = await registerAndVerify(parentEmail);
     const first = await call(parentUser, "requestAccountProvisioning", {
       accountType: "parent",
+      adultConfirmed: true,
     });
     expect(first.status).toBe(200);
     expect(resultData(first)).toMatchObject({ provisioned: true, role: "parent" });
 
     const second = await call(parentUser, "requestAccountProvisioning", {
       accountType: "adult-learner",
+      adultConfirmed: true,
     });
     expect(second.status).toBe(200);
     expect(resultData(second)).toMatchObject({
@@ -174,10 +177,21 @@ describe("account provisioning callables", () => {
     expect(errorStatus(res)).toMatch(/INVALID_ARGUMENT/);
   });
 
+  test("new adult provisioning without adult confirmation is rejected (5J.5)", async () => {
+    const unconfirmed = await registerAndVerify(`unconfirmed.${stamp}@example.com`);
+    const res = await call(unconfirmed, "requestAccountProvisioning", {
+      accountType: "adult-learner",
+    });
+    expect(res.status).toBe(400);
+    expect(errorStatus(res)).toMatch(/INVALID_ARGUMENT/);
+    await unconfirmed.delete();
+  });
+
   test("adult learner provisioning works for a verified adult", async () => {
     const adult = await registerAndVerify(adultEmail);
     const provisioned = await call(adult, "requestAccountProvisioning", {
       accountType: "adult-learner",
+      adultConfirmed: true,
     });
     expect(resultData(provisioned)).toMatchObject({ provisioned: true, role: "student" });
 
@@ -235,7 +249,7 @@ describe("account provisioning callables", () => {
 
     // A second parent sees none of the first parent's learners.
     const otherParent = await registerAndVerify(parent2Email);
-    await call(otherParent, "requestAccountProvisioning", { accountType: "parent" });
+    await call(otherParent, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
     const otherDashboard = await call(otherParent, "getGuardianDashboard", {});
     const otherLearners = resultData(otherDashboard).learners as Record<string, unknown>[];
     expect(otherLearners.some((l) => l.learnerId === learnerId)).toBe(false);

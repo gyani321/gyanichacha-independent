@@ -1,5 +1,11 @@
 # Authentication (Phase 4B.2)
 
+> **Phase 5J.5 update (2026-12-15):** registration/login/onboarding were simplified —
+> see `docs/SIMPLIFIED_AUTH_ARCHITECTURE.md` and `docs/PHASE_05J5_REPORT.md`. The
+> eligibility gate, confirm-password, account-type provisioning step, and 5-step wizard
+> described below are superseded (single adult checkbox, automatic provisioning,
+> 2-step catalogue onboarding). Kept as historical record.
+
 **Status:** Implemented and emulator-verified (2026-12-11). Email/password + Google sign-in,
 email verification, password reset, logout, session persistence, bilingual UI (EN/HI).
 **Cloud account creation is unavailable through the app** until the owner explicitly approves

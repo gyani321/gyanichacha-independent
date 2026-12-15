@@ -1,10 +1,14 @@
 import type { IconName } from "@/components/ui/icons";
 
 /**
- * Admin navigation model (Phase 5C–5I groups). Visibility derives from the
- * server permission matrix (`getAdminContext`); presentation only — every
- * destination enforces authorization server-side. All listed modules are
- * implemented; nothing non-functional is shown.
+ * Admin navigation model (Phase 5J.4 regroup). Three task-oriented groups:
+ * WORKSPACE (daily work), MANAGEMENT (people + quality gates), TOOLS.
+ * Visibility derives from the server permission matrix (`getAdminContext`);
+ * presentation only — every destination enforces authorization server-side.
+ * Legacy routes (/admin/boards, /videos, /notes, /questions,
+ * /question-sets, /review, /publishing, /users, /classes, …) remain
+ * functional for compatibility; the sidebar only links the unified homes.
+ * Educational Boards stays reachable from the Curriculum page header.
  */
 export interface AdminNavItem {
   readonly key: string;
@@ -20,63 +24,32 @@ export interface AdminNavGroup {
 
 export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
-    key: "overview",
+    key: "workspace",
     items: [
       { key: "overview", href: "/admin", icon: "dashboard", requiredPermission: "admin.overview" },
-    ],
-  },
-  {
-    // Phase 5J.2: academic management collapses to Boards + the unified
-    // Curriculum Explorer. Legacy routes (/admin/classes, /streams,
-    // /subjects, /curriculum, /chapters, /topics) stay functional for
-    // compatibility and deep links; they are simply no longer navigated to.
-    key: "academic",
-    items: [
-      { key: "boards", href: "/admin/boards", icon: "globe", requiredPermission: "content.read" },
       {
-        key: "curriculumExplorer",
+        key: "curriculum",
         href: "/admin/curriculum-explorer",
         icon: "notebook",
         requiredPermission: "content.read",
       },
-    ],
-  },
-  {
-    key: "content",
-    items: [
-      { key: "videos", href: "/admin/videos", icon: "video", requiredPermission: "content.read" },
-      { key: "notes", href: "/admin/notes", icon: "notebook", requiredPermission: "content.read" },
       {
-        key: "questions",
-        href: "/admin/questions",
+        key: "contentStudio",
+        href: "/admin/content-studio",
+        icon: "sparkles",
+        requiredPermission: "content.read",
+      },
+      {
+        key: "questionBank",
+        href: "/admin/question-bank",
         icon: "quiz",
         requiredPermission: "content.read",
       },
-      {
-        key: "questionSets",
-        href: "/admin/question-sets",
-        icon: "check",
-        requiredPermission: "content.read",
-      },
     ],
   },
   {
-    key: "workflow",
+    key: "management",
     items: [
-      { key: "review", href: "/admin/review", icon: "check", requiredPermission: "content.review" },
-      {
-        key: "publishing",
-        href: "/admin/publishing",
-        icon: "sparkles",
-        requiredPermission: "content.publish",
-      },
-      { key: "import", href: "/admin/import", icon: "layers", requiredPermission: "content.write" },
-    ],
-  },
-  {
-    key: "users",
-    items: [
-      { key: "users", href: "/admin/users", icon: "parents", requiredPermission: "users.read" },
       {
         key: "contributors",
         href: "/admin/contributors",
@@ -84,10 +57,39 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
         requiredPermission: "admin.bootstrap",
       },
       {
+        key: "reviewPublish",
+        href: "/admin/review-publish",
+        icon: "check",
+        requiredPermission: "content.read",
+      },
+      {
+        key: "usersAccess",
+        href: "/admin/users-access",
+        icon: "parents",
+        requiredPermission: "users.read",
+      },
+    ],
+  },
+  {
+    key: "tools",
+    items: [
+      {
+        key: "importExport",
+        href: "/admin/import",
+        icon: "layers",
+        requiredPermission: "content.write",
+      },
+      {
         key: "auditLogs",
         href: "/admin/audit-logs",
         icon: "clock",
         requiredPermission: "audit.read",
+      },
+      {
+        key: "settings",
+        href: "/admin/settings",
+        icon: "settings",
+        requiredPermission: "admin.access",
       },
     ],
   },

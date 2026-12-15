@@ -8,7 +8,6 @@ import { Icon } from "@/components/ui/icons";
 import { AuthErrorAlert } from "@/components/auth/auth-ui";
 import {
   listCurricula,
-  listSubjects,
   type CurriculumRecord,
 } from "@/services/accounts/curriculum-service";
 import {
@@ -18,6 +17,9 @@ import {
   type TopicRecord,
 } from "@/services/cms/cms-service";
 import { startCmsUpload, type UploadHandle } from "@/services/cms/upload-service";
+import { collectPages } from "@/components/admin/curriculum-explorer-utils";
+import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,6 +27,97 @@ import { cn } from "@/lib/utils";
  * selectors, resumable upload field, workflow status badge, notifications.
  * All authorization remains server-side; these controls only collect input.
  */
+
+export interface LessonBlockData {
+  readonly type: string;
+  readonly text?: string;
+  readonly level?: number;
+  readonly items?: readonly string[];
+  readonly rows?: readonly (readonly string[])[];
+  readonly href?: string;
+}
+
+/**
+ * Safe student-style rendering of structured lesson blocks (Phase 5J.4).
+ * Blocks are plain validated data rendered as React text — never HTML —
+ * so no sanitizer is needed and no script/HTML injection is possible.
+ * Links render only for http(s) hrefs (also enforced server-side).
+ */
+export function LessonBlocks({ blocks }: { blocks: unknown }) {
+  if (!Array.isArray(blocks)) return null;
+  return (
+    <div className="space-y-3">
+      {blocks.map((raw, i) => {
+        const block = raw as LessonBlockData;
+        if (!block || typeof block !== "object") return null;
+        switch (block.type) {
+          case "heading":
+            return block.level === 3 ? (
+              <h5 key={i} className="font-display text-base font-bold text-ink">{block.text}</h5>
+            ) : (
+              <h4 key={i} className="font-display text-lg font-extrabold text-ink">{block.text}</h4>
+            );
+          case "quote":
+            return (
+              <blockquote key={i} className="border-l-4 border-brand/40 pl-3 text-sm leading-6 text-ink-soft italic">
+                {block.text}
+              </blockquote>
+            );
+          case "code":
+            return (
+              <pre key={i} className="overflow-x-auto rounded-xl bg-surface-muted px-3 py-2 font-mono text-xs leading-5 text-ink">
+                {block.text}
+              </pre>
+            );
+          case "math":
+            return (
+              <p key={i} className="text-center font-mono text-base font-semibold text-ink">
+                {block.text}
+              </p>
+            );
+          case "list":
+            return (
+              <ul key={i} className="list-disc space-y-1 pl-5 text-sm leading-6 text-ink-soft">
+                {(block.items ?? []).map((item, j) => (
+                  <li key={j}>{item}</li>
+                ))}
+              </ul>
+            );
+          case "table":
+            return (
+              <div key={i} className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    {(block.rows ?? []).map((row, r) => (
+                      <tr key={r} className="border-b border-border">
+                        {row.map((cell, c) => (
+                          <td key={c} className="px-2 py-1.5 text-ink-soft">{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          case "link":
+            return block.href && /^https?:\/\//i.test(block.href) ? (
+              <p key={i} className="text-sm">
+                <a className="font-bold text-brand-strong hover:underline" href={block.href} target="_blank" rel="noreferrer noopener">
+                  {block.text || block.href}
+                </a>
+              </p>
+            ) : null;
+          default:
+            return block.text ? (
+              <p key={i} className="whitespace-pre-wrap text-sm leading-6 text-ink-soft">
+                {block.text}
+              </p>
+            ) : null;
+        }
+      })}
+    </div>
+  );
+}
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {
   const variant =
@@ -56,18 +149,22 @@ export function CurriculumCascade(props: CascadeProps) {
   const [chapters, setChapters] = useState<readonly ChapterRecord[]>([]);
   const [topics, setTopics] = useState<readonly TopicRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [curr, subjects] = await Promise.all([
-          listCurricula({ limit: 50 }),
-          listSubjects({ limit: 50 }).catch(() => ({ items: [] as never[] })),
-        ]);
-        if (cancelled) return;
-        void subjects;
-        setCurricula(curr.curricula ?? []);
+        const curr = await collectPages((cursor) =>
+          listCurricula({ limit: 50, ...(cursor ? { cursor } : {}) }).then((r) => ({
+            items: r.curricula,
+            nextCursor: r.nextCursor,
+          })),
+        );
+        if (!cancelled) {
+          setCurricula(curr);
+          setError(null);
+        }
       } catch {
         if (!cancelled) setError(t("loadError"));
       }
@@ -75,7 +172,7 @@ export function CurriculumCascade(props: CascadeProps) {
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [t, reloadKey]);
 
   useEffect(() => {
     if (!props.curriculumId) {
@@ -84,8 +181,10 @@ export function CurriculumCascade(props: CascadeProps) {
     let cancelled = false;
     (async () => {
       try {
-        const result = await listChapters({ curriculumId: props.curriculumId, limit: 50 });
-        if (!cancelled) setChapters(result.items);
+        const items = await collectPages((cursor) =>
+          listChapters({ curriculumId: props.curriculumId, limit: 50, ...(cursor ? { cursor } : {}) }),
+        );
+        if (!cancelled) setChapters(items);
       } catch {
         if (!cancelled) setError(t("loadError"));
       }
@@ -93,7 +192,7 @@ export function CurriculumCascade(props: CascadeProps) {
     return () => {
       cancelled = true;
     };
-  }, [props.curriculumId, t]);
+  }, [props.curriculumId, t, reloadKey]);
 
   useEffect(() => {
     const chapterId = props.chapterId;
@@ -103,8 +202,10 @@ export function CurriculumCascade(props: CascadeProps) {
     let cancelled = false;
     (async () => {
       try {
-        const result = await listTopics({ chapterId, limit: 50 });
-        if (!cancelled) setTopics(result.items);
+        const items = await collectPages((cursor) =>
+          listTopics({ chapterId, limit: 50, ...(cursor ? { cursor } : {}) }),
+        );
+        if (!cancelled) setTopics(items);
       } catch {
         if (!cancelled) setError(t("loadError"));
       }
@@ -112,13 +213,18 @@ export function CurriculumCascade(props: CascadeProps) {
     return () => {
       cancelled = true;
     };
-  }, [props.chapterId, t]);
+  }, [props.chapterId, t, reloadKey]);
 
   const selectClass =
     "min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink";
   return (
     <div className="space-y-3">
       <AuthErrorAlert message={error} />
+      {error ? (
+        <Button type="button" variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+          {t("retry")}
+        </Button>
+      ) : null}
       <label className="block text-sm font-semibold text-ink-soft">
         {t("curriculum")}
         <select
@@ -191,6 +297,7 @@ interface UploadFieldProps {
 
 export function UploadField({ label, accept, onUploaded, disabled }: UploadFieldProps) {
   const t = useTranslations("auth.cms.common");
+  const storageAvailable = getFirebaseCapabilities(getFirebaseEnvRecord()).storage;
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -222,6 +329,17 @@ export function UploadField({ label, accept, onUploaded, disabled }: UploadField
     },
     [onUploaded, t],
   );
+
+  if (!storageAvailable) {
+    return (
+      <div className="space-y-1">
+        <span className="text-sm font-semibold text-ink-soft">{label}</span>
+        <p role="note" className="rounded-lg bg-surface-muted px-3 py-2 text-xs leading-5 text-muted">
+          {t("uploadSparkNote")}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">

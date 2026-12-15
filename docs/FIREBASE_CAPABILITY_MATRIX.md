@@ -29,6 +29,8 @@ data). `dev:cloud` binds exclusively to `127.0.0.1` (verified).
 
 Cloud Spark flow (Phase 5J.1): signed-out → login/register → `verification-required` → `/verify-email` → verified → provisioning/onboarding/dashboard/admin/CMS **for authorized staging members** via the Next transport. Non-members (no active `stagingTesters/{uid}`) park at `/account` with `awaiting-backend-provisioning` — no role inference, no doomed provisioning flow. Storage-dependent operations stay denied with Blaze explanations.
 
+**Phase 5J.5 additions:** `getOnboardingCatalogue` (bounded boards/gradeConfigs/streams read, Spark allowlist 81) is available through the same transports for authorized members; adult auto-provisioning runs through the existing `requestAccountProvisioning` (now requiring `adultConfirmed` for new creations, claim-converging, contributor-excluded client-side). Non-members see the "verified — awaiting approval" account state and never reach provisioning, unchanged.
+
 ## Fail-closed unlock rules (Blaze later)
 
 `functions`/`storage` become true in cloud **only** when the corresponding `NEXT_PUBLIC_FIREBASE_*_DEPLOYED=true` env flag is set by the deploy runbook after verification. Emulator mode is the only automatic true. Wrong project, mixed emulator flags, or missing config throw configuration errors before any network call.

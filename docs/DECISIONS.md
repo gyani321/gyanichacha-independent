@@ -691,3 +691,30 @@ Environment labels derive from verified mode/transport; `dev:cloud` binds loopba
 keep identical server authorization (contributors gain nothing). CSV (not XLSX) structured
 import reuses the idempotent import job with strengthened dry-run validation. Legacy pages
 can be retired/redirected in a later approved cleanup.
+
+## ADR-040 — Simplified auth: one adult declaration, automatic provisioning, catalogue onboarding (Phase 5J.5)
+
+**Date:** 2026-12-15
+**Status:** Accepted (owner-directed)
+
+**Context:** The audit (`docs/AUTH_AND_ONBOARDING_AUDIT.md`) showed complexity concentrated
+in process, not Firebase Auth: a 3-way eligibility gate on register *and* login, a manual
+provisioning button step, a 5-step wizard with a decorative program step and hardcoded
+CBSE/Class-6 defaults, completion detouring to marketing previews, and fire-and-forget
+verification email. Contributor approval additionally refuses provisioned roles, so blanket
+auto-provisioning would break that flow.
+
+**Decision:** One adult-confirmation checkbox at signup, recorded server-side
+(`adultConfirmed` + `eligibility`) when provisioning requires it; intent-gated automatic
+adult-student provisioning on first verified sign-in (idempotent, type-locked,
+claim-converging to the stored role, contributor-purpose excluded via session hint).
+Onboarding becomes 2 steps driven by a bounded trusted catalogue callable
+(`getOnboardingCatalogue`), with backend board/grade/stream association validation when
+the catalogue is non-empty and the legacy config fallback when it is empty. Parent
+self-service signup UI is deferred while all consent records, the state machine, rules
+helpers, and the synthetic fixture stay intact for existing accounts.
+
+**Consequences:** No schema migration or rules change; new `users` fields are additive.
+Established accounts are untouched. Adult confirmation remains a declaration (not age
+proof) — Console/provider controls stay a launch requirement. Catalogue reads are bounded
+scans until indexed queries ship at deploy time.

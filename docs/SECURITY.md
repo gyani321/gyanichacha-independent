@@ -1,5 +1,14 @@
 # Security and Child Privacy
 
+**Phase 5J.5 note (2026-12-15):** signup adult confirmation is a single recorded
+self-declaration required server-side for new provisioning (`adultConfirmed` on the users
+document); it is not age/identity proof and does not stop direct Auth API sign-ups — such
+identities remain unprovisioned until staging membership + trusted provisioning, which is
+the intended fail-closed posture. Auto-provisioning is idempotent, type-locked, and
+claim-converging to the stored role; contributor-purpose accounts are excluded so approval
+can still run. Onboarding associations are re-validated server-side against the Firestore
+catalogue on every write. See `docs/SIMPLIFIED_AUTH_ARCHITECTURE.md`.
+
 **Status:** Security architecture and requirements. Phase 2 implements deny-by-default Firestore and
 Storage rules, an Admin SDK boundary, emulator safety guards and emulator-backed rules tests. No live
 Firebase project, deployed rule set, production function or production environment exists yet. This

@@ -59,33 +59,50 @@ export interface RegisterOptions {
   readonly displayName?: string;
 }
 
+export interface RegisterResult {
+  readonly user: User;
+  /** Phase 5J.5: false when the verification email could not be sent — the
+   * caller must surface this (verify page offers resend) instead of silently
+   * pretending the email was sent. */
+  readonly verificationSent: boolean;
+}
+
 /** Create an email/password account, stamp the optional display name, send verification. */
 export async function registerWithEmail(
   email: string,
   password: string,
   options: RegisterOptions = {},
-): Promise<User> {
+): Promise<RegisterResult> {
   assertAuthAvailable();
   const policy = validatePasswordPolicy(password);
   if (policy) {
     throw new AuthServiceError(policy);
   }
+  let credential;
   try {
     await applyPersistence(options.remember ?? true);
-    const credential = await createUserWithEmailAndPassword(
-      getFirebaseAuth(),
-      email.trim(),
-      password,
-    );
-    const displayName = options.displayName?.trim();
-    if (displayName) {
-      await updateProfile(credential.user, { displayName });
-    }
-    await sendEmailVerification(credential.user).catch(() => undefined);
-    return credential.user;
+    credential = await createUserWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
   } catch (error) {
     throw mapAuthError(error);
   }
+  const displayName = options.displayName?.trim();
+  if (displayName) {
+    try {
+      await updateProfile(credential.user, { displayName });
+    } catch {
+      // Display name is cosmetic; never fail registration for it.
+    }
+  }
+  // Phase 5J.5 fix: verification-send failures are surfaced to the caller
+  // (previously swallowed, leaving users waiting for an email that never
+  // arrived). The account exists either way; /verify-email can resend.
+  let verificationSent = true;
+  try {
+    await sendEmailVerification(credential.user);
+  } catch {
+    verificationSent = false;
+  }
+  return { user: credential.user, verificationSent };
 }
 
 export interface SignInOptions {

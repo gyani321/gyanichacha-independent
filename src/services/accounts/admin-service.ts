@@ -78,3 +78,39 @@ export async function listAdminAuditLogs(input: {
 }): Promise<{ entries: readonly AdminAuditEntry[]; nextCursor: string | null }> {
   return call("listAdminAuditLogs", input);
 }
+
+export interface CloudTesterRow {
+  readonly uid: string;
+  readonly email: string | null;
+  readonly emailVerified: boolean;
+  readonly disabled: boolean;
+  readonly provisioned: boolean;
+  readonly role: string | null;
+  readonly accountStatus: string | null;
+  readonly membership: {
+    readonly status: string | null;
+    readonly expiresAt: string | null;
+    readonly grantedByUid: string | null;
+    readonly activeNow: boolean;
+  } | null;
+}
+
+/** Super-admin only (server-enforced): Auth identities + provisioning + staging membership. */
+export async function listCloudTesters(): Promise<{
+  testers: readonly CloudTesterRow[];
+  truncated: boolean;
+}> {
+  return call("listCloudTesters", {});
+}
+
+export async function grantCloudTester(input: {
+  uid: string;
+  days: number;
+  adultConfirmed: true;
+}): Promise<{ uid: string; expiresAt: string }> {
+  return call("grantCloudTester", input);
+}
+
+export async function revokeCloudTester(uid: string): Promise<{ uid: string; revoked: boolean }> {
+  return call("revokeCloudTester", { uid });
+}

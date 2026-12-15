@@ -285,10 +285,15 @@ export async function listContentRevisions(input: {
   chapterId?: string;
   topicId?: string;
   contributorUid?: string;
+  language?: string;
+  cursor?: string;
   search?: string;
   limit?: number;
 }) {
-  return call<typeof input, { items: readonly ContentRevision[] }>("listContentRevisions", input);
+  return call<
+    typeof input,
+    { items: readonly ContentRevision[]; nextCursor?: string | null }
+  >("listContentRevisions", input);
 }
 
 export async function submitContentForReview(revisionId: string) {
@@ -416,7 +421,7 @@ export async function markNotificationRead(notificationId: string) {
 }
 
 export interface CmsOverview {
-  readonly counts: Record<string, number>;
+  readonly counts: Record<string, number | null>;
   readonly recentActivity: readonly {
     readonly id: string;
     readonly action: string | null;

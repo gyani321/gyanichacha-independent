@@ -37,6 +37,7 @@ export {
 } from "./modules/accounts/provisioning";
 export {
   completeOnboarding,
+  getOnboardingCatalogue,
   getOnboardingState,
   saveOnboardingProgress,
   updateAcademicPreferences,
@@ -48,6 +49,11 @@ export {
   listAdminAuditLogs,
   listAdminUsers,
 } from "./modules/admin/admin";
+export {
+  grantCloudTester,
+  listCloudTesters,
+  revokeCloudTester,
+} from "./modules/admin/testers";
 export {
   addSubjectToCurriculum,
   archiveBoard,

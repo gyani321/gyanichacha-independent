@@ -214,35 +214,35 @@ describe("permission-aware admin navigation", () => {
     for (const role of ["editor", "reviewer"] as const) {
       const keys = visibleAdminNavItems(permissionsForRoleLocal(role)).map((i) => i.key);
       expect(keys).not.toContain("overview");
-      expect(keys).not.toContain("users");
+      expect(keys).not.toContain("usersAccess");
       expect(keys).not.toContain("auditLogs");
-      expect(keys).toContain("boards");
-      expect(keys).toContain("curriculumExplorer");
+      expect(keys).toContain("curriculum");
+      expect(keys).toContain("contentStudio");
     }
   });
 
   test("admin (role) sees overview/users/audit and read-only curriculum items", () => {
     const keys = visibleAdminNavItems(permissionsForRoleLocal("admin")).map((i) => i.key);
     expect(keys).toContain("overview");
-    expect(keys).toContain("users");
+    expect(keys).toContain("usersAccess");
     expect(keys).toContain("auditLogs");
-    expect(keys).toContain("boards");
+    expect(keys).toContain("curriculum");
   });
 
   test("no permissions → no admin items are visible", () => {
     expect(visibleAdminNavItems([])).toHaveLength(0);
   });
 
-  test("publishing nav is super-admin only (content.publish)", () => {
+  test("contributor management stays super-admin only; import is editor-visible", () => {
     const superKeys = visibleAdminNavItems(permissionsForRoleLocal("super-admin")).map(
       (i) => i.key,
     );
     const editorKeys = visibleAdminNavItems(permissionsForRoleLocal("editor")).map((i) => i.key);
-    expect(superKeys).toContain("publishing");
+    expect(superKeys).toContain("reviewPublish");
     expect(superKeys).toContain("contributors");
-    expect(editorKeys).not.toContain("publishing");
-    expect(editorKeys).toContain("import");
+    expect(editorKeys).toContain("importExport");
     expect(editorKeys).not.toContain("contributors");
+    expect(editorKeys).not.toContain("usersAccess");
   });
 
   test("contributor role resolves to the contributor studio", () => {

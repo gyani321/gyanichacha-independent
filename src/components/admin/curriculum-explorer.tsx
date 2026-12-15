@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { Button } from "@/components/ui/button";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { AuthErrorAlert } from "@/components/auth/auth-ui";
 import { StatusBadge } from "@/components/cms/shared";
@@ -36,10 +36,13 @@ import {
   type StreamRecord,
   type SubjectRecord,
 } from "@/services/accounts/curriculum-service";
+import { ContentForm } from "@/components/cms/content-form";
 import {
   archiveChapter,
+  archiveContentRevision,
   archiveTopic,
   createChapter,
+  getContentRevision,
   createTopic,
   importContentRows,
   listChapters,
@@ -85,7 +88,7 @@ const inputClass =
   "min-h-11 w-full rounded-lg border border-border bg-surface px-2.5 text-sm font-semibold text-ink";
 const OPEN_STORAGE_KEY = "gyanichacha-explorer-open-v1";
 
-type NodeKind = "board" | "class" | "stream" | "subject" | "chapter" | "topic";
+type NodeKind = "board" | "class" | "stream" | "subject" | "chapter" | "topic" | "content";
 
 interface TreeNode {
   readonly key: string;
@@ -100,6 +103,7 @@ interface TreeNode {
   readonly chapterId?: string;
   readonly topicId?: string;
   readonly status?: string | null;
+  readonly contentType?: string;
   readonly hasChildren: boolean;
   readonly children: readonly TreeNode[];
 }
@@ -111,6 +115,7 @@ const KIND_ICON: Record<NodeKind, IconName> = {
   subject: "sparkles",
   chapter: "notebook",
   topic: "reading",
+  content: "notebook",
 };
 
 /** Ancestor keys for a node (board/class/stream derivable; subject adds itself). */
@@ -187,6 +192,7 @@ export function CurriculumExplorer({
 }) {
   const t = useTranslations("auth.explorer");
   const tc = useTranslations("auth.curriculum.common");
+  const ta = useTranslations("auth.admin");
   const router = useRouter();
   const pathname = usePathname();
 
@@ -398,8 +404,11 @@ export function CurriculumExplorer({
       if (node.kind === "chapter" && node.chapterId && !(node.chapterId in topicsByChapter)) {
         void loadTopics(node.chapterId);
       }
+      if (node.kind === "topic" && node.topicId && !(node.topicId in contentByTopic)) {
+        void loadTopicContent(node.topicId);
+      }
     },
-    [gradeConfigsByBoard, chaptersByCurriculum, topicsByChapter, loadBoardData, reloadChapters, loadTopics],
+    [gradeConfigsByBoard, chaptersByCurriculum, topicsByChapter, contentByTopic, loadBoardData, reloadChapters, loadTopics, loadTopicContent],
   );
 
   // Restored expansions (localStorage / deep link) must load their branch
@@ -463,6 +472,20 @@ export function CurriculumExplorer({
           } catch {
             branchRequested.current.delete(chapterId);
             if (!cancelled) setBranchError(chapterId, true);
+          }
+        } else if (key.startsWith("topic:")) {
+          const topicId = key.slice("topic:".length);
+          if (branchRequested.current.has(topicId)) continue;
+          branchRequested.current.add(topicId);
+          try {
+            const result = await listContentRevisions({ topicId, limit: 50 });
+            if (cancelled) {
+              branchRequested.current.delete(topicId);
+              return;
+            }
+            setContentByTopic((prev) => ({ ...prev, [topicId]: result.items }));
+          } catch {
+            branchRequested.current.delete(topicId);
           }
         }
       }
@@ -542,11 +565,86 @@ export function CurriculumExplorer({
       const chapters = chaptersByCurriculum[curriculum.id]
         ? sortChapters(chaptersForSubject(chaptersByCurriculum[curriculum.id]!, curriculum, subjectId))
         : null;
+      let loadedTopicCount = 0;
+      const chapterNodes: TreeNode[] = (chapters ?? []).map((chapter) => {
+        const topics = topicsByChapter[chapter.id];
+        if (topics) loadedTopicCount += topics.length;
+        const topicNodes: TreeNode[] = (topics ?? []).map((topic) => {
+          const content = contentByTopic[topic.id];
+          const contentChildren: TreeNode[] = (content ?? []).map((item) => ({
+            key: `content:${item.id}`,
+            kind: "content" as const,
+            label: item.titleEn ?? item.id,
+            sublabel: `${item.type} · r${item.revisionNumber}`,
+            boardId: curriculum.boardId ?? "",
+            grade: curriculum.grade ?? undefined,
+            streamId: curriculum.streamId,
+            curriculumId: curriculum.id,
+            subjectId,
+            chapterId: chapter.id,
+            topicId: topic.id,
+            status: item.status,
+            contentType: item.type,
+            hasChildren: false,
+            children: [],
+          }));
+          return {
+            key: `topic:${topic.id}`,
+            kind: "topic" as const,
+            label: `${topic.order ?? ""}. ${topic.titleEn ?? topic.id}`.trim(),
+            sublabel: content
+              ? t("topicContentSummary", {
+                  count: content.length,
+                  published: content.filter((c) => c.status === "published").length,
+                })
+              : undefined,
+            boardId: curriculum.boardId ?? "",
+            grade: curriculum.grade ?? undefined,
+            streamId: curriculum.streamId,
+            curriculumId: curriculum.id,
+            subjectId,
+            chapterId: chapter.id,
+            topicId: topic.id,
+            status: topic.status,
+            hasChildren: true,
+            children: contentChildren,
+          };
+        });
+        const chapterSublabel =
+          topics && topics.length > 0
+            ? t("topicCoverageSummary", {
+                topics: topics.length,
+                withContent: topics.filter((tp) => (contentByTopic[tp.id]?.length ?? 0) > 0).length,
+              })
+            : undefined;
+        return {
+          key: `chapter:${chapter.id}`,
+          kind: "chapter" as const,
+          label: `${chapter.chapterNumber ?? chapter.order ?? ""}. ${chapter.titleEn ?? chapter.id}`.trim(),
+          sublabel: chapterSublabel,
+          boardId: curriculum.boardId ?? "",
+          grade: curriculum.grade ?? undefined,
+          streamId: curriculum.streamId,
+          curriculumId: curriculum.id,
+          subjectId,
+          chapterId: chapter.id,
+          status: chapter.status,
+          hasChildren: true,
+          children: topicNodes,
+        };
+      });
+      const subjectParts: string[] = [];
+      if (siblings > 1) subjectParts.push(`${curriculum.academicYear ?? ""} · v${curriculum.version ?? ""}`.trim());
+      if (chapters) {
+        subjectParts.push(
+          t("coverageSummary", { chapters: chapters.length, topics: loadedTopicCount }),
+        );
+      }
       return {
         key: `subject:${curriculum.id}:${subjectId}`,
         kind: "subject",
         label: subject?.nameEn ?? subjectId,
-        sublabel: siblings > 1 ? `${curriculum.academicYear ?? ""} · v${curriculum.version ?? ""}`.trim() : undefined,
+        sublabel: subjectParts.filter(Boolean).join(" · ") || undefined,
         boardId: curriculum.boardId ?? "",
         grade: curriculum.grade ?? undefined,
         streamId: curriculum.streamId,
@@ -554,37 +652,7 @@ export function CurriculumExplorer({
         subjectId,
         status: subject?.status ?? curriculum.status,
         hasChildren: true,
-        children: (chapters ?? []).map((chapter) => {
-          const topics = topicsByChapter[chapter.id];
-          return {
-            key: `chapter:${chapter.id}`,
-            kind: "chapter" as const,
-            label: `${chapter.chapterNumber ?? chapter.order ?? ""}. ${chapter.titleEn ?? chapter.id}`.trim(),
-            boardId: curriculum.boardId ?? "",
-            grade: curriculum.grade ?? undefined,
-            streamId: curriculum.streamId,
-            curriculumId: curriculum.id,
-            subjectId,
-            chapterId: chapter.id,
-            status: chapter.status,
-            hasChildren: true,
-            children: (topics ?? []).map((topic) => ({
-              key: `topic:${topic.id}`,
-              kind: "topic" as const,
-              label: `${topic.order ?? ""}. ${topic.titleEn ?? topic.id}`.trim(),
-              boardId: curriculum.boardId ?? "",
-              grade: curriculum.grade ?? undefined,
-              streamId: curriculum.streamId,
-              curriculumId: curriculum.id,
-              subjectId,
-              chapterId: chapter.id,
-              topicId: topic.id,
-              status: topic.status,
-              hasChildren: false,
-              children: [],
-            })),
-          };
-        }),
+        children: chapterNodes,
       };
     };
 
@@ -647,7 +715,7 @@ export function CurriculumExplorer({
         children,
       };
     });
-  }, [boards, gradeConfigsByBoard, curriculaByBoard, chaptersByCurriculum, topicsByChapter, subjectsById, streamsById]);
+  }, [boards, gradeConfigsByBoard, curriculaByBoard, chaptersByCurriculum, topicsByChapter, contentByTopic, subjectsById, streamsById, t]);
 
   const filteredTree = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -758,9 +826,14 @@ export function CurriculumExplorer({
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4">
-      <div>
-        <h2 className="font-display text-xl font-extrabold text-ink">{t("title")}</h2>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">{t("intro")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-extrabold text-ink">{t("title")}</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">{t("intro")}</p>
+        </div>
+        <Link href="/admin/boards" className={buttonStyles({ variant: "secondary", size: "sm" })}>
+          {ta("nav.boardsPage")}
+        </Link>
       </div>
       {canWrite === false ? (
         <p className="rounded-xl border border-border bg-surface px-4 py-3 text-xs leading-5 text-muted">
@@ -928,6 +1001,9 @@ function ExplorerRow(props: RowProps) {
             {node.kind === "chapter" ? (
               <RowAddButton label={`+ ${t("addTopic")}`} active={form === `add-topic:${node.key}`} onClick={() => props.setOpenForm(form === `add-topic:${node.key}` ? null : `add-topic:${node.key}`)} />
             ) : null}
+            {node.kind === "topic" ? (
+              <RowAddButton label={`+ ${t("addContent")}`} active={form === `add-content:${node.key}`} onClick={() => props.setOpenForm(form === `add-content:${node.key}` ? null : `add-content:${node.key}`)} />
+            ) : null}
             <span className="relative">
               <button
                 type="button"
@@ -959,6 +1035,8 @@ function ExplorerRow(props: RowProps) {
         {form === `bulk:${node.key}` && node.kind === "chapter" ? <BulkTopicsPanel node={node} ctx={ctx} /> : null}
         {form === `csv:${node.key}` && node.kind === "subject" ? <CsvImportPanel node={node} ctx={ctx} /> : null}
         {form === `content:${node.key}` && node.kind === "topic" ? <TopicContentPanel node={node} ctx={ctx} /> : null}
+        {form === `add-content:${node.key}` && node.kind === "topic" ? <AddContentPanel node={node} ctx={ctx} /> : null}
+        {form === `edit-content:${node.key}` && node.kind === "content" ? <EditContentPanel node={node} ctx={ctx} /> : null}
       </div>
 
       {isOpen && branchError ? (
@@ -1070,6 +1148,10 @@ function RowMenu({
         if (archived) await restoreTopic(node.topicId);
         else await archiveTopic(node.topicId);
         if (node.chapterId) await ctx.loadTopics(node.chapterId);
+      } else if (node.kind === "content") {
+        const revisionId = node.key.slice("content:".length);
+        await archiveContentRevision(revisionId);
+        if (node.topicId) await ctx.loadTopicContent(node.topicId);
       }
       if (node.kind === "subject" && node.curriculumId) await ctx.reloadChapters(node.curriculumId);
     });
@@ -1089,11 +1171,23 @@ function RowMenu({
           (node.grade ?? 0) >= 11 ? (
             <button type="button" role="menuitem" className={itemClass} onClick={() => onOpenForm(`add-stream:${node.key}`)}>{t("addStream")}</button>
           ) : null
+        ) : node.kind === "content" ? (
+          <button type="button" role="menuitem" className={itemClass} onClick={() => onOpenForm(`edit-content:${node.key}`)}>{t("editContent")}</button>
         ) : (
           <button type="button" role="menuitem" className={itemClass} onClick={() => onOpenForm(`edit:${node.key}`)}>
             {node.kind === "board" ? t("editBoard") : node.kind === "chapter" ? t("editChapter") : node.kind === "topic" ? t("editTopic") : node.kind === "subject" ? t("editSubject") : t("editStream")}
           </button>
         )}
+        {node.kind === "topic" ? (
+          <Link
+            role="menuitem"
+            href={`/admin/content-studio?curriculumId=${encodeURIComponent(node.curriculumId ?? "")}&chapterId=${encodeURIComponent(node.chapterId ?? "")}&topicId=${encodeURIComponent(node.topicId ?? "")}`}
+            className={itemClass}
+            onClick={onClose}
+          >
+            {t("openInStudio")}
+          </Link>
+        ) : null}
         {node.kind === "chapter" || node.kind === "topic" ? (
           <>
             <button type="button" role="menuitem" className={itemClass} disabled={action.busy} onClick={() => void move("up")}>{t("moveUp", { label: node.label })}</button>
@@ -2120,6 +2214,92 @@ function CsvImportPanel({ node, ctx }: { node: TreeNode; ctx: Ctx }) {
         </div>
       ) : null}
       <p className="text-[11px] leading-5 text-muted">{t("csvDraftsNote")}</p>
+    </div>
+  );
+}
+
+const CONTENT_KINDS = ["lesson", "video", "note", "resource", "question"] as const;
+
+function AddContentPanel({ node, ctx }: { node: TreeNode; ctx: Ctx }) {
+  const t = useTranslations("auth.explorer");
+  const ts = useTranslations("auth.cms.studio");
+  const [kind, setKind] = useState<string>("lesson");
+  return (
+    <div className="my-2 space-y-3 rounded-xl border border-border bg-surface-muted/40 p-3">
+      <p className="text-sm font-bold text-ink">{t("addContent")}</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("contentType")}>
+        {CONTENT_KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kind === k}
+            onClick={() => setKind(k)}
+            className={cn(
+              "min-h-9 rounded-full border px-3 text-xs font-extrabold",
+              kind === k ? "border-brand bg-brand text-on-brand" : "border-border bg-surface text-ink hover:bg-surface-muted",
+            )}
+          >
+            {ts(`type.${k}` as never)}
+          </button>
+        ))}
+      </div>
+      <ContentForm
+        key={`${kind}-${node.topicId}`}
+        type={kind}
+        initialCurriculumId={node.curriculumId}
+        initialChapterId={node.chapterId ?? null}
+        initialTopicId={node.topicId ?? null}
+        hideCascade
+        onSaved={(revisionId) => {
+          void ctx.loadTopicContent(node.topicId ?? "");
+          ctx.closeForm();
+          ctx.reveal(`content:${revisionId}`, [...ancestorsOf(node), node.key]);
+          ctx.notify(t("createdOk", { label: ts(`type.${kind}` as never) }));
+        }}
+      />
+    </div>
+  );
+}
+
+function EditContentPanel({ node, ctx }: { node: TreeNode; ctx: Ctx }) {
+  const t = useTranslations("auth.explorer");
+  const [full, setFull] = useState<{ revision: ContentRevision; answerKey: Record<string, unknown> | null } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const revisionId = node.key.slice("content:".length);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await getContentRevision(revisionId);
+        if (!cancelled) setFull(result);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [revisionId]);
+
+  if (failed) return <p role="alert" className="my-2 text-sm font-semibold text-danger">{t("branchLoadError")}</p>;
+  if (!full) return <p className="my-2 text-sm text-muted">{t("loadingNode")}</p>;
+  return (
+    <div className="my-2 rounded-xl border border-border bg-surface-muted/40 p-3">
+      <ContentForm
+        type={full.revision.type}
+        revision={full.revision}
+        answerKey={full.answerKey}
+        initialCurriculumId={node.curriculumId}
+        initialChapterId={node.chapterId ?? null}
+        initialTopicId={node.topicId ?? null}
+        hideCascade
+        onSaved={() => {
+          void ctx.loadTopicContent(node.topicId ?? "");
+          ctx.closeForm();
+          ctx.notify(t("updatedOk", { label: full.revision.titleEn ?? node.label }));
+        }}
+      />
     </div>
   );
 }

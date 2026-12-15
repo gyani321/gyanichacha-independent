@@ -559,6 +559,9 @@ const listInput = z.object({
   chapterId: z.string().trim().min(1).max(300).optional(),
   topicId: z.string().trim().min(1).max(300).optional(),
   contributorUid: z.string().trim().min(1).max(200).optional(),
+  // Phase 5J.4: nullable so callable-transport undefined→null never breaks listing.
+  language: z.string().trim().min(2).max(8).nullable().optional(),
+  cursor: z.string().nullable().optional(),
   search: z.string().trim().max(200).optional(),
   limit: z.number().int().min(1).max(50).optional(),
 });
@@ -586,6 +589,7 @@ export const listContentRevisions = onCall(
     if (input.curriculumId) query = query.where("curriculumId", "==", input.curriculumId);
     if (input.chapterId) query = query.where("chapterId", "==", input.chapterId);
     if (input.topicId) query = query.where("topicId", "==", input.topicId);
+    if (input.language) query = query.where("language", "==", input.language);
     const pageSize = Math.min(input.limit ?? 20, 50);
     const snap = await query.limit(500).get();
     let rows = snap.docs
@@ -608,18 +612,28 @@ export const listContentRevisions = onCall(
           .some((v) => String(v).toLowerCase().includes(needle)),
       );
     }
-    const page = rows.slice(0, pageSize + 1);
+    // Offset cursors (numeric) with legacy ISO-date continuation support,
+    // matching the 5J.3 paginateRows contract used by structure lists.
+    let offset = 0;
+    if (input.cursor) {
+      if (/^\d+$/.test(input.cursor)) {
+        offset = Number(input.cursor);
+      } else {
+        const when = Date.parse(input.cursor);
+        if (!Number.isNaN(when)) {
+          const idx = rows.findIndex(
+            (row) =>
+              ((row.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0) <
+              when,
+          );
+          offset = idx === -1 ? rows.length : idx;
+        }
+      }
+    }
+    const page = rows.slice(offset, offset + pageSize);
     return {
-      items: page.slice(0, pageSize).map((row) => projectRevision(row.id, row.data)),
-      nextCursor:
-        rows.length > pageSize
-          ? (() => {
-              const ts = page[pageSize - 1]?.data.updatedAt as
-                | { toDate?: () => Date }
-                | undefined;
-              return ts?.toDate ? ts.toDate().toISOString() : null;
-            })()
-          : null,
+      items: page.map((row) => projectRevision(row.id, row.data)),
+      nextCursor: offset + pageSize < rows.length ? String(offset + pageSize) : null,
     };
   },
 );

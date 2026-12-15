@@ -28,15 +28,15 @@ const context = await browser.newContext({
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("pageerror:", e.message.slice(0, 160)));
 
-// Register as parent
+// Register (Phase 5J.5: ordinary signup is adult-only; parent provisioning
+// happens through the trusted callable below — parent UI deferred).
 await page.goto(`${base}/en/register`, { waitUntil: "domcontentloaded" });
 await page.waitForLoadState("networkidle").catch(() => {});
 await page.waitForTimeout(800);
-await page.check('input[name="eligibility"][value="parent"]');
+await page.check("#register-adult-confirm");
 await page.fill("#register-name", "Parent Tester");
 await page.fill("#register-email", email);
 await page.fill("#register-password", password);
-await page.fill("#register-confirm", password);
 await page.click('button[type="submit"]');
 await page.waitForURL("**/verify-email", { timeout: 20000 }).catch(() => {});
 report(
@@ -45,40 +45,62 @@ report(
   page.url(),
 );
 
-// Apply verification via emulator oobCode
+// Apply verification via emulator oobCode through the REST API (avoids the
+// browser email-link redirect racing trusted parent provisioning).
 let applied = false;
 try {
-  const code = await page.evaluate(async (targetEmail) => {
-    const res = await fetch("http://127.0.0.1:9099/emulator/v1/projects/demo-gyanichacha/oobCodes");
-    if (!res.ok) return null;
-    const data = await res.json();
-    const entries = data.oobCodes || [];
-    const match = [...entries].reverse().find((e) => e.email === targetEmail);
-    return match?.oobCode || match?.code || null;
-  }, email);
+  const listRes = await fetch(
+    "http://127.0.0.1:9099/emulator/v1/projects/demo-gyanichacha/oobCodes",
+  );
+  const data = listRes.ok ? await listRes.json() : null;
+  const entries = data?.oobCodes || data?.codes || [];
+  const match = [...entries].reverse().find((e) => e.email === email);
+  const code = match?.oobCode || match?.code || null;
   if (code) {
-    await page.goto(
-      `http://127.0.0.1:9099/emulator/action?mode=verifyEmail&oobCode=${code}&apiKey=demo-api-key&lang=en&continueUrl=${encodeURIComponent(base + "/en/account")}`,
-      { waitUntil: "domcontentloaded" },
+    const upd = await fetch(
+      "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oobCode: code, returnSecureToken: true }),
+      },
     );
-    await page.waitForTimeout(1200);
-    const btn = page.getByRole("button", { name: /verify/i }).first();
-    if (await btn.isVisible().catch(() => false)) await btn.click().catch(() => {});
-    await page.waitForTimeout(1000);
-    applied = true;
+    applied = upd.ok;
+    // Drop the adult auto-provision intent before any /account visit.
+    await page.evaluate(() => {
+      sessionStorage.removeItem("gyani.adultConfirmed");
+    }).catch(() => {});
   }
 } catch (e) {
   console.log("oob apply error:", String(e).slice(0, 160));
 }
 report("verification link applied", applied);
 
-// Account: provision as parent
+// Account: provision as parent via the trusted callable (REST + ID token).
+async function provisionParentViaApi() {
+  const signIn = await fetch(
+    "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  ).then((r) => r.json());
+  if (!signIn.idToken) return false;
+  const res = await fetch(
+    "http://127.0.0.1:5001/demo-gyanichacha/asia-south1/requestAccountProvisioning",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${signIn.idToken}` },
+      body: JSON.stringify({ data: { accountType: "parent", adultConfirmed: true } }),
+    },
+  );
+  return res.status === 200;
+}
+const parentProvisioned = await provisionParentViaApi();
+report("parent provisioned via trusted callable", parentProvisioned);
 await page.goto(`${base}/en/account`, { waitUntil: "domcontentloaded" });
 await page.waitForTimeout(1500);
-await page
-  .getByRole("button", { name: /Parent \/ guardian account/i })
-  .click()
-  .catch(() => {});
 await page
   .waitForFunction(() => document.body.innerText.includes("Account set up"), null, {
     timeout: 45000,
@@ -91,8 +113,8 @@ await page.screenshot({ path: `${outDir}/account-parent-provisioned.png`, fullPa
 // Parent dashboard: add fictional learner
 await page.goto(`${base}/en/parent`, { waitUntil: "domcontentloaded" });
 await page.waitForLoadState("networkidle").catch(() => {});
-await page.waitForTimeout(1500);
-await page.fill("#parent-learner-name", "Fictional Learner Drive");
+await page.waitForSelector("#parent-learner-name", { timeout: 120000 }).catch(() => {});
+await page.fill("#parent-learner-name", "Fictional Learner Drive").catch(() => {});
 await page.getByRole("button", { name: /Create learner profile/i }).click();
 await page
   .waitForFunction(() => document.body.innerText.includes("Pending verification"), null, {

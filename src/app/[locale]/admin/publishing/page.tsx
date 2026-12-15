@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { PublishingView } from "@/components/cms/review-views";
+import { ReviewPublish } from "@/components/cms/review-publish";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -8,6 +8,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: t("adminPublishingTitle"), robots: { index: false, follow: false } };
 }
 
+/** Legacy route preserved (Phase 5J.4): unified Review & Publish, approved section. */
 export default function Page() {
-  return <PublishingView />;
+  return <ReviewPublish initialSection="approved" />;
 }

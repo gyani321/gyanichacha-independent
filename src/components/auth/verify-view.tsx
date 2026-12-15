@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/icons";
 import { AuthErrorAlert, AuthSuccessAlert, DevEnvironmentNotice } from "./auth-ui";
 import { useAuth } from "./auth-provider";
 import { mapAuthError, signOutCurrentUser } from "@/services/auth";
+import { signedInHomePathBounded } from "@/services/accounts/home-service";
 import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 import { getFirebaseMode } from "@/lib/firebase/emulators";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,14 @@ export function VerifyView() {
     setBusy("refresh");
     try {
       const verified = await refreshUser();
-      setNotice(verified ? t("nowVerified") : t("notVerifiedYet"));
+      if (verified) {
+        // Phase 5J.5: verified adults are provisioned automatically by the
+        // trusted backend (home-service) and routed to their home — no
+        // intermediate account-type step.
+        router.push(await signedInHomePathBounded());
+        return;
+      }
+      setNotice(t("notVerifiedYet"));
     } catch (caught) {
       setError(te(mapAuthError(caught).category as never));
     } finally {

@@ -281,6 +281,63 @@ describe("admin authorization", () => {
     }
   }, 120_000);
 
+  test("cloud tester administration: list/grant/revoke with authorization", async () => {
+    const list = await call(superAdmin, "listCloudTesters", {});
+    expect(list.status).toBe(200);
+    const rows = resultData(list).testers as Record<string, unknown>[];
+    expect(rows.some((r) => r.uid === superAdmin.uid)).toBe(true);
+
+    const denied = await call(editorUser, "listCloudTesters", {});
+    expect(errorStatus(denied)).toMatch(/PERMISSION_DENIED/);
+
+    // Unverified identity cannot be granted.
+    const unverified = await createUserWithEmailAndPassword(
+      auth,
+      `tester.unverified.${suffix}@example.com`,
+      password,
+    );
+    const unverifiedGrant = await call(superAdmin, "grantCloudTester", {
+      uid: unverified.user.uid,
+      days: 7,
+      adultConfirmed: true,
+    });
+    expect(errorStatus(unverifiedGrant)).toMatch(/FAILED_PRECONDITION/);
+
+    // Missing adult confirmation is rejected by schema.
+    const noConfirm = await call(superAdmin, "grantCloudTester", {
+      uid: studentUser.uid,
+      days: 7,
+    });
+    expect(errorStatus(noConfirm)).toMatch(/INVALID_ARGUMENT/);
+
+    const granted = await call(superAdmin, "grantCloudTester", {
+      uid: studentUser.uid,
+      days: 7,
+      adultConfirmed: true,
+    });
+    expect(granted.status).toBe(200);
+    expect(resultData(granted).uid).toBe(studentUser.uid);
+
+    const adminApp = getAdminApps()[0]!;
+    const db = getFirestore(adminApp);
+    const memberSnap = await db.doc(`stagingTesters/${studentUser.uid}`).get();
+    expect(memberSnap.exists).toBe(true);
+    expect(memberSnap.data()?.status).toBe("active");
+    expect(memberSnap.data()?.grantedByUid).toBe(superAdmin.uid);
+
+    const revoked = await call(superAdmin, "revokeCloudTester", { uid: studentUser.uid });
+    expect(revoked.status).toBe(200);
+    const after = await db.doc(`stagingTesters/${studentUser.uid}`).get();
+    expect(after.data()?.status).toBe("revoked");
+
+    const audits = await call(superAdmin, "listAdminAuditLogs", { limit: 20 });
+    const actions = (resultData(audits).entries as Record<string, unknown>[]).map(
+      (e) => e.action,
+    );
+    expect(actions).toContain("cloud_staging_tester_granted");
+    expect(actions).toContain("cloud_staging_tester_revoked");
+  }, 240_000);
+
   test("suspended administrators are denied", async () => {
     const adminApp = getAdminApps()[0]!;
     const db = getFirestore(adminApp);

@@ -155,16 +155,15 @@ report("staff identities seeded", true);
 
 // --- Contributor registers + verifies via UI ---
 await page.goto(`${base}/en/register`, { waitUntil: "domcontentloaded" });
-await page.waitForSelector('input[name="eligibility"]', { timeout: 60000 }).catch(() => {});
+await page.waitForSelector("#register-adult-confirm", { timeout: 60000 }).catch(() => {});
 await page.waitForTimeout(2500);
-await page.check('input[name="eligibility"][value="adult-learner"]').catch(() => {});
+await page.check("#register-adult-confirm").catch(() => {});
 await page.fill("#register-email", contributorEmail).catch(async () => {
   await page.locator('input[type="email"]').first().fill(contributorEmail);
 });
 const pw = page.locator("#register-password");
 if (await pw.count()) {
   await pw.fill(password);
-  await page.locator("#register-confirm").fill(password).catch(() => {});
 }
 await page.click('button[type="submit"]');
 await page.waitForURL("**/verify-email", { timeout: 20000 }).catch(() => {});

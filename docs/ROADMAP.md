@@ -174,6 +174,14 @@ Exit gate: an authorized reviewer can take approved content through the full lif
 
 **Status:** Implementation complete 2026-12-13 (owner-directed). Trusted Next.js API transport reuses canonical handlers on Spark for staging-gated adult/admin/CMS journeys; storage-dependent features remain Blaze-only. Live cloud journeys pending owner ADC + membership/reference approvals. See `docs/PHASE_05J1_REPORT.md`. Phase 6 still requires separate approval.
 
+## Phase 5J.4 — Unified admin UX & Content Studio
+
+**Status:** Complete 2026-12-15 (owner-directed). Sidebar regrouped to WORKSPACE/MANAGEMENT/TOOLS; Content Studio unifies content creation/library; Question Bank tabs; unified Review & Publish; contributor scope picker; Users & Access tester management (new audited callables, allowlist 80); actionable overview; Import & Export workspace. Verified: unit 177/177 · Firebase 35/35 · build · browser evidence across split drives. No cloud writes/deploys. See `docs/PHASE_05J4_REPORT.md`.
+
+## Phase 5J.5 — Simplified authentication & onboarding
+
+**Status:** Complete 2026-12-15 (owner-directed, after `docs/AUTH_AND_ONBOARDING_AUDIT.md`). Single adult-confirmation checkbox registration (no eligibility cards/confirm/remember), login without eligibility gate, verification-failure surfacing, intent-gated automatic adult provisioning (server `adultConfirmed`, claim-converging, contributor-excluded), cloud awaiting-approval UX, 2-step catalogue-driven onboarding (`getOnboardingCatalogue`, allowlist 81, backend association validation, stream only when configured, no defaults, completion → `/dashboard`), parent signup UI deferred with consent machinery retained. Verified: unit 180/180 · Firebase targeted 26/26 · drives 7/7 + 15/15 + 10/10 · build. No cloud writes/deploys/commits. See `docs/PHASE_05J5_REPORT.md`. Phase 6 still requires separate owner approval.
+
 ## Phase 6 — Student dashboard and learning platform
 
 **Status:** Not started

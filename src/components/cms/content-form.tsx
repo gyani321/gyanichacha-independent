@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert, AuthTextInput } from "@/components/auth/auth-ui";
-import { CurriculumCascade, UploadField } from "./shared";
+import { CurriculumCascade, LessonBlocks, UploadField, type LessonBlockData } from "./shared";
+import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
+import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 import {
   accountErrorCode,
   createContentRevision,
@@ -20,7 +22,7 @@ import {
  * plain data — rendered as text, never HTML.
  */
 
-type Block = { type: string; text?: string; items?: string[] };
+type Block = LessonBlockData & { rows?: string[][] };
 
 const QUESTION_TYPES = [
   "single_mcq",
@@ -35,18 +37,54 @@ const QUESTION_TYPES = [
 interface Props {
   type: string;
   revision?: ContentRevision | null;
+  /** Answer-key fields for question edits (from getContentRevision; authorized roles only). */
+  answerKey?: Record<string, unknown> | null;
+  /** Preset academic context (e.g. opened from a Curriculum Explorer topic). */
+  initialCurriculumId?: string;
+  initialChapterId?: string | null;
+  initialTopicId?: string | null;
+  /** Hide the cascade when the parent context is already fixed. */
+  hideCascade?: boolean;
+  /** Prefill from an existing revision but SAVE AS NEW (duplicate draft flow). */
+  duplicateOf?: ContentRevision | null;
   onSaved?: (revisionId: string) => void;
 }
 
-export function ContentForm({ type, revision, onSaved }: Props) {
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function asNumberString(value: unknown): string {
+  return typeof value === "number" ? String(value) : "";
+}
+
+function hydrateBlocks(revision: ContentRevision | null | undefined): Block[] {
+  const raw = revision?.blocks;
+  if (!Array.isArray(raw) || raw.length === 0) return [{ type: "paragraph", text: "" }];
+  return raw.map((b) => {
+    const block = b as LessonBlockData;
+    return {
+      type: block.type || "paragraph",
+      text: block.text ?? "",
+      level: block.level,
+      items: block.items ?? [],
+      rows: (block.rows ?? []).map((row) => [...row]),
+      href: block.href ?? "",
+    };
+  });
+}
+
+export function ContentForm({ type, revision: revisionProp, answerKey, initialCurriculumId, initialChapterId, initialTopicId, hideCascade, duplicateOf, onSaved }: Props) {
   const t = useTranslations("auth.cms.form");
   const tc = useTranslations("auth.cms.common");
   const te = useTranslations("auth.errors");
-  const isEdit = Boolean(revision);
+  const isEdit = Boolean(revisionProp);
+  const revision = revisionProp ?? duplicateOf ?? null;
 
-  const [curriculumId, setCurriculumId] = useState(revision?.curriculumId ?? "");
-  const [chapterId, setChapterId] = useState<string | null>(revision?.chapterId ?? null);
-  const [topicId, setTopicId] = useState<string | null>(revision?.topicId ?? null);
+  const storageAvailable = getFirebaseCapabilities(getFirebaseEnvRecord()).storage;
+  const [curriculumId, setCurriculumId] = useState(revision?.curriculumId ?? initialCurriculumId ?? "");
+  const [chapterId, setChapterId] = useState<string | null>(revision?.chapterId ?? initialChapterId ?? null);
+  const [topicId, setTopicId] = useState<string | null>(revision?.topicId ?? initialTopicId ?? null);
   const [titleEn, setTitleEn] = useState(revision?.titleEn ?? "");
   const [titleHi, setTitleHi] = useState(revision?.titleHi ?? "");
   const [descriptionEn, setDescriptionEn] = useState(
@@ -55,36 +93,75 @@ export function ContentForm({ type, revision, onSaved }: Props) {
   const [language, setLanguage] = useState(
     typeof revision?.language === "string" ? revision.language : "en",
   );
-  const [difficulty, setDifficulty] = useState("");
+  const [difficulty, setDifficulty] = useState(asString(revision?.difficulty));
   const [ownership, setOwnership] = useState(
     typeof revision?.ownershipDeclaration === "string" ? revision.ownershipDeclaration : "",
   );
   const [assetId, setAssetId] = useState<string | null>(
     typeof revision?.assetId === "string" ? revision.assetId : null,
   );
-  const [videoSource, setVideoSource] = useState<"upload" | "external">("external");
-  const [externalUrl, setExternalUrl] = useState("");
-  const [resourceKind, setResourceKind] = useState("pdf");
-  const [blocks, setBlocks] = useState<Block[]>([{ type: "paragraph", text: "" }]);
-  const [questionType, setQuestionType] = useState<string>("single_mcq");
-  const [statementEn, setStatementEn] = useState("");
-  const [statementHi, setStatementHi] = useState("");
-  const [options, setOptions] = useState<{ id: string; labelEn: string }[]>([
-    { id: "a", labelEn: "" },
-    { id: "b", labelEn: "" },
-  ]);
-  const [correctIds, setCorrectIds] = useState<string[]>([]);
-  const [correctBool, setCorrectBool] = useState("true");
-  const [acceptedNumeric, setAcceptedNumeric] = useState("");
-  const [tolerance, setTolerance] = useState("");
-  const [acceptedAnswers, setAcceptedAnswers] = useState("");
-  const [modelAnswer, setModelAnswer] = useState("");
-  const [explanation, setExplanation] = useState("");
-  const [marks, setMarks] = useState("1");
+  const [videoSource, setVideoSource] = useState<"upload" | "external">(
+    storageAvailable && revision?.videoSourceType === "upload" ? "upload" : "external",
+  );
+  const [externalUrl, setExternalUrl] = useState(
+    typeof revision?.externalVideoId === "string" && revision.externalVideoId
+      ? `https://www.youtube.com/watch?v=${revision.externalVideoId}`
+      : "",
+  );
+  const [resourceKind, setResourceKind] = useState(asString(revision?.resourceKind) || "pdf");
+  const [blocks, setBlocks] = useState<Block[]>(() => hydrateBlocks(revision ?? null));
+  const [questionType, setQuestionType] = useState<string>(asString(revision?.questionType) || "single_mcq");
+  const [statementEn, setStatementEn] = useState(asString(revision?.statementEn));
+  const [statementHi, setStatementHi] = useState(asString(revision?.statementHi));
+  const [options, setOptions] = useState<{ id: string; labelEn: string }[]>(() => {
+    const raw = revision?.options;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw.map((o) => {
+        const opt = o as { id?: unknown; labelEn?: unknown };
+        return { id: asString(opt.id) || "a", labelEn: asString(opt.labelEn) };
+      });
+    }
+    return [
+      { id: "a", labelEn: "" },
+      { id: "b", labelEn: "" },
+    ];
+  });
+  const [correctIds, setCorrectIds] = useState<string[]>(() =>
+    Array.isArray(answerKey?.correctOptionIds)
+      ? (answerKey.correctOptionIds as unknown[]).filter((v): v is string => typeof v === "string")
+      : [],
+  );
+  const [correctBool, setCorrectBool] = useState(answerKey?.correctBoolean === false ? "false" : "true");
+  const [acceptedNumeric, setAcceptedNumeric] = useState(asNumberString(answerKey?.acceptedNumeric));
+  const [tolerance, setTolerance] = useState(asNumberString(answerKey?.tolerance));
+  const [acceptedAnswers, setAcceptedAnswers] = useState(() =>
+    Array.isArray(answerKey?.acceptedAnswers)
+      ? (answerKey.acceptedAnswers as unknown[]).filter((v): v is string => typeof v === "string").join(", ")
+      : "",
+  );
+  const [modelAnswer, setModelAnswer] = useState(asString(answerKey?.modelAnswer));
+  const [explanation, setExplanation] = useState(asString(revision?.explanationEn));
+  const [marks, setMarks] = useState(asNumberString(revision?.suggestedMarks) || "1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [savedRevisionId, setSavedRevisionId] = useState<string | null>(revision?.id ?? null);
+  const [savedRevisionId, setSavedRevisionId] = useState<string | null>(revisionProp?.id ?? null);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+
+  // Unsaved-changes protection: warn on tab close/navigation away mid-edit.
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
+  function markDirty() {
+    setDirty(true);
+  }
 
   function buildPayload(): Record<string, unknown> {
     const base: Record<string, unknown> = {
@@ -109,7 +186,21 @@ export function ContentForm({ type, revision, onSaved }: Props) {
       base.assetId = assetId;
     }
     if (type === "lesson") {
-      base.blocks = blocks;
+      // Strip undefined fields per block (callable transport nulls them,
+      // which the strict block schema would reject).
+      base.blocks = blocks.map((b) => {
+        const clean: Record<string, unknown> = { type: b.type };
+        if (b.type === "list") clean.items = (b.items ?? []).filter((s) => s.trim() !== "");
+        else if (b.type === "table") clean.rows = (b.rows ?? []).filter((r) => r.some((c) => c.trim() !== ""));
+        else if (b.type === "link") {
+          if (b.text?.trim()) clean.text = b.text.trim();
+          if (b.href?.trim()) clean.href = b.href.trim();
+        } else {
+          if (b.text?.trim()) clean.text = b.text;
+          if (b.type === "heading") clean.level = b.level ?? 2;
+        }
+        return clean;
+      });
       if (assetId) base.imageAssetIds = [assetId];
     }
     if (type === "question") {
@@ -157,12 +248,17 @@ export function ContentForm({ type, revision, onSaved }: Props) {
         setNotice(tc("saved"));
         onSaved?.(created.revisionId);
       }
+      setDirty(false);
+      setLastSavedAt(new Date().toLocaleTimeString());
     } catch (caught) {
       const code = accountErrorCode(caught);
+      const message = caught instanceof Error ? caught.message : "";
       setError(
-        code === "invalid-argument" || code === "failed-precondition"
-          ? t("serverValidation")
-          : te("unknown"),
+        message && message.length < 240 && !message.startsWith("FirebaseError")
+          ? message
+          : code === "invalid-argument" || code === "failed-precondition"
+            ? t("serverValidation")
+            : te("unknown"),
       );
     } finally {
       setBusy(false);
@@ -187,19 +283,21 @@ export function ContentForm({ type, revision, onSaved }: Props) {
     "min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink";
 
   return (
-    <form onSubmit={handleSave} className="space-y-5" aria-busy={busy}>
+    <form onSubmit={handleSave} onChange={markDirty} className="space-y-5" aria-busy={busy}>
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
 
-      <CurriculumCascade
-        curriculumId={curriculumId}
-        chapterId={chapterId}
-        topicId={topicId}
-        onCurriculum={setCurriculumId}
-        onChapter={setChapterId}
-        onTopic={setTopicId}
-        required
-      />
+      {hideCascade ? null : (
+        <CurriculumCascade
+          curriculumId={curriculumId}
+          chapterId={chapterId}
+          topicId={topicId}
+          onCurriculum={setCurriculumId}
+          onChapter={setChapterId}
+          onTopic={setTopicId}
+          required
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <AuthTextInput
@@ -209,21 +307,6 @@ export function ContentForm({ type, revision, onSaved }: Props) {
           onChange={(e) => setTitleEn(e.target.value)}
           required
         />
-        <AuthTextInput
-          id="cms-title-hi"
-          label={t("titleHi")}
-          value={titleHi}
-          onChange={(e) => setTitleHi(e.target.value)}
-        />
-      </div>
-      <AuthTextInput
-        id="cms-desc"
-        label={t("descriptionEn")}
-        value={descriptionEn}
-        onChange={(e) => setDescriptionEn(e.target.value)}
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold text-ink-soft">
           {t("language")}
           <select
@@ -237,20 +320,48 @@ export function ContentForm({ type, revision, onSaved }: Props) {
             <option value="gu">ગુજરાતી</option>
           </select>
         </label>
-        <label className="block text-sm font-semibold text-ink-soft">
-          {t("difficulty")}
-          <select
-            className={`${selectClass} mt-1`}
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value)}
-          >
-            <option value="">{t("difficultyNone")}</option>
-            <option value="foundation">{t("diffFoundation")}</option>
-            <option value="intermediate">{t("diffIntermediate")}</option>
-            <option value="advanced">{t("diffAdvanced")}</option>
-          </select>
-        </label>
       </div>
+      {type === "video" ? (
+        <AuthTextInput
+          id="cms-desc"
+          label={t("descriptionEn")}
+          value={descriptionEn}
+          onChange={(e) => setDescriptionEn(e.target.value)}
+        />
+      ) : null}
+
+      <details>
+        <summary className="cursor-pointer text-sm font-bold text-ink">{t("advancedSettings")}</summary>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <AuthTextInput
+            id="cms-title-hi"
+            label={t("titleHi")}
+            value={titleHi}
+            onChange={(e) => setTitleHi(e.target.value)}
+          />
+          {type !== "video" ? (
+            <AuthTextInput
+              id="cms-desc"
+              label={t("descriptionEn")}
+              value={descriptionEn}
+              onChange={(e) => setDescriptionEn(e.target.value)}
+            />
+          ) : null}
+          <label className="block text-sm font-semibold text-ink-soft">
+            {t("difficulty")}
+            <select
+              className={`${selectClass} mt-1`}
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value)}
+            >
+              <option value="">{t("difficultyNone")}</option>
+              <option value="foundation">{t("diffFoundation")}</option>
+              <option value="intermediate">{t("diffIntermediate")}</option>
+              <option value="advanced">{t("diffAdvanced")}</option>
+            </select>
+          </label>
+        </div>
+      </details>
 
       {type === "video" ? (
         <div className="space-y-3">
@@ -262,8 +373,11 @@ export function ContentForm({ type, revision, onSaved }: Props) {
               onChange={(e) => setVideoSource(e.target.value as "upload" | "external")}
             >
               <option value="external">{t("videoExternal")}</option>
-              <option value="upload">{t("videoUpload")}</option>
+              {storageAvailable ? <option value="upload">{t("videoUpload")}</option> : null}
             </select>
+            {!storageAvailable ? (
+              <span className="mt-1 block text-xs font-normal text-muted">{tc("uploadSparkNote")}</span>
+            ) : null}
           </label>
           {videoSource === "external" ? (
             <AuthTextInput
@@ -324,41 +438,137 @@ export function ContentForm({ type, revision, onSaved }: Props) {
         <div className="space-y-3">
           <p className="text-sm font-bold text-ink">{t("lessonBlocks")}</p>
           {blocks.map((block, i) => (
-            <div key={i} className="flex gap-2">
-              <select
-                aria-label={t("blockType")}
-                className="min-h-11 rounded-lg border border-border bg-surface px-2 text-sm font-semibold text-ink"
-                value={block.type}
-                onChange={(e) =>
-                  setBlocks((prev) =>
-                    prev.map((b, j) => (j === i ? { ...b, type: e.target.value } : b)),
-                  )
-                }
-              >
-                {["heading", "paragraph", "list", "quote", "code", "math"].map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kind}
-                  </option>
-                ))}
-              </select>
-              <input
-                aria-label={t("blockText")}
-                className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-3 text-sm text-ink"
-                value={block.text ?? ""}
-                onChange={(e) =>
-                  setBlocks((prev) =>
-                    prev.map((b, j) => (j === i ? { ...b, text: e.target.value } : b)),
-                  )
-                }
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setBlocks((prev) => prev.filter((_, j) => j !== i))}
-              >
-                {t("removeBlock")}
-              </Button>
+            <div key={i} className="space-y-2 rounded-xl border border-border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={t("blockType")}
+                  className="min-h-11 rounded-lg border border-border bg-surface px-2 text-sm font-semibold text-ink"
+                  value={block.type}
+                  onChange={(e) =>
+                    setBlocks((prev) =>
+                      prev.map((b, j) => (j === i ? { ...b, type: e.target.value } : b)),
+                    )
+                  }
+                >
+                  {["heading", "paragraph", "list", "quote", "code", "math", "table", "link"].map((kind) => (
+                    <option key={kind} value={kind}>
+                      {kind}
+                    </option>
+                  ))}
+                </select>
+                {block.type === "heading" ? (
+                  <select
+                    aria-label={t("headingLevel")}
+                    className="min-h-11 rounded-lg border border-border bg-surface px-2 text-sm font-semibold text-ink"
+                    value={block.level ?? 2}
+                    onChange={(e) =>
+                      setBlocks((prev) =>
+                        prev.map((b, j) => (j === i ? { ...b, level: Number(e.target.value) } : b)),
+                      )
+                    }
+                  >
+                    <option value={2}>H2</option>
+                    <option value={3}>H3</option>
+                  </select>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setBlocks((prev) => prev.filter((_, j) => j !== i))}
+                >
+                  {t("removeBlock")}
+                </Button>
+              </div>
+              {block.type === "list" ? (
+                <label className="block text-sm font-semibold text-ink-soft">
+                  {t("blockText")}
+                  <textarea
+                    aria-label={t("blockText")}
+                    rows={4}
+                    className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+                    value={(block.items ?? []).join("\n")}
+                    onChange={(e) =>
+                      setBlocks((prev) =>
+                        prev.map((b, j) =>
+                          j === i
+                            ? { ...b, items: e.target.value.split(/\r?\n/).filter((s) => s.trim() !== "") }
+                            : b,
+                        ),
+                      )
+                    }
+                    placeholder={t("listItemsHint")}
+                  />
+                </label>
+              ) : block.type === "table" ? (
+                <label className="block text-sm font-semibold text-ink-soft">
+                  {t("blockText")}
+                  <textarea
+                    aria-label={t("blockText")}
+                    rows={4}
+                    className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-ink"
+                    value={(block.rows ?? []).map((row) => row.join(" | ")).join("\n")}
+                    onChange={(e) =>
+                      setBlocks((prev) =>
+                        prev.map((b, j) =>
+                          j === i
+                            ? {
+                                ...b,
+                                rows: e.target.value
+                                  .split(/\r?\n/)
+                                  .filter((line) => line.trim() !== "")
+                                  .map((line) => line.split("|").map((cell) => cell.trim())),
+                              }
+                            : b,
+                        ),
+                      )
+                    }
+                    placeholder={t("tableHint")}
+                  />
+                </label>
+              ) : block.type === "link" ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold text-ink-soft">
+                    {t("linkText")}
+                    <input
+                      aria-label={t("linkText")}
+                      className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink"
+                      value={block.text ?? ""}
+                      onChange={(e) =>
+                        setBlocks((prev) =>
+                          prev.map((b, j) => (j === i ? { ...b, text: e.target.value } : b)),
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold text-ink-soft">
+                    {t("linkUrl")}
+                    <input
+                      aria-label={t("linkUrl")}
+                      type="url"
+                      className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink"
+                      value={block.href ?? ""}
+                      onChange={(e) =>
+                        setBlocks((prev) =>
+                          prev.map((b, j) => (j === i ? { ...b, href: e.target.value } : b)),
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              ) : (
+                <textarea
+                  aria-label={t("blockText")}
+                  rows={3}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+                  value={block.text ?? ""}
+                  onChange={(e) =>
+                    setBlocks((prev) =>
+                      prev.map((b, j) => (j === i ? { ...b, text: e.target.value } : b)),
+                    )
+                  }
+                />
+              )}
             </div>
           ))}
           <Button
@@ -369,6 +579,12 @@ export function ContentForm({ type, revision, onSaved }: Props) {
           >
             {t("addBlock")}
           </Button>
+          <details className="rounded-xl border border-border bg-surface-muted/40 p-3">
+            <summary className="cursor-pointer text-sm font-bold text-ink">{t("previewTitle")}</summary>
+            <div className="mt-3">
+              <LessonBlocks blocks={blocks} />
+            </div>
+          </details>
           <UploadField
             label={t("lessonImage")}
             accept="image/png,image/jpeg,image/webp"
@@ -540,10 +756,32 @@ export function ContentForm({ type, revision, onSaved }: Props) {
         />
       </label>
 
-      <div className="flex flex-wrap gap-2">
+      {type === "question" ? (
+        <details className="rounded-xl border border-border bg-surface-muted/40 p-3">
+          <summary className="cursor-pointer text-sm font-bold text-ink">{t("questionPreview")}</summary>
+          <div className="mt-3 space-y-2 text-sm leading-6 text-ink-soft">
+            <p className="font-semibold text-ink">{statementEn || "—"}</p>
+            {statementHi ? <p>{statementHi}</p> : null}
+            {(questionType === "single_mcq" || questionType === "multiple_mcq") && options.length > 0 ? (
+              <ul className="list-disc pl-5">
+                {options.filter((o) => o.labelEn.trim()).map((o) => (
+                  <li key={o.id}>{o.labelEn}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="lg" disabled={busy}>
           {busy ? tc("loading") : tc("saveDraft")}
         </Button>
+        {dirty ? (
+          <span role="status" className="text-xs font-semibold text-warning">{t("unsavedChanges")}</span>
+        ) : lastSavedAt ? (
+          <span role="status" className="text-xs font-semibold text-success">{t("lastSaved", { time: lastSavedAt })}</span>
+        ) : null}
         {savedRevisionId ? (
           <Button
             type="button"

@@ -38,6 +38,7 @@ export const ICON_NAMES = [
   "badge",
   "math",
   "reading",
+  "settings",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -205,6 +206,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 6.5C9.8 4.8 6.7 4.3 4 5v14c2.7-.7 5.8-.2 8 1.5 2.2-1.7 5.3-2.2 8-1.5V5c-2.7-.7-5.8-.2-8 1.5z" />
       <path d="M12 6.5V20.5" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
     </>
   ),
 };

@@ -27,15 +27,19 @@ import {
   type GuardianLearner,
 } from "@/services/accounts/account-service";
 import {
+  getOnboardingCatalogue,
   getOnboardingState,
   updateAcademicPreferences,
   type AcademicProfile,
+  type OnboardingCatalogue,
 } from "@/services/accounts/onboarding-service";
 import { cn } from "@/lib/utils";
 import { adminLandingPath, isStaffRole } from "@/lib/auth/resolve-home";
 
 interface FormState {
-  boardId: BoardId;
+  // Phase 5J.5: catalogue board ids are strings (Firestore-derived), no
+  // longer limited to the static config union.
+  boardId: string;
   grade: Grade;
   streamId: string | null;
   interfaceLanguage: LanguageCode;
@@ -67,6 +71,7 @@ export function ProfileSettings() {
   const [learners, setLearners] = useState<readonly GuardianLearner[] | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [saved, setSaved] = useState<AcademicProfile | null>(null);
+  const [catalogue, setCatalogue] = useState<OnboardingCatalogue | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +82,15 @@ export function ProfileSettings() {
       setLoading(true);
       setError(null);
       try {
-        const state = await getOnboardingState(targetLearnerId);
+        const [state, cat] = await Promise.all([
+          getOnboardingState(targetLearnerId),
+          // Phase 5J.5: options derive from the Firestore catalogue when
+          // available; failure falls back to config lists below.
+          getOnboardingCatalogue().catch(() => null),
+        ]);
+        if (cat && (cat.boards.length > 0 || cat.gradeConfigs.length > 0)) {
+          setCatalogue(cat);
+        }
         if (state.onboardingStatus !== "complete" || !state.academic) {
           setBlocked(t("onboardingFirst"));
           return;
@@ -178,12 +191,19 @@ export function ProfileSettings() {
     setError(null);
     setNotice(null);
     setBusy(true);
+    // Local re-derivation (catalogue consts below are render-derived).
+    const configuredStreams = catalogue
+      ? (catalogue.gradeConfigs.find((g) => g.boardId === form.boardId && g.grade === form.grade)
+          ?.streamIds ?? [])
+      : isStreamRequiredGrade(form.grade)
+        ? [...SENIOR_SECONDARY_STREAMS]
+        : [];
     try {
       const result = await updateAcademicPreferences(
         {
           boardId: form.boardId,
           grade: form.grade,
-          streamId: isStreamRequiredGrade(form.grade) ? form.streamId : null,
+          streamId: configuredStreams.length > 0 ? form.streamId : null,
           interfaceLanguage: form.interfaceLanguage,
           contentLanguages: form.contentLanguages,
           learningPreferences: form.learningPreferences,
@@ -244,6 +264,52 @@ export function ProfileSettings() {
 
   const themeId = getThemeIdForGrade(form.grade);
 
+  // Catalogue-derived options (Phase 5J.5) with config fallback; the saved
+  // board/grade/stream always remain selectable even if since archived.
+  const catalogueBoardOptions = catalogue
+    ? [
+        ...new Map([
+          ...catalogue.boards.map(
+            (b) =>
+              [
+                b.id,
+                (locale === "hi" ? b.nameHi || b.nameEn : b.nameEn || b.nameHi) ||
+                  b.shortName ||
+                  b.code ||
+                  b.id,
+              ] as const,
+          ),
+          ...catalogue.gradeConfigs.map((g) => [g.boardId, g.boardId] as const),
+          ...(saved && !catalogue.boards.some((b) => b.id === saved.boardId)
+            ? [[saved.boardId, saved.boardId] as const]
+            : []),
+        ]).entries(),
+      ].map(([id, label]) => ({ id, label }))
+    : BOARD_DEFINITIONS.map((b) => ({ id: b.id as string, label: b.shortName }));
+  const catalogueGrades = catalogue
+    ? [
+        ...new Set([
+          ...catalogue.gradeConfigs.filter((g) => g.boardId === form.boardId).map((g) => g.grade),
+          form.grade,
+        ]),
+      ].sort((a, b) => a - b)
+    : GRADE_DEFINITIONS.map((g) => g.id as number);
+  const catalogueStreamIds = catalogue
+    ? (catalogue.gradeConfigs.find((g) => g.boardId === form.boardId && g.grade === form.grade)
+        ?.streamIds ?? [])
+    : isStreamRequiredGrade(form.grade)
+      ? [...SENIOR_SECONDARY_STREAMS]
+      : [];
+  const streamRequired = catalogue ? catalogueStreamIds.length > 0 : isStreamRequiredGrade(form.grade);
+  const streamLabel = (id: string) => {
+    const s = catalogue?.streams.find((x) => x.id === id || x.code === id);
+    return (
+      (locale === "hi" ? s?.nameHi || s?.nameEn : s?.nameEn || s?.nameHi) ||
+      tOnb(`stream_${id}` as never) ||
+      id
+    );
+  };
+
   return (
     <div className="space-y-5">
       <DevEnvironmentNotice />
@@ -278,18 +344,18 @@ export function ProfileSettings() {
         <fieldset className="space-y-2">
           <legend className="text-sm font-bold text-ink">{t("board")}</legend>
           <div className="flex flex-wrap gap-2">
-            {BOARD_DEFINITIONS.map((board) => (
+            {catalogueBoardOptions.map((board) => (
               <button
                 key={board.id}
                 type="button"
                 aria-pressed={form.boardId === board.id}
-                onClick={() => setForm((f) => (f ? { ...f, boardId: board.id } : f))}
+                onClick={() => setForm((f) => (f ? { ...f, boardId: board.id, streamId: null } : f))}
                 className={buttonStyles({
                   variant: form.boardId === board.id ? "soft" : "secondary",
                   size: "sm",
                 })}
               >
-                {board.shortName}
+                {board.label}
               </button>
             ))}
           </div>
@@ -298,41 +364,33 @@ export function ProfileSettings() {
         <fieldset className="space-y-2">
           <legend className="text-sm font-bold text-ink">{t("grade")}</legend>
           <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label={t("grade")}>
-            {GRADE_DEFINITIONS.map((grade) => (
+            {catalogueGrades.map((grade) => (
               <button
-                key={grade.id}
+                key={grade}
                 type="button"
                 role="radio"
-                aria-checked={form.grade === grade.id}
+                aria-checked={form.grade === grade}
                 onClick={() =>
-                  setForm((f) =>
-                    f
-                      ? {
-                          ...f,
-                          grade: grade.id,
-                          streamId: isStreamRequiredGrade(grade.id) ? f.streamId : null,
-                        }
-                      : f,
-                  )
+                  setForm((f) => (f ? { ...f, grade: grade as Grade, streamId: null } : f))
                 }
                 className={cn(
                   "min-h-11 rounded-xl border text-sm font-extrabold transition-colors",
-                  form.grade === grade.id
+                  form.grade === grade
                     ? "border-brand bg-brand text-on-brand"
                     : "border-border bg-surface text-ink-soft hover:border-border-strong",
                 )}
               >
-                {grade.id}
+                {grade}
               </button>
             ))}
           </div>
         </fieldset>
 
-        {isStreamRequiredGrade(form.grade) ? (
+        {streamRequired ? (
           <fieldset className="space-y-2">
             <legend className="text-sm font-bold text-ink">{t("stream")}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              {SENIOR_SECONDARY_STREAMS.map((stream) => (
+              {catalogueStreamIds.map((stream) => (
                 <button
                   key={stream}
                   type="button"
@@ -344,7 +402,7 @@ export function ProfileSettings() {
                     className: "justify-start capitalize",
                   })}
                 >
-                  {tOnb(`stream_${stream}` as never)}
+                  {streamLabel(stream)}
                 </button>
               ))}
             </div>
@@ -468,7 +526,7 @@ export function ProfileSettings() {
             disabled={
               busy ||
               form.contentLanguages.length === 0 ||
-              (isStreamRequiredGrade(form.grade) && !form.streamId)
+              (streamRequired && !form.streamId)
             }
           >
             {busy ? t("saving") : confirming && majorChange ? t("confirmSave") : t("save")}

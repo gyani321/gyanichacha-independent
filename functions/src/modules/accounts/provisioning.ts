@@ -173,6 +173,11 @@ const provisionInputSchema = z
   .object({
     accountType: z.enum(["adult-learner", "parent"]),
     interfaceLanguage: z.enum(["en", "hi"]).optional(),
+    // Phase 5J.5: the single signup adult-confirmation checkbox. Optional in
+    // the schema only so already-provisioned accounts stay idempotent
+    // (migration-safe); a NEW account creation requires literal `true`
+    // (enforced in the transaction below against server state).
+    adultConfirmed: z.literal(true).optional(),
   })
   .strict();
 
@@ -206,6 +211,15 @@ export const requestAccountProvisioning = onCall(
           accountStatus: existing.accountStatus ?? null,
         };
       }
+      // New creations only (Phase 5J.5): a server-side adult confirmation is
+      // required. Already-provisioned accounts never reach this branch, so
+      // legacy accounts remain idempotent and are never escalated/converted.
+      if (input.adultConfirmed !== true) {
+        throw new HttpsError(
+          "invalid-argument",
+          "Adult confirmation is required to create an account.",
+        );
+      }
       tx.set(ref, {
         uid,
         email: authRecord.email ?? null,
@@ -220,6 +234,13 @@ export const requestAccountProvisioning = onCall(
         preferredInterfaceLanguage: input.interfaceLanguage ?? "en",
         preferredContentLanguage: input.interfaceLanguage ?? "en",
         mfaEnabled: false,
+        // Phase 5J.5 eligibility record (declaration only — not age proof).
+        adultConfirmed: true,
+        eligibility: {
+          kind: "adult-self-declaration",
+          accountPurpose: input.accountType,
+          confirmedAt: FieldValue.serverTimestamp(),
+        },
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         schemaVersion: 1,
@@ -242,6 +263,14 @@ export const requestAccountProvisioning = onCall(
 
     if (result.provisioned) {
       await getAuth(adminAppInstance()).setCustomUserClaims(uid, { role });
+    } else if (
+      result.alreadyProvisioned &&
+      (result.role === "student" || result.role === "parent")
+    ) {
+      // Phase 5J.5 claim convergence: an idempotent hit re-asserts the
+      // claim matching the STORED role (never the requested type), so a
+      // stale/missing claim self-heals without any role conversion.
+      await getAuth(adminAppInstance()).setCustomUserClaims(uid, { role: result.role });
     }
     return result;
   },

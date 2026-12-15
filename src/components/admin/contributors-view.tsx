@@ -15,6 +15,9 @@ import {
   type ContributorScope,
 } from "@/services/cms/cms-service";
 import { StatusBadge } from "@/components/cms/shared";
+import { collectPages } from "@/components/admin/curriculum-explorer-utils";
+import { listBoards, listSubjects, type BoardRecord, type SubjectRecord } from "@/services/accounts/curriculum-service";
+import { adminInputClass, adminSelectClass } from "./admin-ui";
 
 /**
  * Super-admin contributor management (Phase 5I). Approval requires explicit
@@ -32,8 +35,61 @@ export function AdminContributorsView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
-  const [scopeDraft, setScopeDraft] = useState<Record<string, string>>({});
+  const [scopeDraft, setScopeDraft] = useState<Record<string, ContributorScope[]>>({});
+  const [picker, setPicker] = useState<Record<string, { boardId: string; grade: string; subjectId: string }>>({});
+  const [boards, setBoards] = useState<readonly BoardRecord[]>([]);
+  const [subjects, setSubjects] = useState<readonly SubjectRecord[]>([]);
   const [reasonDraft, setReasonDraft] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [boardRows, subjectRows] = await Promise.all([
+          collectPages((c) => listBoards({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({ items: r.boards, nextCursor: r.nextCursor }))),
+          collectPages((c) => listSubjects({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({ items: r.subjects, nextCursor: r.nextCursor }))),
+        ]);
+        if (!cancelled) {
+          setBoards(boardRows.filter((b) => b.status !== "archived"));
+          setSubjects(subjectRows.filter((s) => s.status !== "archived"));
+        }
+      } catch {
+        // Picker degrades to existing scope chips only.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function scopesFor(app: ContributorApplication): ContributorScope[] {
+    return scopeDraft[app.uid] ?? [...app.scopes];
+  }
+
+  function addScope(app: ContributorApplication) {
+    const draft = picker[app.uid] ?? { boardId: "", grade: "", subjectId: "" };
+    if (!draft.boardId) return;
+    const scope: ContributorScope = {
+      boardId: draft.boardId,
+      grade: draft.grade ? Number(draft.grade) : null,
+      subjectId: draft.subjectId || null,
+      curriculumId: null,
+    };
+    setScopeDraft((prev) => {
+      const current = prev[app.uid] ?? [...app.scopes];
+      const exists = current.some(
+        (s) => s.boardId === scope.boardId && s.grade === scope.grade && s.subjectId === scope.subjectId,
+      );
+      return { ...prev, [app.uid]: exists ? current : [...current, scope] };
+    });
+  }
+
+  function removeScope(app: ContributorApplication, index: number) {
+    setScopeDraft((prev) => ({
+      ...prev,
+      [app.uid]: scopesFor(app).filter((_, i) => i !== index),
+    }));
+  }
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -86,23 +142,6 @@ export function AdminContributorsView() {
     }
   }
 
-  function parseScopes(raw: string): ContributorScope[] {
-    return raw
-      .split(";")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => {
-        const [boardId, grade, subjectId] = part.split(":").map((s) => s.trim());
-        return {
-          boardId: boardId ?? "",
-          grade: grade ? Number(grade) : null,
-          subjectId: subjectId || null,
-          curriculumId: null,
-        };
-      })
-      .filter((s) => s.boardId.length > 0);
-  }
-
   return (
     <div className="space-y-4">
       <AuthErrorAlert message={error} />
@@ -152,31 +191,81 @@ export function AdminContributorsView() {
                 <StatusBadge status={app.status} />
               </div>
               <p className="whitespace-pre-wrap text-sm leading-6 text-ink-soft">{app.biography}</p>
-              {app.scopes.length > 0 ? (
-                <ul className="flex flex-wrap gap-1">
-                  {app.scopes.map((scope, i) => (
-                    <li key={i}>
-                      <Badge variant="brand">
-                        {scope.boardId}
-                        {scope.grade ? ` · Class ${scope.grade}` : ""}
-                        {scope.subjectId ? ` · ${scope.subjectId}` : ""}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input
-                  aria-label={t("scopes")}
-                  placeholder={t("scopesHint")}
-                  className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-ink"
-                  value={scopeDraft[app.uid] ?? ""}
-                  onChange={(e) => setScopeDraft((d) => ({ ...d, [app.uid]: e.target.value }))}
-                />
+              <div className="space-y-2 rounded-xl border border-border p-3">
+                <p className="text-sm font-bold text-ink">{t("scopes")}</p>
+                {scopesFor(app).length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {scopesFor(app).map((scope, i) => (
+                      <li key={i}>
+                        <Badge variant="brand">
+                          {boards.find((b) => b.id === scope.boardId)?.shortName ?? scope.boardId}
+                          {scope.grade ? ` · Class ${scope.grade}` : ""}
+                          {scope.subjectId ? ` · ${subjects.find((s) => s.id === scope.subjectId)?.nameEn ?? scope.subjectId}` : ""}
+                          <button
+                            type="button"
+                            aria-label={t("removeScope")}
+                            className="ml-1 font-extrabold"
+                            onClick={() => removeScope(app, i)}
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-warning">{t("scopeRequired")}</p>
+                )}
+                <div className="grid gap-2 sm:grid-cols-4">
+                  <label className="block text-xs font-bold text-ink-soft">
+                    {t("scopeBoard")}
+                    <select
+                      className={`${adminSelectClass} mt-1`}
+                      value={picker[app.uid]?.boardId ?? ""}
+                      onChange={(e) => setPicker((p) => ({ ...p, [app.uid]: { boardId: e.target.value, grade: p[app.uid]?.grade ?? "", subjectId: p[app.uid]?.subjectId ?? "" } }))}
+                    >
+                      <option value="">{t("scopeBoard")}…</option>
+                      {boards.map((b) => (
+                        <option key={b.id} value={b.id}>{b.shortName ?? b.nameEn ?? b.id}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold text-ink-soft">
+                    {t("scopeGrade")}
+                    <select
+                      className={`${adminSelectClass} mt-1`}
+                      value={picker[app.uid]?.grade ?? ""}
+                      onChange={(e) => setPicker((p) => ({ ...p, [app.uid]: { boardId: p[app.uid]?.boardId ?? "", grade: e.target.value, subjectId: p[app.uid]?.subjectId ?? "" } }))}
+                    >
+                      <option value="">{t("scopeGrade")}</option>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((g) => (
+                        <option key={g} value={g}>Class {g}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold text-ink-soft">
+                    {t("scopeSubject")}
+                    <select
+                      className={`${adminSelectClass} mt-1`}
+                      value={picker[app.uid]?.subjectId ?? ""}
+                      onChange={(e) => setPicker((p) => ({ ...p, [app.uid]: { boardId: p[app.uid]?.boardId ?? "", grade: p[app.uid]?.grade ?? "", subjectId: e.target.value } }))}
+                    >
+                      <option value="">{t("scopeSubject")}</option>
+                      {subjects.map((s) => (
+                        <option key={s.id} value={s.id}>{s.nameEn ?? s.id}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex items-end">
+                    <Button type="button" variant="secondary" size="sm" disabled={!(picker[app.uid]?.boardId)} onClick={() => addScope(app)}>
+                      {t("addScope")}
+                    </Button>
+                  </div>
+                </div>
                 <input
                   aria-label={t("reason")}
                   placeholder={t("reason")}
-                  className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-ink"
+                  className={`${adminInputClass} w-full`}
                   value={reasonDraft[app.uid] ?? ""}
                   onChange={(e) => setReasonDraft((d) => ({ ...d, [app.uid]: e.target.value }))}
                 />
@@ -185,13 +274,14 @@ export function AdminContributorsView() {
                 <Button
                   type="button"
                   size="sm"
+                  disabled={scopesFor(app).length === 0}
                   onClick={() =>
                     void act(
                       () =>
                         reviewContributorApplication({
                           uid: app.uid,
                           decision: "approve",
-                          scopes: parseScopes(scopeDraft[app.uid] ?? ""),
+                          scopes: scopesFor(app),
                           reason: reasonDraft[app.uid] || undefined,
                         }),
                       t("approved"),
@@ -244,8 +334,7 @@ export function AdminContributorsView() {
                       size="sm"
                       onClick={() =>
                         void act(
-                          () =>
-                            setContributorScopes(app.uid, parseScopes(scopeDraft[app.uid] ?? "")),
+                          () => setContributorScopes(app.uid, scopesFor(app)),
                           t("scopesUpdated"),
                         )
                       }

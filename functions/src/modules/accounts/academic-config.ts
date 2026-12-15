@@ -34,6 +34,137 @@ export const LEARNING_PREFERENCE_IDS = [
 
 export const ONBOARDING_SCHEMA_VERSION = 1;
 
+/**
+ * Phase 5J.5 Firestore catalogue shape (bounded projection served by
+ * `getOnboardingCatalogue`). When gradeConfigs exist, board/grade/stream
+ * associations are validated against this catalogue; when the catalogue is
+ * completely empty (fresh dev fixture), the legacy config lists above remain
+ * the fallback so pre-existing flows keep working.
+ */
+export interface OnboardingCatalogue {
+  readonly boards: readonly { readonly id: string }[];
+  readonly gradeConfigs: readonly {
+    readonly boardId: string;
+    readonly grade: number;
+    readonly streamIds: readonly string[];
+  }[];
+  readonly streams: readonly { readonly id: string }[];
+}
+
+export function catalogueIsEmpty(catalogue: OnboardingCatalogue): boolean {
+  return catalogue.boards.length === 0 && catalogue.gradeConfigs.length === 0;
+}
+
+/** Streams configured for a board+grade in the catalogue (null = not configured). */
+export function catalogueStreamsFor(
+  catalogue: OnboardingCatalogue,
+  boardId: string,
+  grade: number,
+): readonly string[] | null {
+  const found = catalogue.gradeConfigs.find((g) => g.boardId === boardId && g.grade === grade);
+  return found ? found.streamIds : null;
+}
+
+/**
+ * Validate a partial draft against the Firestore catalogue associations.
+ * Only associations fully determined by provided fields are checked.
+ */
+export function validateDraftAgainstCatalogue(
+  draft: AcademicDraft,
+  catalogue: OnboardingCatalogue,
+): string[] {
+  if (catalogueIsEmpty(catalogue)) return [];
+  const errors: string[] = [];
+  const boardIds = new Set<string>([
+    ...catalogue.boards.map((b) => b.id),
+    ...catalogue.gradeConfigs.map((g) => g.boardId),
+  ]);
+  if (draft.boardId !== undefined && !boardIds.has(draft.boardId)) {
+    errors.push("boardId is not available in the catalogue");
+  }
+  if (draft.boardId !== undefined && draft.grade !== undefined) {
+    const configured = catalogueStreamsFor(catalogue, draft.boardId, draft.grade);
+    if (configured === null) {
+      // Only enforce grade association when this board has catalogue rows.
+      if (catalogue.gradeConfigs.some((g) => g.boardId === draft.boardId)) {
+        errors.push("grade is not available for the selected board");
+      }
+    } else if (
+      draft.streamId !== undefined &&
+      draft.streamId !== null &&
+      !configured.includes(draft.streamId)
+    ) {
+      errors.push("streamId is not configured for the selected board and class");
+    }
+  }
+  return errors;
+}
+
+/**
+ * Validate a complete profile against the Firestore catalogue. Stream is
+ * required exactly when the catalogue configures streams for board+grade
+ * (never a separate hardcoded rule); without a catalogue this mirrors the
+ * legacy Classes 11–12 rule via `validateCompleteProfile`.
+ */
+export function validateCompleteProfileCatalogue(
+  draft: AcademicDraft,
+  catalogue: OnboardingCatalogue,
+): { valid: true; profile: ValidatedAcademicProfile } | { valid: false; errors: string[] } {
+  if (catalogueIsEmpty(catalogue)) return validateCompleteProfile(draft);
+  const errors = validateAcademicDraft(draft);
+  // Legacy stream/grade cross-rules are superseded by catalogue configuration.
+  const withoutLegacyStreamRule = errors.filter(
+    (e) =>
+      !/streamId (applies only|is required|is not a supported)/.test(e) &&
+      !/boardId is not a supported board/.test(e),
+  );
+  // Catalogue membership replaces the legacy board allowlist check.
+  const draftBoardKnown =
+    draft.boardId === undefined ||
+    catalogue.boards.some((b) => b.id === draft.boardId) ||
+    catalogue.gradeConfigs.some((g) => g.boardId === draft.boardId);
+  if (draft.boardId !== undefined && !draftBoardKnown) {
+    withoutLegacyStreamRule.push("boardId is not available in the catalogue");
+  }
+  if (draft.boardId === undefined) withoutLegacyStreamRule.push("boardId is required");
+  if (draft.grade === undefined) withoutLegacyStreamRule.push("grade is required");
+  if (draft.interfaceLanguage === undefined)
+    withoutLegacyStreamRule.push("interfaceLanguage is required");
+  if (draft.contentLanguages === undefined)
+    withoutLegacyStreamRule.push("contentLanguages is required");
+  if (draft.boardId !== undefined && draft.grade !== undefined) {
+    const configured = catalogueStreamsFor(catalogue, draft.boardId, draft.grade);
+    if (configured === null) {
+      if (catalogue.gradeConfigs.some((g) => g.boardId === draft.boardId)) {
+        withoutLegacyStreamRule.push("grade is not available for the selected board");
+      }
+    } else if (configured.length > 0) {
+      if (draft.streamId === undefined || draft.streamId === null) {
+        withoutLegacyStreamRule.push("streamId is required for the selected board and class");
+      } else if (!configured.includes(draft.streamId)) {
+        withoutLegacyStreamRule.push("streamId is not configured for the selected board and class");
+      }
+    } else if (draft.streamId !== undefined && draft.streamId !== null) {
+      withoutLegacyStreamRule.push("streamId is not configured for the selected board and class");
+    }
+  }
+  if (withoutLegacyStreamRule.length > 0) {
+    return { valid: false, errors: withoutLegacyStreamRule };
+  }
+  return {
+    valid: true,
+    profile: {
+      learningProgram: "school",
+      boardId: draft.boardId as string,
+      grade: draft.grade as number,
+      streamId: draft.streamId ?? null,
+      interfaceLanguage: draft.interfaceLanguage as string,
+      contentLanguages: draft.contentLanguages as string[],
+      learningPreferences: draft.learningPreferences ?? [],
+    },
+  };
+}
+
 /** Grade → theme mapping (mirrors `src/themes/grade-theme.ts`; parity-tested). */
 export const THEME_ID_BY_GRADE: Readonly<Record<number, string>> = {
   1: "little-explorers",

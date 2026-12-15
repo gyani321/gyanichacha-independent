@@ -6,7 +6,13 @@ import {
 } from "@/lib/auth/resolve-home";
 import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
 import { getFirebaseEnvRecord } from "@/lib/firebase/config";
-import { getMyAccount } from "./account-service";
+import {
+  clearAdultSignupIntent,
+  getMyAccount,
+  hasAdultSignupIntent,
+  isContributorSignupIntent,
+  requestProvisioning,
+} from "./account-service";
 import { getAdminContext } from "./admin-service";
 import { getOnboardingState } from "./onboarding-service";
 
@@ -39,6 +45,30 @@ export async function resolveSignedInDestination(
     account = await getMyAccount();
   } catch {
     return { type: "error", reason: "account-unavailable" };
+  }
+
+  // Phase 5J.5 automatic adult-student provisioning: only for a verified,
+  // backend-reachable, not-yet-provisioned identity whose signup carried the
+  // adult-confirmation intent, and never for contributor-purpose signups
+  // (contributor approval refuses already-provisioned roles, so those
+  // accounts must stay unprovisioned until approval). Server-side the call
+  // is idempotent, type-locked and claim-converging; cloud users without
+  // staging membership report `awaiting-backend-provisioning` above and
+  // never reach this branch. Any failure falls through to /account.
+  if (
+    !account.provisioned &&
+    account.reason === "not-provisioned" &&
+    hasAdultSignupIntent() &&
+    !isContributorSignupIntent()
+  ) {
+    try {
+      await requestProvisioning("adult-learner", undefined, true);
+      clearAdultSignupIntent();
+      account = await getMyAccount();
+    } catch {
+      // Fall through with the unprovisioned account: /account shows the
+      // recoverable setup panel instead of looping.
+    }
   }
 
   let permissions: readonly string[] | undefined;

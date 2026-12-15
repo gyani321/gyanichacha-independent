@@ -20,8 +20,10 @@ import {
 import {
   ONBOARDING_SCHEMA_VERSION,
   validateAcademicDraft,
-  validateCompleteProfile,
+  validateCompleteProfileCatalogue,
+  validateDraftAgainstCatalogue,
   type AcademicDraft,
+  type OnboardingCatalogue,
 } from "./academic-config";
 
 /**
@@ -211,6 +213,69 @@ function assertDraftValid(draft: AcademicDraft): void {
   }
 }
 
+/**
+ * Bounded Firestore catalogue read for onboarding (Phase 5J.5). Equality-free
+ * collection scans capped at 50/100/50 rows; archived records excluded.
+ * No composite indexes required (Spark-safe).
+ */
+async function loadOnboardingCatalogue(): Promise<OnboardingCatalogue> {
+  const store = db();
+  const [boardsSnap, configsSnap, streamsSnap] = await Promise.all([
+    store.collection("boards").limit(50).get(),
+    store.collection("gradeConfigs").limit(100).get(),
+    store.collection("streams").limit(50).get(),
+  ]);
+  const isLive = (d: Record<string, unknown>) => d.status !== "archived";
+  const boards = boardsSnap.docs
+    .map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }))
+    .filter((row) => isLive(row.data))
+    .map((row) => ({
+      id: row.id,
+      code: typeof row.data.code === "string" ? row.data.code : row.id,
+      nameEn: typeof row.data.nameEn === "string" ? row.data.nameEn : null,
+      nameHi: typeof row.data.nameHi === "string" ? row.data.nameHi : null,
+      shortName: typeof row.data.shortName === "string" ? row.data.shortName : null,
+    }));
+  const gradeConfigs = configsSnap.docs
+    .map((doc) => doc.data() as Record<string, unknown>)
+    .filter(isLive)
+    .filter((d) => typeof d.boardId === "string" && typeof d.grade === "number")
+    .map((d) => ({
+      id: typeof d.id === "string" ? d.id : `${String(d.boardId)}_g${String(d.grade)}`,
+      boardId: String(d.boardId),
+      grade: Number(d.grade),
+      streamIds: Array.isArray(d.streamIds)
+        ? d.streamIds.filter((s): s is string => typeof s === "string")
+        : [],
+    }))
+    .sort((a, b) => a.grade - b.grade || a.boardId.localeCompare(b.boardId));
+  const streams = streamsSnap.docs
+    .map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }))
+    .filter((row) => isLive(row.data))
+    .map((row) => ({
+      id: row.id,
+      code: typeof row.data.code === "string" ? row.data.code : row.id,
+      nameEn: typeof row.data.nameEn === "string" ? row.data.nameEn : null,
+      nameHi: typeof row.data.nameHi === "string" ? row.data.nameHi : null,
+    }));
+  return { boards, gradeConfigs, streams };
+}
+
+/**
+ * Catalogue for the onboarding wizard (Phase 5J.5): trusted, bounded,
+ * verified-user read. Board/grade/stream options derive from Firestore —
+ * the client holds no hardcoded defaults. Provisioning is NOT required to
+ * read it (the wizard calls it only after provisioning anyway).
+ */
+export const getOnboardingCatalogue = onCall(
+  { enforceAppCheck: false, cors: true },
+  async (request) => {
+    await assertBackendAccountAccess(request);
+    requireVerifiedEmail(request);
+    return loadOnboardingCatalogue();
+  },
+);
+
 export const getOnboardingState = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
@@ -259,7 +324,22 @@ export const saveOnboardingProgress = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
     const input = parseInput(saveProgressSchema, request.data);
-    assertDraftValid(input.draft as AcademicDraft);
+    const catalogueForSave = await loadOnboardingCatalogue();
+    if (catalogueForSave.boards.length === 0 && catalogueForSave.gradeConfigs.length === 0) {
+      assertDraftValid(input.draft as AcademicDraft);
+    } else {
+      const draft = input.draft as AcademicDraft;
+      const legacyErrors = validateAcademicDraft(draft).filter(
+        (e) =>
+          !/boardId is not a supported board/.test(e) &&
+          !/streamId is not a supported senior-secondary stream/.test(e) &&
+          !/streamId applies only/.test(e),
+      );
+      const errors = [...legacyErrors, ...validateDraftAgainstCatalogue(draft, catalogueForSave)];
+      if (errors.length > 0) {
+        throw new HttpsError("invalid-argument", errors.join("; "));
+      }
+    }
     const target = await resolveTarget(request, input.learnerId);
     const store = db();
     const profileRef = store.doc(`studentProfiles/${target.profileId}`);
@@ -342,6 +422,7 @@ export const completeOnboarding = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
     const input = parseInput(completeSchema, request.data);
+    const catalogueForComplete = await loadOnboardingCatalogue();
     const target = await resolveTarget(request, input.learnerId);
     const store = db();
     const profileRef = store.doc(`studentProfiles/${target.profileId}`);
@@ -382,7 +463,7 @@ export const completeOnboarding = onCall(
       if (Array.isArray(merged.contentLanguages) && merged.contentLanguages.length === 0) {
         delete merged.contentLanguages;
       }
-      const validation = validateCompleteProfile(merged);
+      const validation = validateCompleteProfileCatalogue(merged, catalogueForComplete);
       if (!validation.valid) {
         throw new HttpsError("invalid-argument", validation.errors.join("; "));
       }
@@ -459,6 +540,7 @@ export const updateAcademicPreferences = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
     const input = parseInput(updatePreferencesSchema, request.data);
+    const catalogueForUpdate = await loadOnboardingCatalogue();
     const target = await resolveTarget(request, input.learnerId);
     const store = db();
     const profileRef = store.doc(`studentProfiles/${target.profileId}`);
@@ -496,7 +578,7 @@ export const updateAcademicPreferences = onCall(
       if (merged.streamId === null && merged.grade !== undefined && merged.grade < 11) {
         delete merged.streamId;
       }
-      const validation = validateCompleteProfile(merged);
+      const validation = validateCompleteProfileCatalogue(merged, catalogueForUpdate);
       if (!validation.valid) {
         throw new HttpsError("invalid-argument", validation.errors.join("; "));
       }

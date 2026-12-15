@@ -33,11 +33,10 @@ page.on("pageerror", (e) => console.log("pageerror:", e.message.slice(0, 200)));
 await page.goto(`${base}/en/register`, { waitUntil: "domcontentloaded" });
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${outDir}/register-en-desktop.png`, fullPage: true });
-await page.check('input[name="eligibility"][value="adult-learner"]');
+await page.check("#register-adult-confirm");
 await page.fill("#register-name", "Adult Tester");
 await page.fill("#register-email", email);
 await page.fill("#register-password", password);
-await page.fill("#register-confirm", password);
 await page.click('button[type="submit"]');
 await page.waitForURL("**/verify-email", { timeout: 20000 }).catch(() => {});
 report("register redirects to verify-email", page.url().includes("/verify-email"), page.url());
@@ -110,9 +109,15 @@ await page
   .getByRole("button", { name: /check again/i })
   .click()
   .catch(() => {});
-await page.waitForTimeout(1500);
+await page.waitForTimeout(3000);
 const bodyVerify = await page.locator("body").innerText();
-report("verify page reports verified (after link)", verified && /verified/i.test(bodyVerify));
+report(
+  "verify check routes onward after verification (5J.5)",
+  verified &&
+    (/verified/i.test(bodyVerify) ||
+      /onboarding|dashboard|account/.test(page.url())),
+  page.url(),
+);
 await page.goto(`${base}/en/account`, { waitUntil: "domcontentloaded" });
 await page.waitForTimeout(1500);
 const accountBody = await page.locator("body").innerText();
@@ -151,14 +156,17 @@ await page.click('button[type="submit"]');
 // Post-login routing resolves server account state first (Phase 5B.1C);
 // emulator cold-start callables can take several seconds, so assert
 // arrival with a bounded wait instead of a fixed sleep.
-await page.waitForURL("**/account", { timeout: 20000 }).catch(() => {});
-report("login reaches account", page.url().includes("/account"), page.url());
+await page.waitForURL((url) => !url.pathname.endsWith("/login"), { timeout: 30000 }).catch(() => {});
+report(
+  "login reaches account or onboarding (auto-provisioned student)",
+  page.url().includes("/account") || page.url().includes("/onboarding"),
+  page.url(),
+);
 
 // --- Google popup (best effort) ---
 try {
   await page.goto(`${base}/en/login`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
-  await page.check('input[name="eligibility"][value="adult-learner"]');
   const popupPromise = page.waitForEvent("popup", { timeout: 8000 });
   await page.getByRole("button", { name: /Continue with Google/i }).click();
   const popup = await popupPromise;
@@ -194,7 +202,7 @@ try {
   const afterGoogle = await page.locator("body").innerText();
   report(
     "google sign-in completed",
-    page.url().includes("/account") || /Your account/.test(afterGoogle),
+    /account|onboarding|dashboard/.test(page.url()) || /Your account/.test(afterGoogle),
     page.url(),
   );
   await page

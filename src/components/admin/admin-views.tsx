@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { AuthErrorAlert } from "@/components/auth/auth-ui";
 import {
@@ -89,6 +90,7 @@ export function useAdminLoader<T>(loader: () => Promise<T>) {
 export function AdminOverviewView() {
   const t = useTranslations("auth.admin.overview");
   const { data, error, reload } = useAdminLoader<AdminOverview>(() => getAdminOverview());
+  const cms = useAdminLoader(() => getCmsOverview());
 
   if (error) {
     return (
@@ -109,24 +111,46 @@ export function AdminOverviewView() {
     );
   }
 
-  const cards = [
-    { label: t("learners"), value: data.counts.learners, icon: "book" as const },
-    { label: t("parents"), value: data.counts.parents, icon: "parents" as const },
-    { label: t("administrators"), value: data.counts.administrators, icon: "badge" as const },
-    { label: t("boards"), value: data.counts.boards, icon: "globe" as const },
-    { label: t("curricula"), value: data.counts.curricula, icon: "layers" as const },
+  const cmsCounts = cms.data?.counts ?? null;
+  const unpublishedCurricula = Math.max(0, data.counts.curricula - data.counts.publishedCurricula);
+  const storageAvailable = getFirebaseCapabilities(getFirebaseEnvRecord()).storage;
+  const topicsWithout = cmsCounts?.topicsWithoutContent ?? null;
+
+  const actionCards = [
     {
-      label: t("published"),
-      value: data.counts.publishedCurricula,
+      label: t("pendingReviews"),
+      value: cmsCounts ? `${cmsCounts.pendingReviews ?? 0}` : "—",
+      href: "/admin/review-publish?section=queue",
+      icon: "clock" as const,
+      tone: "accent" as const,
+    },
+    {
+      label: t("cmsPendingApplications"),
+      value: cmsCounts ? `${cmsCounts.pendingApplications ?? 0}` : "—",
+      href: "/admin/contributors",
+      icon: "badge" as const,
+    },
+    {
+      label: t("cmsPublished"),
+      value: cmsCounts ? `${cmsCounts.published ?? 0}` : "—",
+      href: "/admin/review-publish?section=published",
       icon: "check" as const,
       tone: "success" as const,
     },
     {
-      label: t("pendingReviews"),
-      value: data.counts.pendingReviews,
-      icon: "clock" as const,
-      tone: "accent" as const,
+      label: t("topicsWithoutContent"),
+      value: topicsWithout === null ? t("topicsWithoutUnavailable") : `${topicsWithout}`,
+      href: "/admin/curriculum-explorer",
+      icon: "layers" as const,
     },
+  ];
+
+  const quickActions = [
+    { label: t("createContent"), href: "/admin/content-studio" },
+    { label: t("manageCurriculum"), href: "/admin/curriculum-explorer" },
+    { label: t("reviewSubmissions"), href: "/admin/review-publish?section=queue" },
+    { label: t("manageContributors"), href: "/admin/contributors" },
+    { label: t("manageUsers"), href: "/admin/users-access" },
   ];
 
   return (
@@ -136,18 +160,48 @@ export function AdminOverviewView() {
           ? t("syntheticNotice")
           : t("cloudNotice")}
       </p>
+
+      <section aria-labelledby="admin-quick-title" className="space-y-3">
+        <h2 id="admin-quick-title" className="font-display text-lg font-extrabold text-ink">
+          {t("quickActions")}
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          {quickActions.map((action) => (
+            <Link key={action.href} href={action.href} className={buttonStyles({ variant: "secondary", size: "md" })}>
+              {action.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
-          <StatCard
-            key={card.label}
-            label={card.label}
-            value={`${card.value}`}
-            icon={card.icon}
-            tone={card.tone}
-          />
+        {actionCards.map((card) => (
+          <Link key={card.label} href={card.href} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-brand">
+            <StatCard label={card.label} value={card.value} icon={card.icon} tone={card.tone} />
+          </Link>
         ))}
       </div>
-      <CmsCountsSection />
+
+      {unpublishedCurricula > 0 || !storageAvailable ? (
+        <div className="space-y-2" role="status">
+          {unpublishedCurricula > 0 ? (
+            <p className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-xs leading-5 font-semibold text-warning">
+              {t("unpublishedAlert", { count: unpublishedCurricula })}
+            </p>
+          ) : null}
+          {!storageAvailable ? (
+            <p className="rounded-xl border border-border bg-surface px-4 py-3 text-xs leading-5 text-muted">
+              {t("storageOffAlert")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {cmsCounts ? (
+        <p className="text-xs tabular-nums text-muted">
+          {t("cmsChapters")}: {cmsCounts.chapters ?? 0} · {t("cmsTopics")}: {cmsCounts.topics ?? 0} ·{" "}
+          {t("cmsApproved")}: {cmsCounts.approvedAwaitingPublication ?? 0}
+        </p>
+      ) : null}
       <section aria-labelledby="admin-recent-title">
         <h2 id="admin-recent-title" className="font-display text-lg font-extrabold text-ink">
           {t("recentActivity")}
@@ -171,33 +225,6 @@ export function AdminOverviewView() {
         )}
       </section>
     </div>
-  );
-}
-
-function CmsCountsSection() {
-  const t = useTranslations("auth.admin.overview");
-  const { data } = useAdminLoader(() => getCmsOverview());
-  if (!data) return null;
-  const labels: readonly [string, string][] = [
-    ["chapters", t("cmsChapters")],
-    ["topics", t("cmsTopics")],
-    ["pendingReviews", t("cmsPendingReviews")],
-    ["approvedAwaitingPublication", t("cmsApproved")],
-    ["published", t("cmsPublished")],
-    ["pendingApplications", t("cmsPendingApplications")],
-    ["approvedContributors", t("cmsContributors")],
-  ];
-  return (
-    <section aria-labelledby="admin-cms-title">
-      <h2 id="admin-cms-title" className="font-display text-lg font-extrabold text-ink">
-        {t("cmsTitle")}
-      </h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {labels.map(([key, label]) => (
-          <StatCard key={key} label={label} value={`${data.counts[key] ?? 0}`} icon="layers" />
-        ))}
-      </div>
-    </section>
   );
 }
 

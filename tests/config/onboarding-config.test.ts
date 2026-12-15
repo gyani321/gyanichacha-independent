@@ -15,9 +15,13 @@ import {
   INTERFACE_LANGUAGES,
   LEARNING_PREFERENCE_IDS as FN_PREFERENCES,
   SENIOR_SECONDARY_STREAMS as FN_STREAMS,
+  catalogueIsEmpty,
+  catalogueStreamsFor,
   getCurriculumAvailability,
   themeIdForGrade,
   validateCompleteProfile,
+  validateCompleteProfileCatalogue,
+  validateDraftAgainstCatalogue,
 } from "../../functions/src/modules/accounts/academic-config";
 
 describe("onboarding configuration parity (client vs Functions)", () => {
@@ -99,5 +103,74 @@ describe("onboarding configuration parity (client vs Functions)", () => {
     expect(
       validateCompleteProfile({ ...base, grade: 7, learningPreferences: ["xp-farming"] }).valid,
     ).toBe(false);
+  });
+});
+
+describe("Phase 5J.5 catalogue validation", () => {
+  const catalogue = {
+    boards: [{ id: "test-board" }],
+    gradeConfigs: [
+      { boardId: "test-board", grade: 5, streamIds: [] },
+      { boardId: "test-board", grade: 11, streamIds: ["science"] },
+      { boardId: "test-board", grade: 4, streamIds: ["science", "commerce"] },
+    ],
+    streams: [{ id: "science" }, { id: "commerce" }],
+  };
+  const base = {
+    learningProgram: "school",
+    boardId: "test-board",
+    interfaceLanguage: "en",
+    contentLanguages: ["en"],
+  };
+
+  test("catalogue helpers resolve configured streams", () => {
+    expect(catalogueIsEmpty({ boards: [], gradeConfigs: [], streams: [] })).toBe(true);
+    expect(catalogueIsEmpty(catalogue)).toBe(false);
+    expect(catalogueStreamsFor(catalogue, "test-board", 5)).toEqual([]);
+    expect(catalogueStreamsFor(catalogue, "test-board", 11)).toEqual(["science"]);
+    expect(catalogueStreamsFor(catalogue, "test-board", 7)).toBeNull();
+  });
+
+  test("stream required exactly when configured (incl. grade 4 legacy config)", () => {
+    expect(validateCompleteProfileCatalogue({ ...base, grade: 5 }, catalogue).valid).toBe(true);
+    expect(
+      validateCompleteProfileCatalogue({ ...base, grade: 5, streamId: "science" }, catalogue).valid,
+    ).toBe(false);
+    expect(validateCompleteProfileCatalogue({ ...base, grade: 11 }, catalogue).valid).toBe(false);
+    expect(
+      validateCompleteProfileCatalogue({ ...base, grade: 11, streamId: "commerce" }, catalogue)
+        .valid,
+    ).toBe(false);
+    expect(
+      validateCompleteProfileCatalogue({ ...base, grade: 11, streamId: "science" }, catalogue)
+        .valid,
+    ).toBe(true);
+    // Streams configured below Class 11 are honoured from the catalogue.
+    expect(
+      validateCompleteProfileCatalogue({ ...base, grade: 4, streamId: "science" }, catalogue)
+        .valid,
+    ).toBe(true);
+  });
+
+  test("unknown board/grade associations are rejected; draft checks are partial-safe", () => {
+    expect(
+      validateCompleteProfileCatalogue({ ...base, grade: 7 }, catalogue).valid,
+    ).toBe(false);
+    expect(
+      validateCompleteProfileCatalogue({ ...base, boardId: "nope", grade: 5 }, catalogue).valid,
+    ).toBe(false);
+    expect(
+      validateDraftAgainstCatalogue({ boardId: "test-board", grade: 7 }, catalogue).length,
+    ).toBeGreaterThan(0);
+    expect(
+      validateDraftAgainstCatalogue({ boardId: "test-board", grade: 5 }, catalogue),
+    ).toEqual([]);
+    // Empty catalogue: legacy fallback applies (no catalogue errors).
+    expect(
+      validateDraftAgainstCatalogue(
+        { boardId: "cbse", grade: 7 },
+        { boards: [], gradeConfigs: [], streams: [] },
+      ),
+    ).toEqual([]);
   });
 });

@@ -15,7 +15,7 @@ import {
   type User,
 } from "firebase/auth";
 import { initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, updateDoc, Timestamp, type Firestore } from "firebase/firestore";
+import { deleteDoc, doc, setDoc, updateDoc, Timestamp, type Firestore } from "firebase/firestore";
 import { callCallable } from "./callable-helper";
 
 /**
@@ -138,6 +138,7 @@ describe("adult onboarding", () => {
     adultUser = await registerAndVerify(adultEmail);
     const provisioned = await call(adultUser, "requestAccountProvisioning", {
       accountType: "adult-learner",
+      adultConfirmed: true,
     });
     expect(resultData(provisioned)).toMatchObject({ provisioned: true, role: "student" });
 
@@ -224,7 +225,7 @@ describe("adult onboarding", () => {
 describe("guardian-managed onboarding", () => {
   test("pending consent blocks save; granted consent allows completion", async () => {
     parentUser = await registerAndVerify(parentEmail);
-    await call(parentUser, "requestAccountProvisioning", { accountType: "parent" });
+    await call(parentUser, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
 
     const created = await call(parentUser, "createGuardianLearnerProfile", {
       displayName: "Onboarding Learner",
@@ -258,7 +259,7 @@ describe("guardian-managed onboarding", () => {
 
   test("another parent cannot read or modify the learner's onboarding", async () => {
     const other = await registerAndVerify(parent2Email);
-    await call(other, "requestAccountProvisioning", { accountType: "parent" });
+    await call(other, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
 
     const read = await call(other, "getOnboardingState", { learnerId });
     expect(errorStatus(read)).toMatch(/PERMISSION_DENIED/);
@@ -322,4 +323,120 @@ describe("guardian-managed onboarding", () => {
     // Measured 27.9s (pass) / 30.1s (timeout) on this workstation in
     // Phase 5B.1B runs; siblings in this file already allow 120s+.
   }, 120_000);
+});
+
+/**
+ * Phase 5J.5 catalogue tests. Seeded docs are deleted in `finally` so the
+ * shared emulator suite returns to the empty-catalogue legacy fallback for
+ * every other file.
+ */
+describe("onboarding catalogue (Phase 5J.5)", () => {
+  test("catalogue drives board/grade/stream association validation", async () => {
+    const boardId = `catalogue-test-board-${stamp}`;
+    const seedRefs = [
+      `boards/${boardId}`,
+      `gradeConfigs/${boardId}_g5`,
+      `gradeConfigs/${boardId}_g11`,
+      `streams/catalogue-science-${stamp}`,
+    ];
+    try {
+      await rulesEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore() as unknown as Firestore;
+        await setDoc(doc(db, "boards", boardId), {
+          code: boardId,
+          nameEn: "Catalogue Test Board",
+          nameHi: "Catalogue Test Board",
+          status: "active",
+        });
+        await setDoc(doc(db, "gradeConfigs", `${boardId}_g5`), {
+          boardId,
+          grade: 5,
+          streamIds: [],
+          status: "active",
+        });
+        await setDoc(doc(db, "gradeConfigs", `${boardId}_g11`), {
+          boardId,
+          grade: 11,
+          streamIds: [`catalogue-science-${stamp}`],
+          status: "active",
+        });
+        await setDoc(doc(db, "streams", `catalogue-science-${stamp}`), {
+          code: `catalogue-science-${stamp}`,
+          nameEn: "Science",
+          nameHi: "Science",
+          status: "active",
+        });
+      });
+
+      const catUser = await registerAndVerify(`onboard.catalogue.${stamp}@example.com`);
+      await call(catUser, "requestAccountProvisioning", {
+        accountType: "adult-learner",
+        adultConfirmed: true,
+      });
+
+      const catalogueRes = await call(catUser, "getOnboardingCatalogue", {});
+      expect(catalogueRes.status).toBe(200);
+      const catalogue = resultData(catalogueRes) as {
+        boards: { id: string }[];
+        gradeConfigs: { boardId: string; grade: number; streamIds: string[] }[];
+      };
+      expect(catalogue.boards.some((b) => b.id === boardId)).toBe(true);
+      expect(
+        catalogue.gradeConfigs.some(
+          (g) => g.boardId === boardId && g.grade === 11 && g.streamIds.length === 1,
+        ),
+      ).toBe(true);
+      expect(
+        catalogue.gradeConfigs.some((g) => g.boardId === boardId && g.grade === 5),
+      ).toBe(true);
+
+      // Grade not configured for this board: rejected at save and complete.
+      const badSave = await call(catUser, "saveOnboardingProgress", {
+        step: 1,
+        draft: { boardId, grade: 7 },
+      });
+      expect(errorStatus(badSave)).toMatch(/INVALID_ARGUMENT/);
+
+      const badComplete = await call(catUser, "completeOnboarding", {
+        profile: {
+          ...SCHOOL_PROFILE,
+          boardId,
+          grade: 7,
+        },
+      });
+      expect(errorStatus(badComplete)).toMatch(/INVALID_ARGUMENT/);
+
+      // Stream configured for grade 11 but a foreign stream id is rejected.
+      const badStream = await call(catUser, "completeOnboarding", {
+        profile: {
+          ...SCHOOL_PROFILE,
+          boardId,
+          grade: 11,
+          streamId: "commerce",
+        },
+      });
+      expect(errorStatus(badStream)).toMatch(/INVALID_ARGUMENT/);
+
+      // Configured combination (grade 5, no streams) completes.
+      const good = await call(catUser, "completeOnboarding", {
+        profile: {
+          ...SCHOOL_PROFILE,
+          boardId,
+          grade: 5,
+          streamId: null,
+        },
+      });
+      expect(good.status).toBe(200);
+      expect(resultData(good)).toMatchObject({ alreadyCompleted: false });
+    } finally {
+      await rulesEnv
+        .withSecurityRulesDisabled(async (context) => {
+          const db = context.firestore() as unknown as Firestore;
+          for (const ref of seedRefs) {
+            await deleteDoc(doc(db, ref)).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, 180_000);
 });

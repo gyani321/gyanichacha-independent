@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { buttonStyles } from "@/components/ui/button";
+import { ContributorRegisterLink } from "@/components/cms/contributor-register-link";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -25,9 +26,7 @@ export default async function Page() {
         <Link href="/contributor/application" className={buttonStyles({ size: "lg" })}>
           {t("applyCta")}
         </Link>
-        <Link href="/register" className={buttonStyles({ variant: "secondary", size: "lg" })}>
-          {t("createAccountCta")}
-        </Link>
+        <ContributorRegisterLink label={t("createAccountCta")} />
       </div>
     </section>
   );

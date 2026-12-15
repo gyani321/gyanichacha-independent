@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -10,9 +10,12 @@ import { AuthErrorAlert } from "./auth-ui";
 import { useAuth } from "./auth-provider";
 import {
   accountErrorCode,
+  clearAdultSignupIntent,
+  clearSignupIntents,
   getMyAccount,
+  hasAdultSignupIntent,
+  isContributorSignupIntent,
   requestProvisioning,
-  type AccountType,
   type MyAccount,
 } from "@/services/accounts/account-service";
 import { adminLandingPath, isStaffRole } from "@/lib/auth/resolve-home";
@@ -20,9 +23,21 @@ import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
 import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 
 /**
- * Server-provisioning panel for the temporary account page. Provisioning is
- * performed by the `requestAccountProvisioning` callable (Admin SDK,
- * emulator-only in this phase); the client cannot set roles directly.
+ * Account setup panel (Phase 5J.5 simplified auth).
+ *
+ * Verified adult learners are provisioned automatically by the trusted
+ * backend call on their first verified sign-in (home-service) — this panel
+ * never asks account-type questions. It only renders:
+ * - a one-time auto-provision attempt when the signup adult intent survives
+ *   in this browser session (e.g. verification finished via the email link),
+ * - a single adult-confirmation fallback for migration (legacy accounts /
+ *   lost session intent) — choosing "set up as adult learner" is the only
+ *   self-service path now; parent provisioning UI is deferred (existing
+ *   parent accounts keep working, records/consent machinery retained),
+ * - the awaiting-approval state for cloud users without staging membership,
+ * - ready/blocked/staff states for provisioned accounts.
+ * The server (`requestAccountProvisioning`) is authoritative: idempotent,
+ * type-locked, claim-converging, never escalating.
  */
 export function AccountProvisioning() {
   const t = useTranslations("auth.account");
@@ -34,7 +49,8 @@ export function AccountProvisioning() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [intent, setIntent] = useState<AccountType | null>(null);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const autoTried = useRef(false);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -47,9 +63,24 @@ export function AccountProvisioning() {
     }
   }, []);
 
+  const provisionAdult = useCallback(async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await requestProvisioning("adult-learner", locale, true);
+      clearSignupIntents();
+      await reload();
+    } catch (caught) {
+      const code = accountErrorCode(caught);
+      setError(code === "failed-precondition" ? te("email-verification-required") : te("unknown"));
+    } finally {
+      setBusy(false);
+    }
+  }, [locale, reload, te]);
+
   useEffect(() => {
     if (!getFirebaseCapabilities(getFirebaseEnvRecord()).functions) {
-      return; // Render guard below handles this mode; no callable is invoked.
+      return;
     }
     if (status !== "authenticated" && status !== "verification-required") {
       return;
@@ -57,12 +88,30 @@ export function AccountProvisioning() {
     let cancelled = false;
     (async () => {
       try {
-        const accountResult = await getMyAccount();
+        let accountResult = await getMyAccount();
         if (cancelled) return;
-        setAccount(accountResult);
-        const stored = sessionStorage.getItem("gyani.accountIntent");
-        if (stored === "adult-learner" || stored === "parent") {
-          setIntent(stored);
+        // One-time auto-provision when the signup intent is present in this
+        // session (home-service normally consumes it at login; this covers
+        // verification completed through the email link in this browser).
+        if (
+          !autoTried.current &&
+          !accountResult.provisioned &&
+          accountResult.reason === "not-provisioned" &&
+          user?.emailVerified &&
+          hasAdultSignupIntent() &&
+          !isContributorSignupIntent()
+        ) {
+          autoTried.current = true;
+          try {
+            await requestProvisioning("adult-learner", locale, true);
+            clearAdultSignupIntent();
+            accountResult = await getMyAccount();
+          } catch {
+            // Fall through: the setup panel below offers the same action.
+          }
+        }
+        if (!cancelled) {
+          setAccount(accountResult);
         }
       } catch {
         if (!cancelled) {
@@ -77,30 +126,13 @@ export function AccountProvisioning() {
     return () => {
       cancelled = true;
     };
-  }, [status]);
-
-  async function provision(accountType: AccountType) {
-    setError(null);
-    setBusy(true);
-    try {
-      await requestProvisioning(accountType, locale);
-      sessionStorage.removeItem("gyani.accountIntent");
-      await reload();
-    } catch (caught) {
-      const code = accountErrorCode(caught);
-      setError(code === "failed-precondition" ? te("email-verification-required") : te("unknown"));
-    } finally {
-      setBusy(false);
-    }
-  }
+    // user?.emailVerified is the trigger; user object identity churns.
+  }, [status, user?.emailVerified, locale]);
 
   if (status !== "authenticated" && status !== "verification-required") {
     return null;
   }
 
-  // Defense in depth (Phase 5J): without deployed Functions there is no
-  // trusted provisioning callable to invoke — never fire doomed requests.
-  // The account view renders the full restricted cloud hub instead.
   if (!getFirebaseCapabilities(getFirebaseEnvRecord()).functions) {
     return (
       <section
@@ -131,8 +163,6 @@ export function AccountProvisioning() {
   }
 
   if (!account?.provisioned) {
-    // Spark staging gate (Phase 5J.1): verified Auth identity without
-    // authorized staging membership waits here — never type selection.
     if (account?.reason === "awaiting-backend-provisioning") {
       return (
         <section
@@ -151,8 +181,6 @@ export function AccountProvisioning() {
         </section>
       );
     }
-    // Backend failure is distinct from an unprovisioned account: show a
-    // recoverable error instead of account-type selection.
     if (account?.reason === "unavailable") {
       return (
         <section
@@ -204,27 +232,24 @@ export function AccountProvisioning() {
             {t("verifyCta")}
           </Link>
         ) : (
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-3 space-y-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-2 text-sm font-semibold text-ink-soft">
+              <input
+                id="provision-adult-confirm"
+                type="checkbox"
+                checked={adultConfirmed}
+                onChange={(event) => setAdultConfirmed(event.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-brand"
+              />
+              <span>{t("adultConfirmLabel")}</span>
+            </label>
             <Button
               type="button"
               size="lg"
-              className="flex-1"
-              disabled={busy}
-              aria-pressed={intent === "adult-learner"}
-              onClick={() => void provision("adult-learner")}
+              disabled={busy || !adultConfirmed}
+              onClick={() => void provisionAdult()}
             >
-              {t("provisionAsAdult")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              className="flex-1"
-              disabled={busy}
-              aria-pressed={intent === "parent"}
-              onClick={() => void provision("parent")}
-            >
-              {t("provisionAsParent")}
+              {busy ? t("provisionLoading") : t("setupAdultAccount")}
             </Button>
           </div>
         )}
@@ -233,6 +258,7 @@ export function AccountProvisioning() {
   }
 
   const isParent = account.role === "parent" || account.accountKind === "parent";
+  const isContributor = account.role === "contributor" || account.accountKind === "contributor";
   const staffRole = isStaffRole(account.role) ? account.role : null;
   const isBlocked = !!account.accountStatus && account.accountStatus !== "active";
 
@@ -255,7 +281,6 @@ export function AccountProvisioning() {
   }
 
   if (staffRole) {
-    // Staff never see learner/parent provisioning or onboarding actions.
     return (
       <section
         aria-labelledby="staff-heading"
@@ -296,11 +321,15 @@ export function AccountProvisioning() {
           {t("provisionedTitle")}
         </h2>
         <Badge variant="success">
-          {isParent ? t("parentRole") : (account.role ?? t("studentRole"))}
+          {isParent ? t("parentRole") : isContributor ? "Contributor" : (account.role ?? t("studentRole"))}
         </Badge>
       </div>
       <p className="mt-1.5 text-sm leading-6 text-muted">
-        {isParent ? t("provisionedParentBody") : t("provisionedStudentBody")}
+        {isParent
+          ? t("provisionedParentBody")
+          : isContributor
+            ? t("provisionedContributorBody")
+            : t("provisionedStudentBody")}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {isParent ? (
@@ -313,6 +342,11 @@ export function AccountProvisioning() {
               {t("openOnboarding")}
             </Link>
           </>
+        ) : isContributor ? (
+          <Link href="/contributor" className={buttonStyles({ size: "md" })}>
+            {t("openContributorStudio")}
+            <Icon name="arrow-right" size={16} />
+          </Link>
         ) : (
           <>
             <Link href="/onboarding" className={buttonStyles({ size: "md" })}>

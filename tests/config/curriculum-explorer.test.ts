@@ -13,27 +13,40 @@ import {
 } from "@/components/admin/curriculum-explorer-utils";
 import { visibleAdminNavItems } from "@/config/admin-navigation";
 
-describe("Phase 5J.2 Curriculum Explorer navigation", () => {
-  test("academic group collapses to boards + curriculum explorer (legacy routes preserved)", () => {
-    const items = visibleAdminNavItems(["content.read"]);
-    const hrefs = items.map((i) => i.href);
-    expect(hrefs).toContain("/admin/boards");
+describe("Phase 5J.4 admin navigation", () => {
+  test("sidebar regroups to Workspace/Management/Tools unified homes (legacy routes preserved)", () => {
+    const hrefs = visibleAdminNavItems(["content.read", "admin.overview", "users.read", "admin.access", "audit.read", "admin.bootstrap"]).map((i) => i.href);
     expect(hrefs).toContain("/admin/curriculum-explorer");
+    expect(hrefs).toContain("/admin/content-studio");
+    expect(hrefs).toContain("/admin/question-bank");
+    expect(hrefs).toContain("/admin/review-publish");
+    expect(hrefs).toContain("/admin/users-access");
+    expect(hrefs).toContain("/admin/settings");
     for (const legacy of [
+      "/admin/boards",
       "/admin/classes",
       "/admin/streams",
       "/admin/subjects",
       "/admin/curriculum",
       "/admin/chapters",
       "/admin/topics",
+      "/admin/videos",
+      "/admin/notes",
+      "/admin/questions",
+      "/admin/question-sets",
+      "/admin/review",
+      "/admin/publishing",
+      "/admin/users",
     ]) {
       expect(hrefs).not.toContain(legacy);
     }
   });
 
-  test("explorer is hidden without content.read", () => {
+  test("explorer/content are hidden without content.read; settings needs admin.access", () => {
     const hrefs = visibleAdminNavItems([]).map((i) => i.href);
     expect(hrefs).not.toContain("/admin/curriculum-explorer");
+    expect(hrefs).not.toContain("/admin/content-studio");
+    expect(hrefs).not.toContain("/admin/settings");
   });
 });
 

@@ -240,6 +240,30 @@ age. Before any public sign-up: review provider settings, enforce App Check, add
 provisioning/rate limiting, and complete the consent design (Phase 4B.3). See
 `docs/AUTHENTICATION.md` §3/§7. No cloud providers were enabled by 4B.2.
 
+**Updated Phase 5J.5:** the declaration is now a single signup checkbox recorded
+server-side (`adultConfirmed`/`eligibility` on the users document) and required for new
+provisioning, but it remains a self-declaration — it does not stop direct Auth API
+sign-ups (such identities sit unprovisioned/awaiting-approval until staging membership +
+trusted provisioning, which is the correct fail-closed posture). Auto-provisioning is
+intent-gated client-side only for triggering; the server still enforces verified email,
+backend gate, idempotency and type-lock. See `docs/SIMPLIFIED_AUTH_ARCHITECTURE.md`.
+
+### 30a. Onboarding catalogue is a bounded scan; empty catalogue falls back to legacy lists — Expected (Phase 5J.5)
+
+`getOnboardingCatalogue` reads boards (≤50), gradeConfigs (≤100) and streams (≤50) with
+hard caps. Beyond those bounds, or before any catalogue rows exist, behaviour degrades
+honestly (empty state in the wizard; legacy config lists only when the catalogue is
+completely empty). Boards without gradeConfigs offer no classes. Indexed queries replace
+the scans at deploy time.
+
+### 30b. Parent self-service signup deferred; existing parent accounts retained — Expected (Phase 5J.5)
+
+Ordinary registration no longer offers a parent path and the account panel has no parent
+button. Existing parent accounts keep `/parent` routing and the full consent machinery;
+the emulator synthetic fixture still works via trusted callables. New parent onboarding
+waits for real guardian verification (launch blocker, unchanged) — see
+`docs/FUTURE_PARENT_EMAIL_REPORTING.md` for the assessed email-reporting direction.
+
 ### 31. Emulator-only profiles and synthetic consent — Expected (updated Phase 4B.3)
 
 Provisioning now creates `users`, guardian-managed `studentProfiles`, `parentLinks` and

@@ -12,7 +12,6 @@ import {
   OrDivider,
   PasswordInput,
 } from "./auth-ui";
-import { EligibilityGate, type EligibilityChoice } from "./eligibility-gate";
 import {
   AuthServiceError,
   isPlausibleEmail,
@@ -30,7 +29,6 @@ export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
-  const [eligibility, setEligibility] = useState<EligibilityChoice>(null);
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -88,9 +86,6 @@ export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
     }
   }
 
-  const googleDisabled =
-    eligibility !== "adult-learner" && eligibility !== "parent" ? true : busy !== null;
-
   return (
     <div className="space-y-5">
       <DevEnvironmentNotice />
@@ -147,10 +142,9 @@ export function LoginForm({ afterLoginPath }: { afterLoginPath?: string }) {
       <OrDivider label={t("or")} />
 
       <div className="space-y-3">
-        <EligibilityGate value={eligibility} onChange={setEligibility} />
         <GoogleSignInButton
           label={t("google")}
-          disabled={googleDisabled}
+          disabled={busy !== null}
           busy={busy === "google"}
           onClick={handleGoogle}
         />

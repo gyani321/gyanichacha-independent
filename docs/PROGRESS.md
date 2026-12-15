@@ -28,6 +28,8 @@ describe proposed architecture; do not confuse the two.
 | Phase 5J.1 — Trusted Next.js Spark backend                 | Complete 2026-12-13; live activation pending owner ADC/applies (see §4s)   |
 | Phase 5J.2 — Simplified Academic Mgmt & Curriculum Explorer | Complete 2026-12-13; no cloud mutations (see §4t)                        |
 | Phase 5J.3 — Explorer accordion redesign & persistence fix | Complete 2026-12-14; cloud root cause fixed, no cloud writes (see §4u)   |
+| Phase 5J.4 — Unified admin UX & Content Studio             | Complete 2026-12-15; no cloud writes (see §4v)                             |
+| Phase 5J.5 — Simplified auth & onboarding                  | Complete 2026-12-15; auto-provisioning, no cloud writes (see §4w)         |
 | Phase 5B.1E — Integration testing & test hardening         | Complete 2026-12-12; Firebase 94/94 ×2, drives green (see §4o)              |
 | Phase 5B.1D — Interaction & UI stabilization               | Complete 2026-12-12; F-01/F-08/F-09/F-11/F-12/F-14/F-15 (see §4n)           |
 | Phase 5B.1C — Systematic authentication & navigation       | Complete 2026-12-12; resolver + role-aware guards (see §4m)                 |
@@ -687,6 +689,50 @@ cloud investigation; no cloud writes/deploys/commits.
   (`scripts/explorer-check.mjs`; `docs/screenshots/phase5j3/`). Cloud read-only probes:
   `cbse_g1`/`mp-state-board_g6`/`mp-state-board_g4` intact; equality-only shapes succeed
   live, old shapes still reproduce the index failure.
+
+## 4v. Implemented in Phase 5J.4 (unified admin UX, 2026-12-15)
+
+Owner-directed admin simplification; emulator-only, no cloud writes/deploys/commits.
+See `docs/PHASE_05J4_REPORT.md` (split-run browser evidence recorded honestly there).
+
+- **Navigation:** WORKSPACE/MANAGEMENT/TOOLS groups; legacy CMS routes preserved as
+  Content Studio / Question Bank / Review & Publish presets; `src/components/admin/admin-ui.tsx`.
+- **Content Studio:** `ContentForm` directly in the create panel (no nested manager),
+  edit hydration, preset context, block editor + preview, unsaved protection, Spark
+  upload gating; shared library filters/pagination/breadcrumb/author.
+- **Question Bank:** questions/sets tabs, duplicate drafts, add-to-set, ordered sets.
+  **Review & Publish:** unified sections + publish preflight + history.
+- **Contributors:** structured scope picker (no free-text). **Users & Access:** new
+  Super-Admin tester callables (`list/grant/revokeCloudTester`, `admin.bootstrap`,
+  `adultConfirmed` literal, audited; allowlist →80). Overview gained coverage counts
+  (bounded `topicsWithoutContent`); Import & Export workspace with structure CSV export.
+- **Verified:** lint/typecheck ✓ · unit **177/177** · Firebase targeted **35/35** · build ✓ ·
+  browser: explorer 21/21 + j4 surfaces across split runs (targeted 12/12).
+
+## 4w. Implemented in Phase 5J.5 (simplified auth/onboarding, 2026-12-15)
+
+Owner-directed after `docs/AUTH_AND_ONBOARDING_AUDIT.md`. Emulator-only; no cloud
+writes/deploys/billing/commits. See `docs/PHASE_05J5_REPORT.md`,
+`docs/SIMPLIFIED_AUTH_ARCHITECTURE.md`.
+
+- **Register/login:** single adult-confirmation checkbox (server-recorded
+  `adultConfirmed` + `eligibility` at provisioning); eligibility cards,
+  confirm-password and register remember-me removed; login gate removed;
+  verification-send failures surfaced via `verificationSent`.
+- **Auto-provisioning:** intent-gated (session hints only), server-idempotent,
+  type-locked, claim-converging on stored role, contributor-purpose excluded;
+  cloud non-members keep the awaiting-approval state.
+- **Onboarding:** `getOnboardingCatalogue` (bounded boards/gradeConfigs/streams,
+  allowlist →81); 2-step wizard (stream inline only when configured, no
+  defaults), backend association validation with legacy fallback on empty
+  catalogue, completion → `/dashboard`; profile options catalogue-derived.
+- **Parents:** signup/account parent choices removed (deferred); consent
+  records/state machine/rules/synthetic fixture untouched; existing parent
+  accounts keep `/parent` routing. Future report-email assessed only
+  (`docs/FUTURE_PARENT_EMAIL_REPORTING.md`).
+- **Verified:** lint/typecheck ✓ · unit **180/180** · Firebase targeted **26/26**
+  (provisioning/onboarding incl. catalogue/dashboard) · build ✓ · drives
+  onboarding **7/7**, auth **15/15**, parent **10/10**.
 
 ### Phase 3 tests
 

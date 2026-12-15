@@ -55,16 +55,64 @@ async function callable<TArgs, TResult>(name: string) {
 export async function requestProvisioning(
   accountType: AccountType,
   interfaceLanguage?: string,
+  adultConfirmed?: boolean,
 ): Promise<ProvisionResult> {
   const fn = await callable<
-    { accountType: AccountType; interfaceLanguage?: string },
+    { accountType: AccountType; interfaceLanguage?: string; adultConfirmed?: true },
     ProvisionResult
   >("requestAccountProvisioning");
   const result = await fn({
     accountType,
     ...(interfaceLanguage ? { interfaceLanguage: interfaceLanguage as "en" | "hi" } : {}),
+    ...(adultConfirmed ? { adultConfirmed: true as const } : {}),
   });
   return result.data;
+}
+
+/**
+ * Phase 5J.5 signup-intent flags (sessionStorage only — navigation hints,
+ * never authorization). The adult flag is set by the single signup checkbox
+ * and consumed once by trusted auto-provisioning after email verification.
+ * The contributor purpose flag (set from Become-a-contributor) suppresses
+ * auto-provisioning so a contributor applicant's account is never converted
+ * to student before approval can run (approval refuses provisioned roles).
+ */
+const ADULT_INTENT_KEY = "gyani.adultConfirmed";
+const PURPOSE_KEY = "gyani.signupPurpose";
+
+function storage(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function markAdultSignupIntent(): void {
+  storage()?.setItem(ADULT_INTENT_KEY, "1");
+}
+
+export function hasAdultSignupIntent(): boolean {
+  return storage()?.getItem(ADULT_INTENT_KEY) === "1";
+}
+
+export function clearAdultSignupIntent(): void {
+  storage()?.removeItem(ADULT_INTENT_KEY);
+}
+
+export function markContributorSignupIntent(): void {
+  storage()?.setItem(PURPOSE_KEY, "contributor");
+}
+
+export function isContributorSignupIntent(): boolean {
+  return storage()?.getItem(PURPOSE_KEY) === "contributor";
+}
+
+export function clearSignupIntents(): void {
+  storage()?.removeItem(ADULT_INTENT_KEY);
+  storage()?.removeItem(PURPOSE_KEY);
+  // Legacy Phase 4B intent key: read once for migration tolerance, then drop.
+  storage()?.removeItem("gyani.accountIntent");
 }
 
 export async function getMyAccount(): Promise<MyAccount> {
