@@ -129,3 +129,20 @@ export {
 export { importContentRows } from "./modules/cms/imports";
 export { listMyNotifications, markNotificationRead } from "./modules/cms/notifications";
 export { getCmsOverview } from "./modules/cms/overview";
+// Phase 6 student learning (Checkpoint 1)
+export {
+  createBookmark,
+  getChapterTopics,
+  getContinueLearning,
+  getLearningActivity,
+  getLearningDashboard,
+  getLearningProgress,
+  getLearningResource,
+  getMyLearningSubjects,
+  getSubjectChapters,
+  getTopicResources,
+  listMyBookmarks,
+  recordStudySession,
+  removeBookmark,
+  updateLearningProgress,
+} from "./modules/learning/learning";

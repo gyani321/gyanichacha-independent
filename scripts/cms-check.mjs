@@ -287,13 +287,28 @@ async function selectClass8Curriculum(targetPage) {
   await targetPage.waitForTimeout(1500);
 }
 
+// Warm the CMS callables (unauthenticated 401s still force function loads):
+// first-hit emulator loads otherwise surface as deadline-exceeded in forms.
+for (const name of ["createContentRevision", "listContentRevisions", "submitContentForReview", "getContributorProfile", "getAdminContext", "listReviewQueue", "startReview", "approveRevision", "getCmsOverview", "getAdminOverview"]) {
+  await fetch(`http://127.0.0.1:5001/demo-gyanichacha/asia-south1/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data: {} }),
+  }).catch(() => undefined);
+}
 await page.goto(`${base}/en/contributor/videos`, { waitUntil: "domcontentloaded" });
-await page.waitForSelector("button", { timeout: 90000 }).catch(() => {});
-await page
-  .waitForFunction(() => /New content/i.test(document.body.innerText), null, {
-    timeout: 90000,
-  })
-  .catch(() => {});
+// Warmed-emulator readiness: reload while the guard resolves (cold first-hit
+// callable failures are retried by the guard itself; this bounds the drive).
+for (let attempt = 0; attempt < 3; attempt++) {
+  const ready = await page
+    .waitForFunction(() => /New content/i.test(document.body.innerText), null, {
+      timeout: 90000,
+    })
+    .then(() => true)
+    .catch(() => false);
+  if (ready) break;
+  await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+}
 await page.waitForTimeout(2000);
 await page.getByRole("button", { name: /New content/i }).click();
 await page.waitForTimeout(1500);
@@ -378,11 +393,22 @@ report("contributor uploads PDF note via UI", !noteRevs.empty, `revs=${noteRevs.
 // --- Reviewer approves via UI ---
 await loginUi(page, reviewerEmail);
 await page.goto(`${base}/en/admin/review`, { waitUntil: "domcontentloaded" });
-await page
-  .waitForFunction(() => /Drive intro video/i.test(document.body.innerText), null, {
-    timeout: 90000,
-  })
-  .catch(() => {});
+await page.waitForTimeout(3000);
+if (/does not have administrator permission/i.test(await page.locator("body").innerText().catch(() => ""))) {
+  await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+  await page.waitForTimeout(3000);
+}
+for (let attempt = 0; attempt < 3; attempt++) {
+  const shown = await page
+    .waitForFunction(() => /Drive intro video/i.test(document.body.innerText), null, {
+      timeout: 60000,
+    })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) break;
+  await page.getByRole("button", { name: /Retry|try again/i }).first().click().catch(() => {});
+  await page.waitForTimeout(3000);
+}
 const reviewBody = await page.locator("body").innerText();
 report("review queue shows submission", /Drive intro video/i.test(reviewBody), "");
 const driveRow = page.locator("li", { hasText: `Drive intro video ${stamp}` }).first();

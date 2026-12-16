@@ -718,3 +718,27 @@ helpers, and the synthetic fixture stay intact for existing accounts.
 Established accounts are untouched. Adult confirmation remains a declaration (not age
 proof) — Console/provider controls stay a launch requirement. Catalogue reads are bounded
 scans until indexed queries ship at deploy time.
+
+## ADR-041 — Student learning serves published revisions through one authorized backend module (Phase 6)
+
+**Date:** 2026-12-15
+**Status:** Accepted (owner-directed)
+
+**Context:** Published lesson bodies were not copied into the `publishedContent`
+projection, student/parent roles were rejected by CMS callables, and no
+progress/bookmark model existed. Phase 6 needed real learning delivery without
+duplicating curriculum/CMS records or weakening review/publish gates.
+
+**Decision:** Serve students exclusively through a new `modules/learning`
+backend that re-authorizes every request (backend gate, verified/active/
+provisioned, consent, completed onboarding, full academic parent chain) and
+loads bodies only from the still-`published` revision referenced by the
+projection. Completion is revision-bound (lesson+video required, notes
+supplementary, questions withheld to Phase 7); progress/bookmarks use
+deterministic transactional ids. Published revisions may be superseded by a
+new draft revision without mutating the live published document.
+
+**Consequences:** Draft edits can never leak to students; unpublish denies
+immediately. Bounded equality-only scans keep Spark viable without new
+composite indexes. Uploaded-file playback is emulator-only until Blaze
+storage exists (honest unavailable states on Spark).

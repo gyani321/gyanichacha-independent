@@ -1,5 +1,14 @@
 # Security and Child Privacy
 
+**Phase 6 note (2026-12-15):** student learning handlers re-authorize every request
+(backend gate, verified/active/provisioned, guardian consent, completed onboarding,
+full academic parent chain) and serve content only from still-published revisions;
+drafts, review metadata, contributor identity, ownership declarations, and question
+answer keys are never projected to students. Progress/bookmark/state collections are
+deny-by-default in rules (callable-only writes, deterministic per-learner ids).
+Uploaded-file URLs are short-lived signed URLs minted only after eligibility checks
+in the emulator; Spark returns an honest unavailable state instead of links.
+
 **Phase 5J.5 note (2026-12-15):** signup adult confirmation is a single recorded
 self-declaration required server-side for new provisioning (`adultConfirmed` on the users
 document); it is not age/identity proof and does not stop direct Auth API sign-ups — such

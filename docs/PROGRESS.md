@@ -30,6 +30,8 @@ describe proposed architecture; do not confuse the two.
 | Phase 5J.3 — Explorer accordion redesign & persistence fix | Complete 2026-12-14; cloud root cause fixed, no cloud writes (see §4u)   |
 | Phase 5J.4 — Unified admin UX & Content Studio             | Complete 2026-12-15; no cloud writes (see §4v)                             |
 | Phase 5J.5 — Simplified auth & onboarding                  | Complete 2026-12-15; auto-provisioning, no cloud writes (see §4w)         |
+| Phase 6 — Functional student learning system               | Complete 2026-12-15; real published-content learning, no cloud writes (see §4x) |
+| Phase 6.1 — Hosted Spark MVP release candidate             | RC complete 2026-12-15; owner deployment checkpoint (see §4y)             |
 | Phase 5B.1E — Integration testing & test hardening         | Complete 2026-12-12; Firebase 94/94 ×2, drives green (see §4o)              |
 | Phase 5B.1D — Interaction & UI stabilization               | Complete 2026-12-12; F-01/F-08/F-09/F-11/F-12/F-14/F-15 (see §4n)           |
 | Phase 5B.1C — Systematic authentication & navigation       | Complete 2026-12-12; resolver + role-aware guards (see §4m)                 |
@@ -733,6 +735,55 @@ writes/deploys/billing/commits. See `docs/PHASE_05J5_REPORT.md`,
 - **Verified:** lint/typecheck ✓ · unit **180/180** · Firebase targeted **26/26**
   (provisioning/onboarding incl. catalogue/dashboard) · build ✓ · drives
   onboarding **7/7**, auth **15/15**, parent **10/10**.
+
+## 4x. Implemented in Phase 6 (student learning system, 2026-12-15)
+
+Owner-directed; Phase 5K folded in as regression scope. Emulator-only; no
+cloud writes/deploys/billing/commits. See `docs/PHASE_06_REPORT.md`.
+
+- **Backend (`functions/src/modules/learning/`):** 14 callables — subjects,
+  chapters, topics, topic resources, resource detail (published-revision
+  bodies, sanitized blocks, YouTube-only external ids, emulator-only signed
+  asset URLs), dashboard summary, progress (opened/checkpoint/completed,
+  transactional), bookmarks (idempotent), continue-learning, activity,
+  capped study-session heartbeats. Every handler re-authorizes (backend
+  gate, verified/active/provisioned, guardian consent, onboarding complete,
+  full academic chain, published-revision status). Questions withheld until
+  Phase 7; no answer keys served. Pure aggregation in `progress-model.ts`.
+- **CMS fix (6K enabler):** a *published* revision may be superseded by a new
+  draft revision (published doc untouched until publish supersedes it).
+- **Frontend:** new `(student)` layout/nav; dashboard converted to real data
+  (subjects with progress, continue-learning, recent activity, bookmarks,
+  measured minutes only; fictional XP/coins/achievements removed);
+  `/subjects`, `/subjects/[curriculumId]/[subjectId]`, `/learn/[contentId]`
+  workspace (blocks, YouTube-nocookie, upload-video checkpoints, bookmark +
+  explicit complete, prev/next, topic sidebar, visible-only study
+  heartbeat), `/bookmarks`, `/activity`. EN+HI.
+- **Verified:** lint/typecheck ✓ · unit **183/183** · learning integration
+  **5/5** (real author→review→approve→publish→learn→revise→republish→
+  unpublish lifecycle) · drives learning **15/15**, auth 15/15,
+  onboarding 7/7, parent 10/10 · cms-check partial (approval ✓, studio
+  step timeout — pre-existing cold-load flake, see test matrix).
+
+## 4y. Phase 6.1 hosted Spark MVP release candidate (2026-12-15)
+
+Owner-directed urgent hosted demo (client deadline 2026-12-17); no Blaze,
+deploys, IAM/DNS changes, cloud writes, or commits. See
+`docs/MVP_RELEASE_TRACKER.md` + deployment guide.
+
+- **Runtime:** `scripts/hosted-server.mjs` fail-closed launcher (staging pin,
+  emulator absence, explicit Admin credentials via secret file or env pair,
+  built-handlers check, enforced staging flags) + `build:hosted`/
+  `start:hosted`; `render.yaml` (free, Singapore, Node 24, health check);
+  `GET /api/health`. Verified locally against the real project config
+  (read-only): health/home/backend 200, unauthenticated 401, ~130 MB RSS.
+- **Fixes:** production CSP YouTube frames; rate-limit XFF last-entry;
+  ContributorGuard/ReviewQueue cold-load retries (cms-check now 13/13).
+- **Read-only cloud inspection:** indexes `[]` verified via CLI; deployed
+  rules export blocked (403) — owner Console comparison required (B1).
+- **Verified:** lint/typecheck ✓ · unit 183/183 ✓ · build:hosted ✓ 183 pages.
+  Hosted acceptance NOT TESTED (no deployment exists). Owner actions are
+  sequenced in `MVP_SPARK_DEPLOYMENT_GUIDE.md` §9.
 
 ### Phase 3 tests
 

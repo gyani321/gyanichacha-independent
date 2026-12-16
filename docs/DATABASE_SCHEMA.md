@@ -105,6 +105,15 @@ private account document, not the student's learning profile.
 **Relationships:** `studentProfiles` shares the same ID for students. `parentLinks`, `consents`,
 `attempts`, ledgers, notifications and audit logs reference `uid`.
 
+**Phase 6 learning collections (callable-only; clients denied by rules):**
+`learningProgress/{profileId}_{contentId}` (state, published/completed revision
+ids, timestamps, video position, academic scope snapshot),
+`learningBookmarks/{profileId}_{contentId}` (title snapshot + academic ids),
+`learnerState/{profileId}` (last location + measured `totalActiveSeconds`).
+Deterministic ids make writes idempotent/transactional. Student reads serve
+bodies only from the `publishedContent` projection joined to its still-
+`published` `contentRevisions` document. See `docs/LEARNING_PROGRESS_MODEL.md`.
+
 **Example:**
 
 ```json

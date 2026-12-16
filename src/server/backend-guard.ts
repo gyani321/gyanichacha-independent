@@ -28,7 +28,7 @@ export const SPARK_DENIED_CALLABLES = new Set([
  * Explicit server-side allowlist for the Next/Spark API (Phase 5J.1
  * hardening). Loading handlers into server memory is not exposure: only
  * names below may be invoked through the route. 83 canonical exports
- * exist; 81 are allowlisted here, 2 are storage-dependent (separate set
+ * exist; 95 are allowlisted here, 2 are storage-dependent (separate set
  * above), 6 are hard-denied (above). Adding a callable requires adding
  * it here deliberately.
  */
@@ -124,6 +124,21 @@ export const SPARK_ALLOWED_CALLABLES = new Set([
   "listMyNotifications",
   "markNotificationRead",
   "getCmsOverview",
+  // Phase 6 student learning
+  "createBookmark",
+  "getChapterTopics",
+  "getContinueLearning",
+  "getLearningActivity",
+  "getLearningDashboard",
+  "getLearningProgress",
+  "getLearningResource",
+  "getMyLearningSubjects",
+  "getSubjectChapters",
+  "getTopicResources",
+  "listMyBookmarks",
+  "recordStudySession",
+  "removeBookmark",
+  "updateLearningProgress",
 ]);
 
 /** True when the route may invoke this callable (storage checked separately). */

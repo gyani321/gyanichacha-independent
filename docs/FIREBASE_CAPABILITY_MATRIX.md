@@ -31,6 +31,8 @@ Cloud Spark flow (Phase 5J.1): signed-out → login/register → `verification-r
 
 **Phase 5J.5 additions:** `getOnboardingCatalogue` (bounded boards/gradeConfigs/streams read, Spark allowlist 81) is available through the same transports for authorized members; adult auto-provisioning runs through the existing `requestAccountProvisioning` (now requiring `adultConfirmed` for new creations, claim-converging, contributor-excluded client-side). Non-members see the "verified — awaiting approval" account state and never reach provisioning, unchanged.
 
+**Phase 6 additions:** 14 student-learning callables (subjects/chapters/topics/resources/dashboard/progress/bookmarks/continue/activity/study; allowlist 95) run through the same transports for authorized members. Text lessons and YouTube embeds work on Spark via the Next transport; uploaded-file playback requires Storage (Blaze) and renders an honest unavailable state on Spark — emulator signed URLs only locally. No new indexes required (equality-only bounded queries).
+
 ## Fail-closed unlock rules (Blaze later)
 
 `functions`/`storage` become true in cloud **only** when the corresponding `NEXT_PUBLIC_FIREBASE_*_DEPLOYED=true` env flag is set by the deploy runbook after verification. Emulator mode is the only automatic true. Wrong project, mixed emulator flags, or missing config throw configuration errors before any network call.

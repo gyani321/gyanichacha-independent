@@ -294,9 +294,13 @@ export async function createRevisionInternal(
     if (!isOwner && !isEditorOrAbove(caller)) {
       throw permissionDenied("You cannot revise another contributor's content.");
     }
-    if (!["changes_requested", "rejected", "draft"].includes(String(prev.status))) {
+    // Phase 6 (Module 6K): starting a working draft that supersedes a
+    // published revision is allowed — the published revision itself stays
+    // immutable and student-visible until the new revision completes
+    // review and is published (publish supersedes it transactionally).
+    if (!["changes_requested", "rejected", "draft", "published"].includes(String(prev.status))) {
       throw failedPrecondition(
-        "Only draft, changes-requested or rejected revisions can be revised; submitted/approved/published revisions are immutable.",
+        "Only draft, changes-requested, rejected or published revisions can be revised; submitted/approved revisions are immutable.",
       );
     }
     contentId = String(prev.contentId);

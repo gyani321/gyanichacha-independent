@@ -197,6 +197,14 @@ Goals:
 
 Exit gate: a student can complete a topic end to end on mobile and desktop.
 
+## Phase 6 — Complete functional student learning system
+
+**Status:** Complete 2026-12-15 (owner-directed; Phase 5K folded in as regression scope). Authorized student learning backend (14 callables, allowlist 95): eligible subjects/chapters/topics, published-only content delivery from published revisions, progress/bookmarks/continue-learning/activity with a documented completion model. All four grade themes now render real backend data (no fictional XP/coins/mastery); subjects/chapters/topics hierarchy, integrated workspace (safe lesson blocks, YouTube nocookie embeds, emulator-only signed file access with honest Spark storage states), bookmarks, and measured-only study time. Admin→student lifecycle verified by integration test (create→review→approve→publish→learn→bookmark→complete→revise→republish→unpublish). Verified: unit 183/183 · learning integration 5/5 · drives learning 15/15, auth 15/15, onboarding 7/7, parent 10/10 · build ✓. No Blaze/deploy/cloud writes/commits. See `docs/PHASE_06_REPORT.md`. Phase 7 still requires separate owner approval.
+
+## Phase 6.1 — Hosted Spark MVP release (Render, pre-Blaze demo)
+
+**Status:** Release candidate complete 2026-12-15; **stopped at the owner deployment-approval checkpoint** (no commit/push/deploy/DNS/IAM changes made by agent). Hosted runtime (`build:hosted`/`start:hosted`, fail-closed launcher, `/api/health`, `render.yaml`, env template), CMS cold-load regression fixed (13/13), production CSP YouTube fix. Verified locally: hosted build ✓, health/backend 200s against the real project (read-only), ~130 MB RSS (fits Render Free for demo traffic). Remaining owner actions: commit/push → least-privilege service account + Render secret file → create Render service → Firebase authorized domains → deployed-rules comparison (CLI export blocked 403; indexes verified empty) → demo content → verify on onrender.com → custom domain. See `docs/MVP_RELEASE_TRACKER.md` + `MVP_SPARK_DEPLOYMENT_GUIDE.md`. Blaze activation follows only after client approval (`MVP_KNOWN_LIMITATIONS.md`).
+
 ## Phase 7 — Assessment engine, progress tracking and gamification
 
 **Status:** Not started

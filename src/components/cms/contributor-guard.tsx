@@ -25,11 +25,22 @@ export function ContributorGuard({ children }: { children: ReactNode }) {
     if (status !== "authenticated" && status !== "verification-required") return;
     let cancelled = false;
     (async () => {
-      try {
-        const result = await getContributorProfile();
-        if (!cancelled) setProfileStatus(result.profile?.status ?? null);
-      } catch {
-        if (!cancelled) setProfileStatus(null);
+      // Retry transient failures (e.g. functions-emulator cold loads in the
+      // CMS browser regression): a failed profile fetch must not permanently
+      // lock an approved contributor out of the studio.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const result = await getContributorProfile();
+          if (!cancelled) setProfileStatus(result.profile?.status ?? null);
+          return;
+        } catch {
+          if (cancelled) return;
+          if (attempt === 3) {
+            setProfileStatus(null);
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+        }
       }
     })();
     return () => {

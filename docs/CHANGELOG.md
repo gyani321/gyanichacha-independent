@@ -2,6 +2,44 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [Unreleased] — Phase 6.1 (2026-12-15)
+
+### Added / Changed / Fixed
+
+- **Hosted Spark runtime:** fail-closed `scripts/hosted-server.mjs`
+  (`npm run start:hosted`, `npm run build:hosted`), `GET /api/health`,
+  `render.yaml`, `.env.hosted.example`. Local `dev:cloud` loopback behaviour
+  unchanged. Staging-pinned to `gyanichacha-913e9`; Storage route-denied.
+- **CMS regression resolved:** ContributorGuard + review-queue automatic
+  retries for cold-load failures; warmed drive now passes 13/13.
+- **Production CSP:** YouTube nocookie/youtube frame embeds allowed
+  (previously blocked in production).
+- **Backend route:** rate-limit client key uses last X-Forwarded-For entry.
+- Release docs: `MVP_RELEASE_TRACKER.md`, `MVP_SPARK_DEPLOYMENT_GUIDE.md`,
+  `MVP_ENVIRONMENT_VARIABLES.md`, `MVP_TEST_REPORT.md`,
+  `MVP_KNOWN_LIMITATIONS.md`, `MVP_ROLLBACK_GUIDE.md`, `MVP_DEMO_CONTENT.md`.
+  No Blaze/deploys/commits/DNS/IAM changes. Owner approval checkpoint.
+
+## [Unreleased] — Phase 6 (2026-12-15)
+
+### Added / Changed / Fixed
+
+- **Student learning backend:** 14 authorized callables (subjects, chapters,
+  topics, resources, dashboard summary, progress, bookmarks, continue
+  learning, activity, study sessions; allowlist 95). Published-only delivery
+  from published revisions with full academic-chain revalidation; questions
+  withheld until Phase 7; no answer keys served.
+- **Functional student UI:** real-data dashboard for all four themes (no
+  fictional XP/coins/mastery), My Subjects library, chapter/topic
+  navigation, integrated lesson workspace (safe blocks, YouTube-nocookie
+  embeds, emulator signed files / honest Spark storage states), bookmarks,
+  learning activity, measured-only study time.
+- **CMS:** published revisions can be superseded by a new draft revision
+  (published copy stays live until the new revision publishes).
+- Tests: unit 183/183 · learning integration 5/5 · drives 15/15 + 15/15 +
+  7/7 + 10/10 · build ✓. No cloud writes/deploys/commits.
+  See `docs/PHASE_06_REPORT.md`.
+
 ## [Unreleased] — Phase 5J.5 (2026-12-15)
 
 ### Added / Changed / Fixed

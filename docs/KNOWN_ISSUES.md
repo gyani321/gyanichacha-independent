@@ -248,6 +248,29 @@ trusted provisioning, which is the correct fail-closed posture). Auto-provisioni
 intent-gated client-side only for triggering; the server still enforces verified email,
 backend gate, idempotency and type-lock. See `docs/SIMPLIFIED_AUTH_ARCHITECTURE.md`.
 
+### 30c. Student learning bounds and emulator-only file playback — Expected (Phase 6)
+
+Learning reads are bounded scans (curricula ≤51 by board, chapters/topics ≤201
+per parent, published ≤501 per curriculum, progress/bookmarks ≤501) with
+explicit `truncated` flags instead of silent drops; very large catalogues
+need indexed queries at deploy time. Uploaded videos/files only play in the
+emulator (15-minute signed URLs after eligibility checks); on Spark they
+render an honest unavailable state — never fabricated links. YouTube embeds
+do not report playback position, so watch progress is explicit-button
+completion only (upload-video checkpoints record position, not verified
+watching). Study time is client-heartbeated (visible+focused only, server
+capped) and labelled approximate. See `docs/LEARNING_PROGRESS_MODEL.md`.
+
+### 30d. CMS browser drive studio step times out on cold functions loads — Low (pre-existing)
+
+`scripts/cms-check.mjs` passed contributor registration and Super-Admin
+approval in Phase 6 regression, then timed out waiting for the contributor
+videos page "New content" button while the functions emulator repeatedly
+failed first-hit loads (`Failed to load function`, known cold-load pattern).
+The underlying callables pass integration tests; recorded in
+`docs/PHASE_06_TEST_MATRIX.md`. Re-run warm or pre-warm callables before
+treating it as a product regression.
+
 ### 30a. Onboarding catalogue is a bounded scan; empty catalogue falls back to legacy lists — Expected (Phase 5J.5)
 
 `getOnboardingCatalogue` reads boards (≤50), gradeConfigs (≤100) and streams (≤50) with

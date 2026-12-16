@@ -1,0 +1,58 @@
+# Render Blueprint — GyaniChacha hosted Spark MVP (Phase 6.1).
+# No secrets in this file: values marked sync:false are entered in the
+# Render dashboard (Environment / Secret Files) by the owner.
+# See docs/MVP_SPARK_DEPLOYMENT_GUIDE.md before first deploy.
+services:
+  - type: web
+    name: gyanichacha
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm --prefix functions ci && npm run build:hosted
+    startCommand: npm run start:hosted
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_PUBLIC_APP_ENV
+        value: staging
+      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+        value: gyanichacha-913e9
+      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+        value: gyanichacha-913e9.firebaseapp.com
+      - key: NEXT_PUBLIC_USE_FIREBASE_EMULATORS
+        value: "false"
+      - key: NEXT_PUBLIC_FIREBASE_CLOUD_DEV
+        value: "false"
+      - key: NEXT_PUBLIC_FIREBASE_FUNCTIONS_DEPLOYED
+        value: "false"
+      - key: NEXT_PUBLIC_FIREBASE_STORAGE_DEPLOYED
+        value: "false"
+      # Required at BUILD time (inlined NEXT_PUBLIC_*) and runtime.
+      # Enter the real web-config values from Firebase Console in the
+      # Render dashboard Environment tab (never commit them here if your
+      # policy forbids; the apiKey itself is public by design).
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_APP_ID
+        sync: false
+      # Server-only Admin credentials: use a Render secret FILE plus this
+      # path (recommended), or set the two env vars below instead.
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/firebase-admin.json
+        sync: false
+      - key: FIREBASE_ADMIN_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_ADMIN_PRIVATE_KEY
+        sync: false
+    # Secret file: upload the dedicated least-privilege service-account
+    # JSON in the Render dashboard (Environment -> Secret Files) as
+    # /etc/secrets/firebase-admin.json. Env files are never used hosted.
+    secretFiles:
+      - path: /etc/secrets/firebase-admin.json
+        sync: false

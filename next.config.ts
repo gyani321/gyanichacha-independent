@@ -33,7 +33,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   `connect-src ${connectSrc}`,
-  `frame-src https://accounts.google.com https://apis.google.com https://*.firebaseapp.com${
+  `frame-src https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://www.youtube-nocookie.com https://www.youtube.com${
     isProduction ? "" : " http://127.0.0.1:* http://localhost:*"
   }`,
   "form-action 'self'",

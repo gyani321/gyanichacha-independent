@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
-import { buttonStyles } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icons";
 import { Mascot } from "@/components/brand/mascot";
@@ -12,7 +12,14 @@ import { SubjectCard } from "@/components/ui/subject-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { DevEnvironmentNotice, AuthErrorAlert } from "@/components/auth/auth-ui";
 import { useAuth } from "@/components/auth/auth-provider";
-import { SubjectScene } from "@/components/preview/subject-scene";
+import {
+  getLearningActivity,
+  getLearningDashboard,
+  type LearningActivityItem,
+  type LearningDashboardSummary,
+} from "@/services/learning/learning-service";
+import { subjectIconFor } from "@/components/learning/subject-icon";
+import { withLearnerQuery } from "@/components/learning/use-learner";
 import {
   getPersonalizedDashboard,
   type DashboardResult,
@@ -175,7 +182,13 @@ export function PersonalizedDashboard() {
     return null;
   }
 
-  return <DashboardBody key={`${user?.uid}:${result.profileId}`} data={result} />;
+  return (
+    <DashboardBody
+      key={`${user?.uid}:${result.profileId}`}
+      data={result}
+      learnerId={learnerId}
+    />
+  );
 }
 
 function BlockedState({
@@ -212,20 +225,55 @@ function BlockedState({
   );
 }
 
-function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
+function DashboardBody({
+  data,
+  learnerId,
+}: {
+  data: PersonalizedDashboardData;
+  learnerId?: string;
+}) {
   const t = useTranslations("auth.dashboard");
-  const ts = useTranslations("subjects");
+  const tl = useTranslations("auth.learning");
   const tt = useTranslations("themes");
+  const locale = useLocale();
+  const pick = (en: string | null | undefined, hi: string | null | undefined) =>
+    locale === "hi" && hi ? hi : (en ?? hi ?? "");
   const themeId = getThemeIdForGrade(data.grade);
   const theme = LEARNING_THEMES[themeId];
-  const subjectName = (id: string) =>
-    id === "mathematics" ? ts("mathematics") : id === "science" ? ts("science") : id;
-  const subjectIcon = (id: string) =>
-    id === "mathematics"
-      ? ("math" as const)
-      : id === "science"
-        ? ("science" as const)
-        : ("book" as const);
+  const [summary, setSummary] = useState<LearningDashboardSummary | null>(null);
+  const [activity, setActivity] = useState<LearningActivityItem[]>([]);
+  const [summaryError, setSummaryError] = useState(false);
+  const [summaryReload, setSummaryReload] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [s, a] = await Promise.all([
+          getLearningDashboard(learnerId),
+          getLearningActivity({ limit: 5, learnerId }).catch(() => null),
+        ]);
+        if (!cancelled) {
+          setSummary(s);
+          setActivity(a?.items ?? []);
+          setSummaryError(false);
+        }
+      } catch {
+        if (!cancelled) setSummaryError(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [learnerId, summaryReload]);
+
+  const variant =
+    themeId === "little-explorers"
+      ? "picture"
+      : themeId === "young-explorers"
+        ? "adventure"
+        : "dashboard";
+  const minutes = summary ? Math.floor(summary.totalActiveSeconds / 60) : 0;
 
   return (
     <div className={cn("space-y-5", theme.presentation.paletteClass)}>
@@ -261,6 +309,12 @@ function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={withLearnerQuery("/subjects", learnerId)} className={buttonStyles({ size: "sm" })}>
+            {tl("navSubjects")}
+          </Link>
+          <Link href={withLearnerQuery("/bookmarks", learnerId)} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+            {tl("navBookmarks")}
+          </Link>
           <Link href="/profile" className={buttonStyles({ variant: "secondary", size: "sm" })}>
             {t("profileSettings")}
           </Link>
@@ -275,91 +329,214 @@ function DashboardBody({ data }: { data: PersonalizedDashboardData }) {
         </div>
       </section>
 
-      <section aria-labelledby="dash-subjects-title">
-        <h3 id="dash-subjects-title" className="font-display text-lg font-extrabold text-ink">
-          {t("subjectsTitle")}
-        </h3>
-        <p className="mt-1 text-xs leading-5 text-muted">
-          {data.curriculum.available ? t("contentAvailable") : t("contentLater")}
-        </p>
-        {themeId === "little-explorers" ? (
-          <ul className="mt-3 grid grid-cols-2 gap-3">
-            {data.curriculum.subjects.map((subject) => (
-              <li key={subject.id} className="min-w-0">
-                <article className="flex h-full flex-col items-center rounded-[1.5rem] border border-border bg-surface p-3 text-center shadow-card">
-                  <SubjectScene subjectId={subject.id === "science" ? "evs" : subject.id} />
-                  <h4 className="mt-3 font-display text-base font-bold text-ink">
-                    {subjectName(subject.id)}
-                  </h4>
-                  <span className="mt-2">
-                    <Badge variant={subject.status === "available" ? "success" : "neutral"}>
-                      {subject.status === "available" ? t("subjectAvailable") : t("subjectPlanned")}
-                    </Badge>
-                  </span>
-                </article>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {data.curriculum.subjects.map((subject) => (
-              <li key={subject.id} className="min-w-0">
-                <SubjectCard
-                  variant={themeId === "young-explorers" ? "adventure" : "dashboard"}
-                  title={subjectName(subject.id)}
-                  icon={subjectIcon(subject.id)}
-                  badge={
-                    <Badge variant={subject.status === "available" ? "success" : "neutral"}>
-                      {subject.status === "available" ? t("subjectAvailable") : t("subjectPlanned")}
-                    </Badge>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {summaryError ? (
+        <div className="space-y-3">
+          <AuthErrorAlert message={tl("loadError")} />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setSummaryReload((k) => k + 1)}
+          >
+            {tl("retry")}
+          </Button>
+        </div>
+      ) : !summary ? (
+        <div aria-busy="true" role="status" className="h-40 animate-pulse rounded-2xl bg-surface-muted" />
+      ) : (
+        <>
+          <section aria-labelledby="dash-continue-title" className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+            <h3 id="dash-continue-title" className="font-display text-lg font-extrabold text-ink">
+              {t("continueTitle")}
+            </h3>
+            {summary.continueLearning ? (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 font-display text-base font-bold text-ink">
+                  {pick(summary.continueLearning.titleEn, summary.continueLearning.titleHi)}
+                </p>
+                <Link
+                  href={withLearnerQuery(
+                    `/learn/${encodeURIComponent(summary.continueLearning.contentId)}`,
+                    learnerId,
+                  )}
+                  className={buttonStyles({ size: "md" })}
+                >
+                  {tl("continueLearning")} <Icon name="arrow-right" size={15} />
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm leading-6 text-muted">{t("continueEmptyBody")}</p>
+                <Link
+                  href={withLearnerQuery("/subjects", learnerId)}
+                  className={buttonStyles({ size: "md" })}
+                >
+                  {t("exploreSubjects")}
+                </Link>
+              </div>
+            )}
+          </section>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label={t("xp")} value={`${data.economy.xpTotal}`} icon="sparkles" />
-        <StatCard
-          label={t("coins")}
-          value={`${data.economy.coinBalance}`}
-          hint={t("coinsHint")}
-          icon="coins"
-          tone="accent"
-        />
-        <StatCard label={t("level")} value={`${data.economy.level}`} icon="badge" tone="success" />
-      </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label={tl("completed")}
+              value={`${summary.completedResourceCount}`}
+              icon="check"
+              tone="success"
+            />
+            {minutes > 0 ? (
+              <StatCard
+                label={tl("totalTime")}
+                value={t("studyTimeMinutes", { count: minutes })}
+                icon="clock"
+              />
+            ) : null}
+            <StatCard
+              label={tl("navBookmarks")}
+              value={`${summary.bookmarkCount}`}
+              icon="star"
+              tone="accent"
+            />
+          </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <EmptyPanel
-          icon="chart"
-          title={t("progressTitle")}
-          body={data.economy.xpTotal > 0 ? t("progressBodyRecorded") : t("progressEmpty")}
-        />
-        <EmptyPanel icon="trophy" title={t("achievementsTitle")} body={t("achievementsEmpty")} />
-      </div>
+          <section aria-labelledby="dash-subjects-title">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="dash-subjects-title" className="font-display text-lg font-extrabold text-ink">
+                {tl("subjectsTitle")}
+              </h3>
+              <Link
+                href={withLearnerQuery("/subjects", learnerId)}
+                className="text-sm font-bold text-brand-strong hover:underline"
+              >
+                {t("exploreSubjects")}
+              </Link>
+            </div>
+            {summary.subjects.length === 0 ? (
+              <p className="mt-2 text-sm leading-6 text-muted">{tl("emptyBody")}</p>
+            ) : (
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {summary.subjects.map((subject) => (
+                  <li key={`${subject.curriculumId}:${subject.subjectId}`} className="min-w-0">
+                    <Link
+                      href={withLearnerQuery(
+                        `/subjects/${encodeURIComponent(subject.curriculumId)}/${encodeURIComponent(subject.subjectId)}`,
+                        learnerId,
+                      )}
+                      className="block rounded-card focus-visible:outline-2 focus-visible:outline-brand"
+                    >
+                      <SubjectCard
+                        variant={variant}
+                        title={pick(subject.nameEn, subject.nameHi)}
+                        icon={subjectIconFor(subject.subjectId, subject.nameEn)}
+                        meta={
+                          subject.hasPublishedContent
+                            ? tl("resourcesCount", { count: subject.publishedResourceCount })
+                            : tl("noContent")
+                        }
+                        progress={subject.progressPercent ?? undefined}
+                        progressLabel={pick(subject.nameEn, subject.nameHi)}
+                        progressValueLabel={
+                          subject.totalRequired > 0
+                            ? tl("progressOf", {
+                                done: subject.completedRequired,
+                                total: subject.totalRequired,
+                              })
+                            : undefined
+                        }
+                        badge={
+                          subject.hasPublishedContent
+                            ? subject.state === "completed"
+                              ? (
+                                  <Badge variant="success">
+                                    <Icon name="check" size={12} /> {tl("completed")}
+                                  </Badge>
+                                )
+                              : undefined
+                            : <Badge variant="neutral">{tl("noContent")}</Badge>
+                        }
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <section aria-labelledby="dash-recent-title" className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="dash-recent-title" className="font-display text-base font-extrabold text-ink">
+                  {t("recentTitle")}
+                </h3>
+                <Link
+                  href={withLearnerQuery("/activity", learnerId)}
+                  className="text-sm font-bold text-brand-strong hover:underline"
+                >
+                  {t("viewActivity")}
+                </Link>
+              </div>
+              {activity.length === 0 ? (
+                <p className="mt-2 text-sm leading-6 text-muted">{t("progressEmpty")}</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-border">
+                  {activity.map((item) => (
+                    <li key={item.contentId} className="py-2">
+                      {item.available ? (
+                        <Link
+                          href={withLearnerQuery(
+                            `/learn/${encodeURIComponent(item.contentId)}`,
+                            learnerId,
+                          )}
+                          className="text-sm font-semibold text-ink hover:text-brand-strong"
+                        >
+                          {pick(item.titleEn, item.titleHi) || item.contentId}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-semibold text-muted">
+                          {item.titleEn ?? tl("resourceDeleted")}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section aria-labelledby="dash-bookmarks-title" className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="dash-bookmarks-title" className="font-display text-base font-extrabold text-ink">
+                  {t("bookmarksTitleStored")}
+                </h3>
+                <Link
+                  href={withLearnerQuery("/bookmarks", learnerId)}
+                  className="text-sm font-bold text-brand-strong hover:underline"
+                >
+                  {t("viewAllBookmarks")}
+                </Link>
+              </div>
+              {summary.bookmarks.length === 0 ? (
+                <p className="mt-2 text-sm leading-6 text-muted">{tl("bookmarksEmptyBody")}</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-border">
+                  {summary.bookmarks.map((bookmark) => (
+                    <li key={bookmark.contentId} className="py-2">
+                      <Link
+                        href={withLearnerQuery(
+                          `/learn/${encodeURIComponent(bookmark.contentId)}`,
+                          learnerId,
+                        )}
+                        className="text-sm font-semibold text-ink hover:text-brand-strong"
+                      >
+                        {pick(bookmark.titleEn, bookmark.titleHi) || bookmark.contentId}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </>
+      )}
     </div>
-  );
-}
-
-function EmptyPanel({
-  icon,
-  title,
-  body,
-}: {
-  icon: "chart" | "trophy";
-  title: string;
-  body: string;
-}) {
-  return (
-    <section className="rounded-card border border-border border-dashed bg-surface px-4 py-5 text-center">
-      <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-surface-muted text-muted">
-        <Icon name={icon} size={20} />
-      </span>
-      <h3 className="mt-2 font-display text-base font-extrabold text-ink">{title}</h3>
-      <p className="mx-auto mt-1 max-w-xs text-sm leading-6 text-muted">{body}</p>
-    </section>
   );
 }

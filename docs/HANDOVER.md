@@ -1,6 +1,54 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-15 (Phase 5J.5 complete: simplified auth, auto-provisioning, 2-step catalogue onboarding; see `docs/PHASE_05J5_REPORT.md`)
+**Last updated:** 2026-12-15 (Phase 6.1 release candidate complete: hosted Spark runtime ready for owner Render deployment; see `docs/MVP_RELEASE_TRACKER.md`)
+
+## Phase 6.1 status (2026-12-15) — deployment-ready RC; owner approval checkpoint
+
+Hosted Spark runtime added without touching the loopback-only `dev:cloud`:
+`scripts/hosted-server.mjs` (fail-closed: staging pin, no emulator vars,
+explicit Admin credentials, built `functions/lib` required) +
+`npm run build:hosted` / `npm run start:hosted`, `GET /api/health`,
+`render.yaml` (free plan, no secrets), `.env.hosted.example`. Verified
+locally with real project config (read-only): build ✓, health/home/backend
+200s, unauthenticated 401, ~130 MB working set (fits Render Free 512 MB
+for demo traffic; cold-start sleep caveat documented). CMS regression
+**resolved**: cold-load failures fixed via ContributorGuard/queue retries +
+drive warm-up — `cms-check` now **13/13**. Fixes included: production CSP
+now allows YouTube embeds; backend rate-limit key uses last XFF entry.
+Deployed Firestore **indexes verified empty**; deployed **rules unverified**
+(Rules API 403 — owner must export/compare in Console). **No commits,
+pushes, deploys, IAM or DNS changes made.** Owner next steps (in order):
+commit/push RC → create least-privilege SA + Render secret file → create
+Render service → Firebase authorized domains → rules comparison → demo
+content via CMS → verify on onrender.com (§5 of deployment guide) →
+custom domain. Full instructions: `MVP_SPARK_DEPLOYMENT_GUIDE.md`,
+`MVP_ENVIRONMENT_VARIABLES.md`, `MVP_TEST_REPORT.md`,
+`MVP_KNOWN_LIMITATIONS.md`, `MVP_ROLLBACK_GUIDE.md`, `MVP_DEMO_CONTENT.md`.
+
+## Phase 6 status (2026-12-15) — complete; students learn from real published content
+
+New trusted backend module `functions/src/modules/learning/` (14 callables,
+allowlist 95): subjects/chapters/topics/resources/dashboard-summary reads with
+full parent-chain + published-revision revalidation, progress
+(`learningProgress/{profileId}_{contentId}`, transactional/idempotent),
+bookmarks, continue-learning, activity, capped study-time heartbeats.
+Completion model: lesson+video required, notes supplementary, questions
+withheld until Phase 7; revision changes require re-completion (history
+kept). One backend fix: published revisions may now be *superseded by a new
+draft* (published doc untouched until publish) enabling the 6K edit flow.
+Frontend: new `(student)` route group (wide layout + student nav) with
+functional dashboard (all 4 themes, real data only — XP/coins/achievements
+removed), My Subjects, subject→chapters→topics, integrated workspace
+(safe block rendering, YouTube-nocookie embeds, emulator signed files,
+honest Spark storage states), Bookmarks, Learning Activity. Public
+previews unchanged and synthetic. **Verified:** lint/typecheck ✓ · unit
+**183/183** · learning integration **5/5** (real publish lifecycle) ·
+drives learning 15/15, auth 15/15, onboarding 7/7, parent 10/10 ·
+cms-check partial (contributor approval ✓; studio-video step timeout —
+pre-existing emulator cold-load flake, recorded in `PHASE_06_TEST_MATRIX.md`).
+No cloud writes/deploys/commits. Docs: `STUDENT_LEARNING_ARCHITECTURE.md`,
+`STUDENT_LEARNING_API.md`, `LEARNING_PROGRESS_MODEL.md`,
+`STUDENT_USER_GUIDE.md`, `PHASE_06_OWNER_TESTING_GUIDE.md`.
 
 ## Phase 5J.5 status (2026-12-15) — complete; signup is now one checkbox + verify
 

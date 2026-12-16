@@ -324,6 +324,9 @@ export const saveOnboardingProgress = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
     const input = parseInput(saveProgressSchema, request.data);
+    // Authorization resolves before catalogue validation so guardian/consent
+    // denials keep precedence over academic-input errors (Phase 6 fix).
+    const target = await resolveTarget(request, input.learnerId);
     const catalogueForSave = await loadOnboardingCatalogue();
     if (catalogueForSave.boards.length === 0 && catalogueForSave.gradeConfigs.length === 0) {
       assertDraftValid(input.draft as AcademicDraft);
@@ -340,7 +343,6 @@ export const saveOnboardingProgress = onCall(
         throw new HttpsError("invalid-argument", errors.join("; "));
       }
     }
-    const target = await resolveTarget(request, input.learnerId);
     const store = db();
     const profileRef = store.doc(`studentProfiles/${target.profileId}`);
 

@@ -229,14 +229,20 @@ function ReviewQueueSection({ canReview, myUid }: { canReview: boolean; myUid: s
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const result = await listReviewQueue({ limit: 50 });
-        if (!cancelled) setItems(result.items);
-      } catch (caught) {
-        if (!cancelled) setError(errText(caught, tc("loadError")));
-      } finally {
-        if (!cancelled) setLoading(false);
+      // One automatic retry: first-hit backend cold loads must not strand
+      // reviewers on a permanent error state (manual Retry remains too).
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const result = await listReviewQueue({ limit: 50 });
+          if (!cancelled) setItems(result.items);
+          break;
+        } catch (caught) {
+          if (cancelled) return;
+          if (attempt === 1) setError(errText(caught, tc("loadError")));
+          else await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
       }
+      if (!cancelled) setLoading(false);
     })();
     return () => {
       cancelled = true;

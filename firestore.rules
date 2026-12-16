@@ -346,6 +346,20 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Phase 6 student learning: callable-only (handlers re-authorize every
+    // read/write; clients never touch progress, bookmarks or state directly).
+    match /learningProgress/{progressId} {
+      allow read, write: if false;
+    }
+
+    match /learningBookmarks/{bookmarkId} {
+      allow read, write: if false;
+    }
+
+    match /learnerState/{profileId} {
+      allow read, write: if false;
+    }
+
     // ---------------------------------------------------------------------
     // Default deny. Every new collection requires an explicit policy.
     // ---------------------------------------------------------------------

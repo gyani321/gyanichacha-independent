@@ -65,8 +65,10 @@ export async function POST(
     return errorResponse("not-found", "Unknown backend operation.");
   }
 
-  const clientKey =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "localhost";
+  // Behind Render's proxy the originating client is the LAST
+  // X-Forwarded-For entry (earlier entries are client-spoofable).
+  const forwardedFor = request.headers.get("x-forwarded-for")?.split(",") ?? [];
+  const clientKey = forwardedFor[forwardedFor.length - 1]?.trim() || "localhost";
   if (!limiter.check(clientKey)) {
     return errorResponse("resource-exhausted", "Too many requests. Please wait a moment.");
   }
