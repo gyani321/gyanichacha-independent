@@ -277,7 +277,7 @@ function DashboardBody({
 
   return (
     <div className={cn("space-y-5", theme.presentation.paletteClass)}>
-      <DevEnvironmentNotice />
+      <DevEnvironmentNotice compact />
 
       <section className="relative overflow-hidden rounded-[1.75rem] border border-border bg-surface p-5 shadow-card sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -412,7 +412,12 @@ function DashboardBody({
               </Link>
             </div>
             {summary.subjects.length === 0 ? (
-              <p className="mt-2 text-sm leading-6 text-muted">{tl("emptyBody")}</p>
+              <div className="mt-3 rounded-2xl border border-dashed border-border-strong bg-surface px-5 py-6 text-center">
+                <h4 className="font-display text-base font-extrabold text-ink">{tl("emptyTitle")}</h4>
+                <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted">
+                  {tl("emptyBody")}
+                </p>
+              </div>
             ) : (
               <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                 {summary.subjects.map((subject) => (

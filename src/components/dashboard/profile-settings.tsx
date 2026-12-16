@@ -312,7 +312,7 @@ export function ProfileSettings() {
 
   return (
     <div className="space-y-5">
-      <DevEnvironmentNotice />
+      <DevEnvironmentNotice compact />
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
 

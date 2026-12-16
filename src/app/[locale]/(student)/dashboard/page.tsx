@@ -13,18 +13,21 @@ export async function generateMetadata({
   return { title: t("dashboardTitle"), robots: { index: false, follow: false } };
 }
 
+/**
+ * Authenticated student dashboard (Phase 6.1: moved from the (auth) group
+ * into (student) so it renders in the full-width student application
+ * layout — URL unchanged at /[locale]/dashboard).
+ */
 export default function Page() {
   return (
-    <div className="mx-auto w-full max-w-4xl">
-      <Suspense
-        fallback={
-          <div aria-busy="true" className="space-y-3">
-            <div className="h-40 animate-pulse rounded-2xl bg-surface-muted" />
-          </div>
-        }
-      >
-        <PersonalizedDashboard />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <div aria-busy="true" className="space-y-3">
+          <div className="h-40 animate-pulse rounded-2xl bg-surface-muted" />
+        </div>
+      }
+    >
+      <PersonalizedDashboard />
+    </Suspense>
   );
 }

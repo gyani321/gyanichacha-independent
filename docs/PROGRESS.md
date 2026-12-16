@@ -31,7 +31,8 @@ describe proposed architecture; do not confuse the two.
 | Phase 5J.4 — Unified admin UX & Content Studio             | Complete 2026-12-15; no cloud writes (see §4v)                             |
 | Phase 5J.5 — Simplified auth & onboarding                  | Complete 2026-12-15; auto-provisioning, no cloud writes (see §4w)         |
 | Phase 6 — Functional student learning system               | Complete 2026-12-15; real published-content learning, no cloud writes (see §4x) |
-| Phase 6.1 — Hosted Spark MVP release candidate             | RC complete 2026-12-15; owner deployment checkpoint (see §4y)             |
+| Phase 6.1 - Hosted Spark MVP release candidate             | RC complete 2026-12-15; owner deployment checkpoint (see §4y)             |
+| Phase 6.1 hotfix - Student dashboard layout                | Complete 2026-12-16 locally; pending owner commit + Render redeploy (§4z) |
 | Phase 5B.1E — Integration testing & test hardening         | Complete 2026-12-12; Firebase 94/94 ×2, drives green (see §4o)              |
 | Phase 5B.1D — Interaction & UI stabilization               | Complete 2026-12-12; F-01/F-08/F-09/F-11/F-12/F-14/F-15 (see §4n)           |
 | Phase 5B.1C — Systematic authentication & navigation       | Complete 2026-12-12; resolver + role-aware guards (see §4m)                 |
@@ -784,6 +785,21 @@ deploys, IAM/DNS changes, cloud writes, or commits. See
 - **Verified:** lint/typecheck ✓ · unit 183/183 ✓ · build:hosted ✓ 183 pages.
   Hosted acceptance NOT TESTED (no deployment exists). Owner actions are
   sequenced in `MVP_SPARK_DEPLOYMENT_GUIDE.md` §9.
+
+## 4z. Phase 6.1 hotfix — student dashboard layout (2026-12-16)
+
+Hosted defect: authenticated `/en/dashboard` rendered inside the `(auth)` split-screen layout
+(mascot panel + sign-in copy). Root cause: `dashboard`/`profile` pages were in the `(auth)` route
+group. Fix: moved both into the existing `(student)` group (URLs, authz unchanged; no duplicates),
+removed narrow wrappers/`AuthCardShell`, added Account + Logout to `StudentNav`, compact
+`DevEnvironmentNotice` on student pages, replaced outdated `progressEmpty` copy (EN+HI), bordered
+subjects empty state, and server-side grade filter in `loadEligibleCurricula`. Class 9 empty
+subjects determined to be missing curriculum configuration (cloud reference set: Classes 6–8
+curricula only) — owner must create Class 9 curriculum + subjects in Admin; nothing fabricated.
+Verified: lint/typecheck ✓ · unit **187/187** · build ✓ · layout probe **13/13** (EN/HI, desktop/
+mobile, login/register panels intact) · dashboard-check Grades 2+5 theme PASS (script then crashes
+on a stale pre-Phase-6 profile step) · screenshots `docs/screenshots/phase6-1/`. See
+`docs/PHASE_06_1_REPORT.md`. Pending owner commit + Render redeploy.
 
 ### Phase 3 tests
 

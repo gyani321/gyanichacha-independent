@@ -1,6 +1,20 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-16 (Phase 6.1 hosted-auth hotfix ready: staged auth diagnostics + credential preflight; pending owner redeploy)
+**Last updated:** 2026-12-16 (Phase 6.1 student dashboard layout hotfix complete locally; pending owner commit + Render redeploy — see below)
+
+## Phase 6.1 status (2026-12-16) — student dashboard layout hotfix complete (not committed)
+
+Authenticated `/dashboard` and `/profile` were inside the `(auth)` split-screen layout. Moved both
+pages into the existing `(student)` group (URLs unchanged), removed narrow wrappers/AuthCardShell,
+added Account + Logout to `StudentNav`, compacted the cloud notice on student pages, replaced the
+outdated "later phase" progress copy (EN+HI), improved the subjects empty state, and fixed
+`loadEligibleCurricula` to filter grade server-side. **Class 9 empty subjects = missing curriculum
+configuration** (cloud reference set has Classes 6–8 curricula only; owner must create Class 9
+curriculum + subjects in Admin — no fake data created). Verified: lint/typecheck ✓ · unit
+**187/187** · build ✓ · layout probe **13/13** (dashboard/profile/subjects/Hindi/mobile full-width
+student layout; login/register keep auth panel) · screenshots `docs/screenshots/phase6-1/`.
+Redeploy: owner commits/pushes, Render deploys, hard-refresh `/en/dashboard`. Full record:
+`docs/PHASE_06_1_REPORT.md`. No Blaze/real-data writes/commits made by agent.
 
 ## Hosted auth hotfix (2026-12-16) — deployed site returns 401 on backend calls
 

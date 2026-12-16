@@ -74,7 +74,9 @@ async function call(token, name, data) {
 }
 
 async function provisionAndOnboard(token, accountType, grade, extra = {}) {
-  await call(token, "requestAccountProvisioning", { accountType });
+  // Phase 5J.5 contract: new accounts require the adult confirmation the
+  // UI checkbox sends (fixture adaptation; assertions unchanged).
+  await call(token, "requestAccountProvisioning", { accountType, adultConfirmed: true });
   return call(token, "completeOnboarding", {
     ...(extra.learnerId ? { learnerId: extra.learnerId } : {}),
     profile: {
@@ -182,7 +184,7 @@ for (const band of bands) {
 // Guardian flow: parent + granted learner (Class 3), then withdraw live.
 const parentEmail = `dash.parent.${stamp}@example.com`;
 const parentToken = await makeVerifiedUser(parentEmail);
-await call(parentToken, "requestAccountProvisioning", { accountType: "parent" });
+await call(parentToken, "requestAccountProvisioning", { accountType: "parent", adultConfirmed: true });
 const created = await call(parentToken, "createGuardianLearnerProfile", {
   displayName: "Dashboard Learner Drive",
   idempotencyKey: `dashboard-drive-${stamp}`,

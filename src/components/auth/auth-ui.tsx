@@ -197,16 +197,28 @@ export function GoogleSignInButton({
 /**
  * Environment notice. In the emulator it identifies synthetic adult test
  * accounts; in cloud (Spark) modes it states that real Auth is used for
- * approved adult testers and backend setup is not deployed yet.
+ * approved adult testers. `compact` renders a single muted line for
+ * authenticated app pages (dashboard/profile, Phase 6.1) while preserving
+ * the same honest staging information.
  */
-export function DevEnvironmentNotice() {
+export function DevEnvironmentNotice({ compact = false }: { compact?: boolean } = {}) {
   const t = useTranslations("auth.common");
   const mode = getFirebaseMode(getFirebaseEnvRecord());
+  const text = mode === "emulator" ? t("devEmulatorNotice") : t("cloudSparkNotice");
+
+  if (compact) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs leading-5 text-muted">
+        <Icon name="info" size={13} className="shrink-0" />
+        <span>{text}</span>
+      </p>
+    );
+  }
 
   return (
     <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-xs leading-5 text-warning">
       <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-      <span>{mode === "emulator" ? t("devEmulatorNotice") : t("cloudSparkNotice")}</span>
+      <span>{text}</span>
     </p>
   );
 }

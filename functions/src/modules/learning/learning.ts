@@ -198,6 +198,7 @@ async function loadEligibleCurricula(
   const snap = await db()
     .collection("curricula")
     .where("boardId", "==", learner.boardId)
+    .where("grade", "==", learner.grade)
     .limit(51)
     .get();
   const curricula = snap.docs
