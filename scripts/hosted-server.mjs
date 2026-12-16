@@ -22,7 +22,7 @@
  * - functions/lib/index.js (shared handlers) must exist (build step).
  * Server-only staging flags are enforced here, never accepted from clients.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,6 +104,43 @@ if (!hasClientEmail) {
       "No Firebase Admin credentials found. Set GOOGLE_APPLICATION_CREDENTIALS to a Render secret " +
         "file (dedicated service account, least-privilege) or FIREBASE_ADMIN_CLIENT_EMAIL + " +
         "FIREBASE_ADMIN_PRIVATE_KEY. Refusing to start (no ambient-ADC fallback).",
+    );
+  }
+  // Shape preflight (Phase 6.1 hotfix): a malformed/truncated secret file
+  // otherwise surfaces only as opaque auth failures on first request.
+  // Checks presence/shape only — never logs values.
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(credPath, "utf8"));
+  } catch {
+    fail(
+      "GOOGLE_APPLICATION_CREDENTIALS file is not valid JSON (stage: credential). " +
+        "Re-upload the complete service-account JSON as the Render secret file.",
+    );
+  }
+  const shapeOk =
+    parsed &&
+    typeof parsed.client_email === "string" &&
+    typeof parsed.private_key === "string" &&
+    parsed.private_key.includes("BEGIN PRIVATE KEY") &&
+    typeof parsed.project_id === "string";
+  if (!shapeOk) {
+    fail(
+      "GOOGLE_APPLICATION_CREDENTIALS file is missing required service-account fields " +
+        "(stage: credential). Re-upload the complete JSON key file.",
+    );
+  }
+  if (parsed.project_id !== PROJECT_ID) {
+    fail(
+      `Service-account file project_id does not match the pinned project ${PROJECT_ID} (stage: credential).`,
+    );
+  }
+} else {
+  const key = env.FIREBASE_ADMIN_PRIVATE_KEY ?? "";
+  if (!key.includes("BEGIN PRIVATE KEY")) {
+    fail(
+      "FIREBASE_ADMIN_PRIVATE_KEY does not look like a PEM private key (stage: credential). " +
+        "Paste the complete key with literal \\n escapes, or prefer the secret-file mechanism.",
     );
   }
 }

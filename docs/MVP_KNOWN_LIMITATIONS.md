@@ -14,10 +14,12 @@
    every protected callable requires owner-approved staging membership;
    non-approved users park at “Access is awaiting approval”. This is
    intentional for the demo and is **not** a public launch.
-4. **Deployed Firestore rules unverified.** Indexes verified empty via CLI;
-   rules export was blocked (403). The app is callable-only (Admin SDK), so
-   the demo does not depend on client rules, but parity must be confirmed
-   in the Console before Blaze/launch work.
+4. **Hosted Firestore rules are deny-all by design (verified Phase 6.1).**
+   The deployed rules (owner-inspected 2026-12-16, mirrored as
+   `firestore.hosted.rules`) deny every client read/write; all workflows run
+   through the trusted backend. 35/35 backend suites pass under deny-all in
+   the emulator. Never deploy the permissive local `firestore.rules` to the
+   hosted project. Indexes verified empty; none required.
 5. **App Check unenforced** (monitor-only prep). ID-token verification +
    membership/role checks + rate limiting are the active controls.
 6. **Rate limiting is per-instance in-memory.** Adequate for a single

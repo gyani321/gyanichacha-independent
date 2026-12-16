@@ -49,8 +49,41 @@ route-denied with the existing Blaze explanation (verified in code/capabilities)
 | Check | Result |
 | ----- | ------ |
 | Firestore indexes list (`firebase firestore:indexes`) | PASS — `[]` (none deployed; none required) |
-| Deployed rules export | **BLOCKED** — Rules API returned 403 with owner ADC; owner must export from Console and compare (see tracker B1) |
+| Deployed rules export | **CLOSED 2026-12-16 (B1)** — owner inspected Console rules directly (intentional deny-all). Compatibility proven by test (below); repo mirror added as `firestore.hosted.rules` |
+| Backend suites under deny-all rules (isolated emulator, hosted rules swapped in) | PASS **35/35** — learning 5 + provisioning 11 + onboarding 9 + dashboard 6 + hosted-denyall rules 4 (client read/write denied on users/studentProfiles/publishedContent/learningProgress/boards et al., incl. admin-claim clients) |
+| Direct client Firestore dependency audit | PASS — only dead foundation services used client SDK reads (imported by nothing; removed); diagnostics probe 404s in production; all workflows use callable transport |
 | Hosted acceptance (Render URL, Super Admin login, tester journey) | NOT TESTED — no deployment exists yet |
+
+## Hosted auth 401 hotfix (2026-12-16, deployed commit 02544a8 symptom)
+
+Live Render: login succeeds, Bearer present, token fresh/valid claims, but
+`POST /api/backend/getMyAccount` → 401 with **no server log line** — the route
+catch-all (`catch { return 401 }`) was discarding the underlying error, so
+operational failures (credential load, IAM, Admin init) were
+indistinguishable from bad user tokens.
+
+Fix (this commit, pending owner redeploy):
+- `verifyBackendToken` now stages failures (environment → admin-init →
+  credential/token-verify) via pure `classifyAuthFailure` (unit-tested ×4):
+  invalid/expired/revoked tokens stay generic **401**; operational failures
+  return generic **500-class** and log
+  `{"event":"backend-auth-failure", correlationId, stage, errorCode,
+  expectedProjectId, credentialMechanism, clientStatus}` — no tokens,
+  headers, emails, or credential contents. Revocation checks preserved
+  (`verifyIdToken(token, true)` untouched).
+- Hosted launcher preflight now **parses** the secret file at startup
+  (JSON shape, PEM header, project pin) and fails fast with a stage-labelled
+  message instead of serving opaque 401s (catches truncated/pasted-wrong
+  Render secret files — a leading candidate root cause).
+- Local evidence: malformed secret → launcher exits 1 with stage message;
+  garbage Bearer token → 401 + structured `token-verify/auth/argument-error`
+  log; bogus-key file passes shape check (signature stage still classifies
+  independently). **Valid-token hosted verification remains pending owner
+  redeploy + fresh login** (local personal ADC is `authorized_user` shape,
+  correctly rejected by the hosted preflight; a real user token cannot be
+  minted locally). If 401 persists after redeploy, the new log line's
+  `stage`/`errorCode` identifies the exact failing layer.
+- Suites: lint ✓ typecheck ✓ unit **187/187** ✓ hosted build ✓.
 
 ## Security review (Task 8, code-level)
 

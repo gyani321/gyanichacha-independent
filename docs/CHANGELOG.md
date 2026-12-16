@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [Unreleased] — Phase 6.1 B1 closure (2026-12-16)
+
+### Verified / Changed
+
+- **Blocker B1 closed:** hosted deny-all Firestore rules (owner-verified in
+  Console) proven compatible — 35/35 backend suites pass under deny-all in an
+  isolated emulator; new permanent client-denial rules suite (4/4).
+- Added `firestore.hosted.rules` as the only hosted-deployable ruleset;
+  warning header on local `firestore.rules`; removed two dead direct-client
+  Firestore foundation services (imported by nothing).
+- No rules deployed, no cloud writes, no commits.
+
 ## [Unreleased] — Phase 6.1 (2026-12-15)
 
 ### Added / Changed / Fixed

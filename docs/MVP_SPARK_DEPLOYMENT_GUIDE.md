@@ -72,11 +72,15 @@ runtime path becomes `/etc/secrets/firebase-admin.json`
    action URL domain in Authentication → Templates shows the production
    domain, never localhost/emulator.
 3. Confirm existing Super Admin + tester identities untouched (no recreation).
-4. Firestore → Rules: export current deployed rules text; compare with
-   repo `firestore.rules`. Deploy repo rules **only** via Console/rules
-   deploy after owner review (the app is callable-only; client SDK direct
-   reads are not used by student flows, but parity must be verified).
-   Indexes: currently none deployed (verified `[]`); none required by the
+4. Firestore → Rules: **keep the currently deployed deny-all rules**
+   (owner-verified 2026-12-16; mirrored in repo as `firestore.hosted.rules`).
+   Compatibility is proven by the Phase 6.1 B1 verification (35/35 backend
+   suites under deny-all + client-denial rules test). ⚠️ Do **not** deploy
+   the repo `firestore.rules` (permissive local/emulator ruleset) to this
+   project — `firebase.json` points emulator tooling at it, so a stray
+   `firebase deploy --only firestore:rules` would regress hosted security.
+   If rules ever need redeploying, use `firestore.hosted.rules` explicitly.
+   Indexes: none deployed (verified `[]`); none required by the
    equality-only backend queries.
 
 ## 5. First deploy verification (owner, on the onrender.com URL)

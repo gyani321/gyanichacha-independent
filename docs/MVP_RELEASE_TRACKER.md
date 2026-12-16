@@ -32,7 +32,7 @@ owner approval. Stop point: deployment approval checkpoint (Task 13).
 
 | # | Item | Status |
 | - | ---- | ------ |
-| B1 | Deployed Firestore rules **unverified** (Rules API 403 with owner ADC; indexes verified `[]` via CLI) | Owner must export rules from Console and compare with repo `firestore.rules` before demo; app is callable-only so demo does not depend on client rules, but verification is required |
+| B1 | Deployed Firestore rules **closed 2026-12-16** | Owner verified deployed rules are intentional deny-all. Compatibility proven: no hosted workflow uses direct client Firestore access (dead foundation services removed; dev probe is production-404), and learning/provisioning/onboarding/dashboard suites pass **35/35 under deny-all rules** in an isolated emulator, plus a permanent `hosted-denyall.rules.test.ts` (4/4 client-denial assertions). `firestore.hosted.rules` added as the only deployable-to-hosted ruleset. Indexes remain verified `[]`. |
 | B2 | No dedicated service account yet | Owner creates least-privilege SA + key (guide §IAM) and uploads as Render secret file |
 | B3 | Firebase Auth authorized domains not yet updated for onrender/custom domain | Owner Console step (guide) |
 | B4 | Demonstration content in real project | Owner creates via CMS per `MVP_DEMO_CONTENT.md` (existing live records reused; nothing auto-imported) |

@@ -10,6 +10,8 @@ import {
   SPARK_DENIED_CALLABLES,
   STORAGE_DEPENDENT_CALLABLES,
   assertBackendEnvironment,
+  classifyAuthFailure,
+  credentialMechanism,
   httpStatusForCallableStatus,
   isSparkAllowedCallable,
   isValidCallableName,
@@ -119,6 +121,62 @@ describe("backend route guards (pure)", () => {
     expect(() =>
       assertBackendEnvironment({}, "gyanichacha-913e9", "emulator"),
     ).toThrow(/demo project/);
+  });
+});
+
+describe("Phase 6.1 auth failure classification", () => {
+  const err = (message: string, code?: string) =>
+    Object.assign(new Error(message), code ? { code } : {});
+
+  test("invalid/expired user tokens stay unauthenticated", () => {
+    expect(classifyAuthFailure(err("expired", "auth/id-token-expired"))).toMatchObject({
+      stage: "token-verify",
+      clientStatus: "unauthenticated",
+    });
+    expect(classifyAuthFailure(err("bad token", "auth/argument-error"))).toMatchObject({
+      stage: "token-verify",
+      clientStatus: "unauthenticated",
+    });
+    expect(classifyAuthFailure(err("Token has been revoked"))).toMatchObject({
+      stage: "token-verify",
+      clientStatus: "unauthenticated",
+    });
+  });
+
+  test("credential/IAM failures are operational (internal), distinguishable in logs", () => {
+    expect(
+      classifyAuthFailure(err("Failed to parse service account key file", "auth/internal-error")),
+    ).toMatchObject({ stage: "credential", clientStatus: "internal" });
+    expect(classifyAuthFailure(err("Unable to detect a Project Id"))).toMatchObject({
+      stage: "credential",
+      clientStatus: "internal",
+    });
+    expect(
+      classifyAuthFailure(err("403 PERMISSION_DENIED for iam.serviceAccounts.getAccessToken")),
+    ).toMatchObject({ stage: "credential", clientStatus: "internal" });
+  });
+
+  test("configuration failures are internal admin-init stage", () => {
+    const configErr = new Error("Firebase client configuration is incomplete");
+    configErr.name = "FirebaseConfigurationError";
+    expect(classifyAuthFailure(configErr)).toMatchObject({
+      stage: "admin-init",
+      clientStatus: "internal",
+    });
+    expect(
+      classifyAuthFailure(err("Spark backend is pinned to gyanichacha-913e9, got \"x\"")),
+    ).toMatchObject({ clientStatus: "internal" });
+  });
+
+  test("credential mechanism labels expose no contents", () => {
+    expect(credentialMechanism({ NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true" })).toBe("emulator");
+    expect(credentialMechanism({ FIREBASE_ADMIN_CLIENT_EMAIL: "x@y" })).toBe(
+      "env-service-account",
+    );
+    expect(credentialMechanism({ GOOGLE_APPLICATION_CREDENTIALS: "/etc/secrets/sa.json" })).toBe(
+      "application-default-file",
+    );
+    expect(credentialMechanism({})).toBe("application-default-ambient");
   });
 });
 

@@ -229,6 +229,72 @@ export function assertBackendEnvironment(
   }
 }
 
+/**
+ * Authentication failure classification (Phase 6.1 hotfix). Pure and
+ * unit-tested: distinguishes operational failures (environment, Admin
+ * initialization, credentials/IAM — client gets a generic 500-class
+ * "unavailable") from genuinely invalid user tokens (generic 401).
+ * Never inspect token/secret contents — only SDK error codes and
+ * sanitized message patterns.
+ */
+export type AuthFailureStage =
+  | "environment"
+  | "admin-init"
+  | "credential"
+  | "token-verify"
+  | "unknown";
+
+export interface AuthFailureClassification {
+  readonly stage: AuthFailureStage;
+  readonly errorCode: string | null;
+  readonly clientStatus: "unauthenticated" | "internal";
+}
+
+const CREDENTIAL_PATTERN =
+  /credential|private key|service account|failed to parse|unable to detect|enoent|application-default/i;
+const IAM_PERMISSION_PATTERN =
+  /permission_denied|permission denied|does not have permission|iam\.serviceaccounts|403\b/i;
+
+export function classifyAuthFailure(error: unknown): AuthFailureClassification {
+  const code =
+    error && typeof error === "object" && "code" in error
+      ? String((error as { code: unknown }).code)
+      : null;
+  const name =
+    error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+
+  // Configuration failures from our own Admin/environment resolution.
+  if (
+    name === "FirebaseConfigurationError" ||
+    /configuration is incomplete|admin credentials are partially|emulator backend|refusing spark backend|pinned to|must never be used|is required outside emulator mode|only supports/i.test(
+      message,
+    )
+  ) {
+    return { stage: "admin-init", errorCode: code, clientStatus: "internal" };
+  }
+  // Credential loading / OAuth minting failures (operational, not user tokens).
+  if (CREDENTIAL_PATTERN.test(message) || IAM_PERMISSION_PATTERN.test(message)) {
+    return { stage: "credential", errorCode: code, clientStatus: "internal" };
+  }
+  // Firebase Auth SDK token verification failures.
+  if (code && code.startsWith("auth/")) {
+    return { stage: "token-verify", errorCode: code, clientStatus: "unauthenticated" };
+  }
+  if (/id-token|invalid token|token expired|revoked/i.test(message)) {
+    return { stage: "token-verify", errorCode: code, clientStatus: "unauthenticated" };
+  }
+  return { stage: "unknown", errorCode: code, clientStatus: "internal" };
+}
+
+/** Credential mechanism label only — never contents. Safe for logs. */
+export function credentialMechanism(env: Readonly<Record<string, string | undefined>>): string {
+  if (env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true") return "emulator";
+  if (env.FIREBASE_ADMIN_CLIENT_EMAIL?.trim()) return "env-service-account";
+  if (env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) return "application-default-file";
+  return "application-default-ambient";
+}
+
 /** Tiny in-process fixed-window limiter (localhost controlled testing). */
 export class FixedWindowRateLimiter {
   private readonly hits = new Map<string, { windowStart: number; count: number }>();

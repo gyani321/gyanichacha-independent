@@ -2,6 +2,12 @@ rules_version = '2';
 
 // GyaniChacha Firestore security rules.
 //
+// ⚠️ LOCAL/EMULATOR RULESET ONLY. The hosted Spark project
+// (gyanichacha-913e9) intentionally runs deny-all rules instead — see
+// `firestore.hosted.rules` (Phase 6.1). Never deploy this file to the
+// hosted project without a reviewed owner decision; the hosted app is
+// callable-only and needs no client Firestore access.
+//
 // Status: Phase 2 foundation. Deny by default. Public curriculum is readable only
 // when a document is explicitly published and public. Privileged writes are
 // expected to go through trusted server code (Admin SDK) rather than client rules.

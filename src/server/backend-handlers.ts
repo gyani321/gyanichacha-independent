@@ -3,7 +3,13 @@ import { getAdminApp, getAdminAuth, getAdminDb, getAdminProjectId } from "@/lib/
 import { isActiveCloudStagingAccess } from "../../functions/src/modules/accounts/state-machine";
 import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
 import { getFirebaseEnvRecord } from "@/lib/firebase/config";
-import { assertBackendEnvironment } from "./backend-guard";
+import {
+  assertBackendEnvironment,
+  classifyAuthFailure,
+  credentialMechanism,
+  SPARK_CLOUD_PROJECT_ID,
+  type AuthFailureStage,
+} from "./backend-guard";
 
 /**
  * Shared handler invocation for the trusted Next.js backend (Phase 5J.1).
@@ -69,15 +75,65 @@ export function hasBackendHandler(name: string): boolean {
   return handlerFor(name) !== null;
 }
 
+/**
+ * Safe structured auth-failure log (Phase 6.1 hotfix). Logs only stage,
+ * SDK error code, expected project, credential mechanism label, and the
+ * correlation id — never tokens, headers, emails, or credential contents.
+ */
+function logAuthFailure(
+  stage: AuthFailureStage,
+  error: unknown,
+  correlationId?: string,
+): void {
+  const classification = classifyAuthFailure(error);
+  console.error(
+    JSON.stringify({
+      event: "backend-auth-failure",
+      correlationId: correlationId ?? null,
+      stage: classification.stage === "unknown" ? stage : classification.stage,
+      errorCode: classification.errorCode,
+      expectedProjectId: SPARK_CLOUD_PROJECT_ID,
+      credentialMechanism: credentialMechanism(process.env),
+      clientStatus: classification.clientStatus,
+    }),
+  );
+}
+
 /** Verify an ID token with Admin SDK; returns trusted auth data. */
-export async function verifyBackendToken(token: string): Promise<BackendAuthData> {
+export async function verifyBackendToken(
+  token: string,
+  correlationId?: string,
+): Promise<BackendAuthData> {
   const capabilities = getFirebaseCapabilities(getFirebaseEnvRecord());
-  assertBackendEnvironment(process.env, getAdminProjectId(), capabilities.mode);
-  // checkRevoked=true: expired AND revoked (e.g. logout/password-change/
-  // admin-revoked) tokens are rejected, not just signature-valid ones.
-  // Wrong-project tokens fail signature/audience validation against the
-  // pinned Admin app. All failures surface as a generic 401 at the route.
-  const decoded = await getAdminAuth().verifyIdToken(token, true);
+  try {
+    assertBackendEnvironment(process.env, getAdminProjectId(), capabilities.mode);
+  } catch (error) {
+    logAuthFailure("environment", error, correlationId);
+    throw new BackendHandlerError(
+      "internal",
+      "Backend authentication environment is unavailable.",
+    );
+  }
+  let decoded: Awaited<ReturnType<ReturnType<typeof getAdminAuth>["verifyIdToken"]>>;
+  try {
+    // checkRevoked=true: expired AND revoked (e.g. logout/password-change/
+    // admin-revoked) tokens are rejected, not just signature-valid ones.
+    // Wrong-project tokens fail signature/audience validation against the
+    // pinned Admin app.
+    decoded = await getAdminAuth().verifyIdToken(token, true);
+  } catch (error) {
+    const classification = classifyAuthFailure(error);
+    logAuthFailure(classification.stage, error, correlationId);
+    if (classification.clientStatus === "internal") {
+      // Operational failure (credentials/IAM/init) — distinguishable from a
+      // bad user token in logs and by status class, still generic to clients.
+      throw new BackendHandlerError(
+        "internal",
+        "Backend authentication is unavailable.",
+      );
+    }
+    throw error;
+  }
   return { uid: decoded.uid, token: decoded as unknown as Record<string, unknown> };
 }
 

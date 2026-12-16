@@ -56,6 +56,8 @@ export async function POST(
   context: { params: Promise<{ callable: string }> },
 ): Promise<NextResponse> {
   const { callable } = await context.params;
+  const correlationId =
+    request.headers.get("x-request-id")?.slice(0, 80) || crypto.randomUUID();
 
   if (
     !isValidCallableName(callable) ||
@@ -111,8 +113,18 @@ export async function POST(
   const token = parseBearerToken(request.headers.get("authorization"));
   if (token) {
     try {
-      auth = await verifyBackendToken(token);
-    } catch {
+      auth = await verifyBackendToken(token, correlationId);
+    } catch (error) {
+      if (error instanceof BackendHandlerError) {
+        // Operational auth failures (environment/credentials/IAM) are logged
+        // server-side with stage+code; clients still get a generic message.
+        return errorResponse(
+          error.status,
+          error.status === "internal"
+            ? "Backend authentication is unavailable."
+            : "Authentication is required.",
+        );
+      }
       return errorResponse("unauthenticated", "Authentication is required.");
     }
   } else if (!PUBLIC_CALLABLES.has(callable)) {

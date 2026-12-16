@@ -1,6 +1,37 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-15 (Phase 6.1 release candidate complete: hosted Spark runtime ready for owner Render deployment; see `docs/MVP_RELEASE_TRACKER.md`)
+**Last updated:** 2026-12-16 (Phase 6.1 hosted-auth hotfix ready: staged auth diagnostics + credential preflight; pending owner redeploy)
+
+## Hosted auth hotfix (2026-12-16) — deployed site returns 401 on backend calls
+
+Live Render (commit 02544a8) logs users in but every backend call 401s with
+no server log — the route swallowed all verification errors into a generic
+401. Fix in this change set: staged classification in `verifyBackendToken`
+(bad tokens stay generic 401; credential/IAM/init failures now return
+generic 500-class + structured `backend-auth-failure` log with stage/SDK
+code/correlation id), launcher preflight that parses the Render secret file
+(JSON/PEM/project shape) and fails fast at startup, and unit tests (187/187).
+Leading candidate root cause: malformed/incomplete hosted service-account
+secret file (or its IAM token minting), previously indistinguishable from a
+bad token. **Owner action:** commit/push, redeploy on Render, fresh login,
+then check logs — a `backend-auth-failure` line (or clean 200s) confirms the
+stage; if the secret file is the culprit, re-upload the complete SA JSON.
+Full detail in `MVP_TEST_REPORT.md` (hotfix addendum).
+
+## Phase 6.1 B1 closure (2026-12-16) — deny-all hosted rules verified
+
+Owner confirmed deployed hosted rules are intentional deny-all. Verified by
+evidence, not assumption: (1) source audit — no hosted workflow uses direct
+client Firestore access (the two direct-access foundation services were dead
+code imported by nothing and are now deleted; the diagnostics probe 404s in
+production); (2) backend suites re-run in an isolated emulator configured
+with the deny-all rules: **35/35 pass** (learning/provisioning/onboarding/
+dashboard + new permanent `hosted-denyall.rules.test.ts` client-denial
+suite); (3) local rules restored byte-identical afterwards. Added
+`firestore.hosted.rules` (the only ruleset deployable to the hosted project)
+and a warning header on the permissive local `firestore.rules`. Deployment
+guide §4 now instructs keeping deny-all. No rules deployed, no cloud writes,
+no commits.
 
 ## Phase 6.1 status (2026-12-15) — deployment-ready RC; owner approval checkpoint
 

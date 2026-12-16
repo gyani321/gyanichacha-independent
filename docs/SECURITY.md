@@ -1,5 +1,16 @@
 # Security and Child Privacy
 
+**Phase 6.1 note (2026-12-16, B1 closed):** the hosted Spark project runs
+intentional deny-all Firestore rules (`firestore.hosted.rules`, owner-verified
+in Console). Compatibility was proven, not assumed: no hosted workflow uses
+direct client Firestore access (the only direct-access foundation services
+were dead code and were removed; the diagnostics probe 404s in production),
+and the learning/provisioning/onboarding/dashboard suites pass 35/35 in an
+isolated emulator configured with deny-all rules, alongside a permanent
+client-denial rules suite. The permissive repository `firestore.rules`
+remains the local/emulator ruleset only and carries a warning header;
+deploying it to the hosted project would be a security regression.
+
 **Phase 6 note (2026-12-15):** student learning handlers re-authorize every request
 (backend gate, verified/active/provisioned, guardian consent, completed onboarding,
 full academic parent chain) and serve content only from still-published revisions;
