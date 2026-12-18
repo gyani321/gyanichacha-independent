@@ -1,5 +1,9 @@
 # Known Issues and Limitations
 
+## Phase 7.2 · 2026-12-18
+
+The supplied concept artwork has no separate redistribution licence or trademark clearance on file. No dedicated public terms, privacy or help-centre routes exist. Access remains limited to authorized staging participants. See the [verification report](PHASE_07_2_REPORT.md).
+
 ## Phase 7 · 2026-12-18
 
 The Functions emulator can exhaust Windows memory on this workstation. Use isolated demo data and one test worker. Set FIREBASE_SKIP_WARMUP=true for a single-process host. The production CSP excludes emulator connections. See [verification limits](PHASE_07_REPORT.md). Phase 7.1 removed academic scope overrides and name fallbacks. Hosted verification remains local. The learner-state scan is bounded to 200 candidates and adult declarations do not establish age. See [test matrix](PHASE_07_TEST_MATRIX.md).

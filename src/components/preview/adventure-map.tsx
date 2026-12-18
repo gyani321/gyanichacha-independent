@@ -46,39 +46,39 @@ export function AdventureMap({
           aria-hidden="true"
           focusable="false"
         >
-          <ellipse cx="726" cy="34" rx="48" ry="22" fill="#FFB340" />
-          <ellipse cx="180" cy="36" rx="42" ry="13" fill="#FFFFFF" opacity="0.85" />
-          <ellipse cx="206" cy="28" rx="28" ry="11" fill="#FFFFFF" opacity="0.85" />
-          <ellipse cx="520" cy="30" rx="36" ry="11" fill="#FFFFFF" opacity="0.7" />
-          <path d="M0 214c120-38 240-38 360-8 140 34 280 22 440-16v70H0z" fill="#BFE3CF" />
-          <path d="M0 236c160-30 320-24 480 0 110 16 220 8 320-14v38H0z" fill="#8FD0AE" />
+          <ellipse cx="726" cy="34" rx="48" ry="22" fill="var(--color-accent-light)" />
+          <ellipse cx="180" cy="36" rx="42" ry="13" fill="var(--color-surface)" opacity="0.85" />
+          <ellipse cx="206" cy="28" rx="28" ry="11" fill="var(--color-surface)" opacity="0.85" />
+          <ellipse cx="520" cy="30" rx="36" ry="11" fill="var(--color-surface)" opacity="0.7" />
+          <path d="M0 214c120-38 240-38 360-8 140 34 280 22 440-16v70H0z" fill="var(--color-brand-soft)" />
+          <path d="M0 236c160-30 320-24 480 0 110 16 220 8 320-14v38H0z" fill="var(--color-border-strong)" />
           <path
             d="M80 187C180 96 200 88 296 88c96 0 120 94 208 94 84 0 112-92 192-100"
             fill="none"
-            stroke="#E8D9B8"
+            stroke="var(--color-accent-soft)"
             strokeWidth="14"
             strokeLinecap="round"
           />
           <path
             d="M80 187C180 96 200 88 296 88c96 0 120 94 208 94 84 0 112-92 192-100"
             fill="none"
-            stroke="#B47A08"
+            stroke="var(--color-brand)"
             strokeWidth="4"
             strokeDasharray="1 16"
             strokeLinecap="round"
           />
           <g>
-            <rect x="148" y="176" width="10" height="20" rx="4" fill="#8A5A33" />
-            <path d="M153 140l30 38h-60z" fill="#2F9E77" />
+            <rect x="148" y="176" width="10" height="20" rx="4" fill="var(--color-accent-strong)" />
+            <path d="M153 140l30 38h-60z" fill="var(--color-chart-2)" />
           </g>
           <g>
-            <rect x="430" y="196" width="10" height="20" rx="4" fill="#8A5A33" />
-            <path d="M435 160l30 38h-60z" fill="#2F9E77" />
+            <rect x="430" y="196" width="10" height="20" rx="4" fill="var(--color-accent-strong)" />
+            <path d="M435 160l30 38h-60z" fill="var(--color-chart-2)" />
           </g>
           <g>
-            <path d="M640 200l26-34 26 34z" fill="#F2785C" />
-            <path d="M666 178v22" stroke="#8A5A33" strokeWidth="4" strokeLinecap="round" />
-            <path d="M666 166l18 6-18 6z" fill="#6C50CD" />
+            <path d="M640 200l26-34 26 34z" fill="var(--color-accent)" />
+            <path d="M666 178v22" stroke="var(--color-accent-strong)" strokeWidth="4" strokeLinecap="round" />
+            <path d="M666 166l18 6-18 6z" fill="var(--color-brand)" />
           </g>
         </svg>
 

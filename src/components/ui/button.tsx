@@ -12,7 +12,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: "border border-border-strong bg-surface text-ink hover:bg-surface-muted",
   ghost: "text-ink hover:bg-surface-muted",
   soft: "bg-brand-soft text-brand-strong hover:bg-brand/15",
-  accent: "bg-accent text-on-accent hover:brightness-[0.96]",
+  accent: "bg-accent-strong text-on-accent hover:brightness-[0.96]",
 };
 
 const SIZES: Record<ButtonSize, string> = {

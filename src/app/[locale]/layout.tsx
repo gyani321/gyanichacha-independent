@@ -22,7 +22,7 @@ export async function generateMetadata({
   }
 
   const t = await getTranslations({ locale, namespace: "meta" });
-  const image = "/assets/brand/og-cover.svg";
+  const image = "/assets/brand/academic-hero.webp";
 
   return {
     metadataBase: new URL(APP_URL),
@@ -47,7 +47,7 @@ export async function generateMetadata({
       title: t("title"),
       description: t("description"),
       locale: locale === "hi" ? "hi_IN" : "en_IN",
-      images: [{ url: image, width: 1200, height: 630, alt: t("ogAlt") }],
+      images: [{ url: image, width: 1644, height: 676, alt: t("ogAlt") }],
     },
     twitter: {
       card: "summary_large_image",
@@ -56,8 +56,8 @@ export async function generateMetadata({
       images: [image],
     },
     icons: {
-      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-      apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      icon: [{ url: "/assets/brand/favicon.ico", type: "image/x-icon" }],
+      apple: [{ url: "/assets/brand/brand-icon.png", type: "image/png" }],
     },
     robots: {
       index: true,

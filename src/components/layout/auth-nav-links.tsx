@@ -20,22 +20,13 @@ export function AuthNavLinks({ className }: { className?: string }) {
 
   return (
     <div className={cn("items-center gap-2", className)} aria-busy={status === "initializing"}>
-      {signedIn ? (
-        <Link href="/account" className={buttonStyles({ variant: "primary", size: "sm" })}>
-          {t("account")}
-          <Icon name="arrow-right" size={16} />
-        </Link>
-      ) : (
-        <>
-          <Link href="/login" className={buttonStyles({ variant: "ghost", size: "sm" })}>
-            {t("signIn")}
-          </Link>
-          <Link href="/register" className={buttonStyles({ variant: "primary", size: "sm" })}>
-            {t("startLearning")}
-            <Icon name="arrow-right" size={16} />
-          </Link>
-        </>
-      )}
+      <Link
+        href={signedIn ? "/account" : "/login"}
+        className={buttonStyles({ variant: "primary", size: "sm" })}
+      >
+        {t("account")}
+        <Icon name="arrow-right" size={16} />
+      </Link>
     </div>
   );
 }

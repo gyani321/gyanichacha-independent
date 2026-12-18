@@ -1,7 +1,7 @@
 import type { LearningThemeId } from "@/types";
 
 export interface PrimaryNavItem {
-  readonly labelKey: "home" | "classes" | "howItWorks" | "features" | "parents" | "premium";
+  readonly labelKey: "home" | "classes" | "howItWorks" | "features" | "parents";
   readonly href: string;
 }
 
@@ -12,7 +12,6 @@ export const PRIMARY_NAV: readonly PrimaryNavItem[] = [
   { labelKey: "howItWorks", href: "/#how-it-works" },
   { labelKey: "features", href: "/#features" },
   { labelKey: "parents", href: "/#parents" },
-  { labelKey: "premium", href: "/#premium" },
 ];
 
 export interface FooterLink {
@@ -24,8 +23,6 @@ export interface FooterGroup {
   readonly titleKey:
     "platformTitle" | "learningTitle" | "parentsTitle" | "companyTitle" | "supportTitle";
   readonly links: readonly FooterLink[];
-  /** Items that are honestly marked as not yet available, rendered as text. */
-  readonly pendingKeys?: readonly string[];
 }
 
 export const FOOTER_GROUPS: readonly FooterGroup[] = [
@@ -35,7 +32,6 @@ export const FOOTER_GROUPS: readonly FooterGroup[] = [
       { labelKey: "home", href: "/" },
       { labelKey: "classes", href: "/#classes" },
       { labelKey: "features", href: "/#features" },
-      { labelKey: "premium", href: "/#premium" },
     ],
   },
   {
@@ -51,22 +47,22 @@ export const FOOTER_GROUPS: readonly FooterGroup[] = [
     titleKey: "parentsTitle",
     links: [
       { labelKey: "parents", href: "/#parents" },
-      { labelKey: "faq", href: "/#faq" },
-      { labelKey: "privacyConsent", href: "/#parents" },
+      { labelKey: "privacyConsent", href: "/#consent" },
     ],
   },
   {
     titleKey: "companyTitle",
     links: [
       { labelKey: "approach", href: "/#how-it-works" },
-      { labelKey: "design", href: "/#age-adaptive" },
+      { labelKey: "contribute", href: "/become-a-contributor" },
     ],
-    pendingKeys: ["accessibility"],
   },
   {
     titleKey: "supportTitle",
-    links: [],
-    pendingKeys: ["help", "report"],
+    links: [
+      { labelKey: "faq", href: "/#faq" },
+      { labelKey: "recovery", href: "/forgot-password" },
+    ],
   },
 ];
 

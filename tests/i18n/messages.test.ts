@@ -64,6 +64,12 @@ describe("localized messages", () => {
     expect(stringsOf(hi as JsonValue).filter((value) => value.trim() === "")).toHaveLength(0);
   });
 
+  it("keeps localized text intact across platform encodings", () => {
+    for (const messages of [en, hi]) {
+      expect(stringsOf(messages).filter((value) => /\?\?|�|1\?12/.test(value))).toEqual([]);
+    }
+  });
+
   it("covers every landing, preview and dashboard section used by the UI", () => {
     const requiredKeys = [
       "meta.title",
@@ -71,16 +77,13 @@ describe("localized messages", () => {
       "nav.startLearning",
       "footer.legalNote",
       "home.hero.title",
-      "home.classes.openClass",
-      "home.how.steps",
-      "home.features.items.adaptive.title",
-      "home.age.openTheme",
-      "home.earn.disclaimer",
-      "home.parents.items",
-      "home.boards.note",
-      "home.premium.note",
+      "home.hero.notice",
+      "home.strip.items",
+      "home.curriculum.items",
+      "home.curriculum.action",
+      "home.features.items",
+      "home.workspace.demo",
       "home.faq.items",
-      "home.status.items",
       "themes.little-explorers.name",
       "themes.future-achievers.description",
       "preview.dashboards.little.activities",

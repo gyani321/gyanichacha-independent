@@ -1,5 +1,9 @@
 # Project Progress
 
+## Phase 7.2 · 2026-12-18
+
+Applied the owner-approved academic identity to shared shells and redesigned the English and Hindi public site with locally hosted typography, a photographic hero and a labelled dashboard demonstration. See the [verification report](PHASE_07_2_REPORT.md).
+
 ## Phase 7 · 2026-12-18
 
 Phase 7 now includes assessment publishing, student attempts, server grading, XP, GyaniCoins, achievements and redemption. See [Phase 7 verification](PHASE_07_REPORT.md) for the local test boundaries.

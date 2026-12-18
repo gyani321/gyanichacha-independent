@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { Grade } from "@/types";
 import { LITTLE_EXPLORER_SUBJECTS, LITTLE_STARS, LITTLE_WEEK } from "@/data/preview/dashboard-data";
-import { Mascot } from "@/components/brand/mascot";
+import { BrandIcon } from "@/components/brand/logo";
 import { Icon } from "@/components/ui/icons";
 import { PreviewFooter } from "../preview-footer";
 import { PreviewNav, type PreviewNavItem } from "../preview-nav";
@@ -52,39 +52,8 @@ export function LittleExplorerDashboard({ grade }: { grade: Grade }) {
 
       <section
         id="little-learn"
-        className="relative mt-5 overflow-hidden rounded-[2rem] border border-border bg-surface p-5 shadow-card sm:p-7"
+        className="relative mt-5 overflow-hidden rounded-card border border-border bg-surface p-5 shadow-card sm:p-7"
       >
-        <svg
-          viewBox="0 0 320 180"
-          className="pointer-events-none absolute -right-8 -top-8 h-44 w-72 opacity-70 sm:h-52 sm:w-80"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle cx="262" cy="38" r="20" fill="#FFB340" />
-          <path
-            d="M150 150c0-52 42-94 94-94 8 0 16 1 22 3"
-            fill="none"
-            stroke="#F2785C"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <path
-            d="M172 150c0-40 32-72 72-72 6 0 12 1 17 2"
-            fill="none"
-            stroke="#FFB340"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <path
-            d="M194 150c0-28 22-50 50-50 5 0 9 1 13 2"
-            fill="none"
-            stroke="#3F9D7B"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <ellipse cx="196" cy="132" rx="22" ry="9" fill="#FFFFFF" opacity="0.9" />
-          <ellipse cx="214" cy="124" rx="16" ry="8" fill="#FFFFFF" opacity="0.9" />
-        </svg>
         <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 sm:gap-5">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
@@ -106,17 +75,12 @@ export function LittleExplorerDashboard({ grade }: { grade: Grade }) {
             </p>
           </div>
           <div className="w-28 shrink-0 min-[430px]:w-36 sm:w-44">
-            <Mascot
-              expression="encouraging"
-              decorative={false}
-              alt={t("mascotAlt")}
-              className="animate-float motion-reduce:animate-none"
-            />
+            <BrandIcon className="mx-auto size-16 sm:size-20" />
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="little-subjects-title" className="mt-6">
+      <section id="little-subjects" aria-labelledby="little-subjects-title" className="mt-6">
         <h2
           id="little-subjects-title"
           className="font-display text-lg font-extrabold tracking-tight text-ink"
@@ -129,7 +93,7 @@ export function LittleExplorerDashboard({ grade }: { grade: Grade }) {
             const filledStars = Math.max(0, Math.min(5, Math.round(subject.progress / 20)));
             return (
               <li key={subject.id} className="min-w-0">
-                <article className="flex h-full flex-col items-center rounded-[1.5rem] border border-border bg-surface p-3 text-center shadow-card sm:p-4">
+                <article className="flex h-full flex-col items-center rounded-card border border-border bg-surface p-3 text-center shadow-card sm:p-4">
                   <SubjectScene subjectId={subject.id} />
                   <h3 className="mt-3 font-display text-base font-bold text-ink sm:text-lg">
                     {ts(subject.nameKey)}
@@ -181,7 +145,7 @@ export function LittleExplorerDashboard({ grade }: { grade: Grade }) {
                 aria-hidden="true"
                 className={
                   index < LITTLE_STARS.earned
-                    ? "grid size-9 place-items-center rounded-full bg-accent text-on-accent sm:size-10"
+                    ? "grid size-9 place-items-center rounded-full bg-accent-strong text-on-accent sm:size-10"
                     : "grid size-9 place-items-center rounded-full border border-border bg-surface-muted text-muted sm:size-10"
                 }
               >

@@ -184,7 +184,7 @@ export function KnowledgeChampionDashboard({ grade }: { grade: Grade }) {
                         <div
                           className={
                             rank === 1
-                              ? "mt-2 grid h-20 w-full place-items-start justify-items-center rounded-t-xl border border-accent-strong/30 bg-accent pt-2 font-display text-xl font-extrabold text-on-accent sm:h-24"
+                              ? "mt-2 grid h-20 w-full place-items-start justify-items-center rounded-t-xl border border-accent-strong/30 bg-accent-strong pt-2 font-display text-xl font-extrabold text-on-accent sm:h-24"
                               : rank === 2
                                 ? "mt-2 grid h-14 w-full place-items-start justify-items-center rounded-t-xl border border-brand/30 bg-brand-soft pt-2 font-display text-lg font-extrabold text-brand-strong sm:h-16"
                                 : "mt-2 grid h-10 w-full place-items-start justify-items-center rounded-t-xl border border-border bg-surface-muted pt-2 font-display text-base font-extrabold text-muted sm:h-12"
@@ -290,7 +290,7 @@ export function KnowledgeChampionDashboard({ grade }: { grade: Grade }) {
                       key={day}
                       className={
                         day < 3
-                          ? "grid size-8 place-items-center rounded-full bg-accent text-on-accent"
+                          ? "grid size-8 place-items-center rounded-full bg-accent-strong text-on-accent"
                           : "grid size-8 place-items-center rounded-full border border-accent/40 bg-surface text-accent-strong"
                       }
                     >

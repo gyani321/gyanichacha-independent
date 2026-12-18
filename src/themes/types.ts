@@ -24,9 +24,9 @@ export interface ThemePresentation {
   readonly achievementStyle: ThemeAchievementStyle;
   readonly focus: ThemeFocus;
   readonly motion: ThemeMotion;
-  /** How prominent the mascot is inside the dashboard preview. */
-  readonly mascotPresence: "prominent" | "friendly" | "accent" | "subtle";
-  /** Landing-page swatch preview (provisional palette). */
+  /** How prominent the brand mark is inside the dashboard preview. */
+  readonly brandMarkPresence: "prominent" | "friendly" | "accent" | "subtle";
+  /** Theme preview using semantic CSS colours. */
   readonly swatches: readonly [string, string, string, string];
   /** Whether this theme may show any ranking, even synthetic. */
   readonly leaderboard: "none" | "private" | "optional";

@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icons";
-import { Mascot } from "@/components/brand/mascot";
+import { BrandIcon } from "@/components/brand/logo";
 import { SubjectCard } from "@/components/ui/subject-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { DevEnvironmentNotice, AuthErrorAlert } from "@/components/auth/auth-ui";
@@ -289,7 +289,7 @@ function DashboardBody({
     <div className={cn("space-y-5", theme.presentation.paletteClass)}>
       <DevEnvironmentNotice compact />
 
-      <section className="relative overflow-hidden rounded-[1.75rem] border border-border bg-surface p-5 shadow-card sm:p-7">
+      <section className="relative overflow-hidden rounded-card border border-border bg-surface p-5 shadow-card sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-strong">
@@ -311,11 +311,7 @@ function DashboardBody({
             ) : null}
           </div>
           <div className="w-24 shrink-0 sm:w-32">
-            <Mascot
-              expression={themeId === "little-explorers" ? "encouraging" : "welcoming"}
-              decorative
-              className="animate-float motion-reduce:animate-none"
-            />
+            <BrandIcon className="mx-auto size-16 sm:size-20" />
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">

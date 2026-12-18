@@ -1,110 +1,32 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { Mascot } from "@/components/brand/mascot";
-import { Badge } from "@/components/ui/badge";
-import { buttonStyles } from "@/components/ui/button";
+import { APP_NAME } from "@/config";
 import { Icon } from "@/components/ui/icons";
-
-const HERO_CHIPS = [
-  { key: "classes", icon: "layers" },
-  { key: "stages", icon: "dashboard" },
-  { key: "languages", icon: "globe" },
-  { key: "board", icon: "book" },
-] as const;
 
 export function Hero() {
   const t = useTranslations("home.hero");
-  const ts = useTranslations("subjects");
-
   return (
-    <section className="relative overflow-hidden border-b border-border bg-surface">
-      <div className="container-page relative grid items-center gap-10 py-10 sm:py-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 lg:py-14">
-        <div>
-          <Badge variant="brand" className="px-2.5 py-1">
-            {t("eyebrow")}
-          </Badge>
-          <h1 className="mt-4 font-display text-[clamp(2rem,4.6vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.02em] text-ink">
-            {t("title")}
-          </h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-muted">
-            {t("body")}
-          </p>
-
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-            <Link href="/#classes" className={buttonStyles({ size: "md" })}>
-              {t("primary")}
-              <Icon name="arrow-right" size={16} />
-            </Link>
-            <Link
-              href="/#how-it-works"
-              className={buttonStyles({ variant: "secondary", size: "md" })}
-            >
-              {t("secondary")}
-            </Link>
-          </div>
-
-          <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted">
-            <Icon name="info" size={15} className="mt-0.5 shrink-0" />
-            <span>{t("note")}</span>
-          </p>
-
-          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-6 sm:grid-cols-4">
-            {HERO_CHIPS.map((chip) => (
-              <li key={chip.key} className="flex items-center gap-2">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-strong">
-                  <Icon name={chip.icon} size={16} />
-                </span>
-                <span className="text-xs font-semibold leading-4 text-ink-soft">
-                  {t(`chips.${chip.key}`)}
-                </span>
-              </li>
-            ))}
-          </ul>
+    <section className="academic-hero">
+      <div className="container-page">
+        <p className="eyebrow">{t("label")}</p>
+        <h1 lang="en">{APP_NAME}</h1>
+        <p className="promise">
+          {t("title")}
+          <br />
+          {t.rich("range", { em: (chunks) => <em>{chunks}</em> })}
+        </p>
+        <p className="mt-4 hero-description leading-relaxed">{t("body")}</p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link className="action bg-accent-strong" href="/login">
+            {t("signIn")} <Icon name="arrow-right" size={18} />
+          </Link>
+          <Link className="action border border-current" href="/#classes">
+            {t("explore")}
+          </Link>
         </div>
-
-        <div className="relative">
-          <div className="relative mx-auto w-full max-w-md rounded-lg border border-border bg-surface p-4 shadow-card sm:p-5">
-            <div className="relative mx-auto w-52 sm:w-60">
-              <Mascot
-                expression="welcoming"
-                decorative={false}
-                alt={t("mascotAlt")}
-                priority
-                className="drop-shadow-[0_18px_28px_rgba(36,36,62,0.16)]"
-              />
-            </div>
-
-            <span className="absolute left-3 top-16 hidden items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-soft shadow-card sm:inline-flex">
-              <Icon name="math" size={14} className="text-brand-strong" />
-              {ts("mathematics")}
-            </span>
-            <span className="absolute right-3 top-28 hidden items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-soft shadow-card sm:inline-flex">
-              <Icon name="science" size={14} className="text-brand-strong" />
-              {ts("science")}
-            </span>
-            <span className="absolute bottom-36 left-3 hidden items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-soft shadow-card sm:inline-flex">
-              <Icon name="reading" size={14} className="text-brand-strong" />
-              {ts("english")}
-            </span>
-
-            <Link
-              href="/preview/class/6"
-              className="relative mt-4 block rounded-xl border border-border bg-canvas p-3.5 transition-colors hover:border-brand/40"
-            >
-              <span className="text-[0.65rem] font-bold uppercase tracking-[0.16em] text-brand-strong">
-                {t("card.label")}
-              </span>
-              <span className="mt-1 block font-display text-sm font-extrabold text-ink">
-                {t("card.title")}
-              </span>
-              <span className="mt-1 block text-xs leading-5 text-muted">{t("card.body")}</span>
-              <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-strong">
-                {t("card.cta")}
-                <Icon name="arrow-right" size={13} />
-              </span>
-            </Link>
-          </div>
-        </div>
+        <p id="project-status" className="mt-4 text-sm text-brand-soft">
+          {t("notice")}
+        </p>
       </div>
     </section>
   );

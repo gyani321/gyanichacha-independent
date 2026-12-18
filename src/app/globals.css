@@ -1,8 +1,10 @@
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/lora";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/noto-sans-devanagari";
+@import "@fontsource-variable/lora/wght-italic.css";
 @import "tailwindcss";
 @import "../styles/tokens.css";
+@import "../styles/academic.css";
 
 @layer base {
   html {
@@ -86,15 +88,6 @@
     .section-pad {
       padding-block: 6rem;
     }
-  }
-
-  /* Small decorative dot grid used behind hero and CTA panels. */
-  .surface-dots {
-    background-image: radial-gradient(
-      color-mix(in srgb, var(--color-brand) 22%, transparent) 1px,
-      transparent 1px
-    );
-    background-size: 22px 22px;
   }
 
   .text-balance-tight {

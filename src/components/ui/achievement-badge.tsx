@@ -25,7 +25,7 @@ export function AchievementBadge({
       <span
         className={cn(
           "grid size-7 shrink-0 place-items-center rounded-full",
-          unlocked ? "bg-accent text-on-accent" : "bg-border text-muted",
+          unlocked ? "bg-accent-strong text-on-accent" : "bg-border text-muted",
         )}
       >
         <Icon name={unlocked ? icon : "lock"} size={15} />

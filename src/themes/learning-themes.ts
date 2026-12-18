@@ -5,7 +5,7 @@ import type { LearningThemeDefinition } from "./types";
  * The four age-adaptive experiences.
  *
  * Each theme re-maps semantic design tokens (`paletteClass`) and selects a
- * different navigation model, density, achievement style and mascot presence.
+ * different navigation model, density, achievement style and brand mark presence.
  * They deliberately share components and data contracts.
  */
 export const LEARNING_THEMES: Readonly<Record<LearningThemeId, LearningThemeDefinition>> = {
@@ -26,8 +26,13 @@ export const LEARNING_THEMES: Readonly<Record<LearningThemeId, LearningThemeDefi
       achievementStyle: "stars",
       focus: "comfort",
       motion: "gentle",
-      mascotPresence: "prominent",
-      swatches: ["#2f7fb8", "#ffa76e", "#ffd166", "#e7f3fb"],
+      brandMarkPresence: "prominent",
+      swatches: [
+        "var(--color-brand)",
+        "var(--color-accent)",
+        "var(--color-accent-soft)",
+        "var(--color-brand-soft)",
+      ],
       leaderboard: "none",
     },
   },
@@ -48,8 +53,13 @@ export const LEARNING_THEMES: Readonly<Record<LearningThemeId, LearningThemeDefi
       achievementStyle: "badges",
       focus: "adventure",
       motion: "playful",
-      mascotPresence: "friendly",
-      swatches: ["#1a7f65", "#24688f", "#f0b429", "#e2f5ee"],
+      brandMarkPresence: "friendly",
+      swatches: [
+        "var(--color-brand)",
+        "var(--color-accent)",
+        "var(--color-accent-soft)",
+        "var(--color-brand-soft)",
+      ],
       leaderboard: "none",
     },
   },
@@ -70,8 +80,13 @@ export const LEARNING_THEMES: Readonly<Record<LearningThemeId, LearningThemeDefi
       achievementStyle: "levels",
       focus: "mastery",
       motion: "snappy",
-      mascotPresence: "accent",
-      swatches: ["#5b3fbf", "#2d6bff", "#ffb340", "#ebe7fb"],
+      brandMarkPresence: "accent",
+      swatches: [
+        "var(--color-brand)",
+        "var(--color-accent)",
+        "var(--color-accent-soft)",
+        "var(--color-brand-soft)",
+      ],
       leaderboard: "private",
     },
   },
@@ -92,8 +107,13 @@ export const LEARNING_THEMES: Readonly<Record<LearningThemeId, LearningThemeDefi
       achievementStyle: "milestones",
       focus: "exams",
       motion: "minimal",
-      mascotPresence: "subtle",
-      swatches: ["#1b2a4a", "#2f6fba", "#ffb340", "#e8ecf5"],
+      brandMarkPresence: "subtle",
+      swatches: [
+        "var(--color-brand)",
+        "var(--color-accent)",
+        "var(--color-accent-soft)",
+        "var(--color-brand-soft)",
+      ],
       leaderboard: "none",
     },
   },

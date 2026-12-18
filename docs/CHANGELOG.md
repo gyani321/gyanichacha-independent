@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 7.2 · 2026-12-18
+
+Applied the owner-approved academic identity to shared shells and redesigned the English and Hindi public site with locally hosted typography, a photographic hero and a labelled dashboard demonstration. See the [verification report](PHASE_07_2_REPORT.md).
+
 ## Phase 7 · 2026-12-18
 
 Fixed reward transaction ordering and protected existing debit records. Added competing purchase and balance checks. Corrected answer selection for full results and the pending objective score display. Added an optional Firebase test warm-up switch.

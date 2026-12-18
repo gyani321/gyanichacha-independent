@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "GyaniChacha — Learning that grows with you",
-    "description": "An age-adaptive, multilingual learning companion for Indian students. Explore how GyaniChacha changes from Class 1 to Class 12, with honest previews of what is built and what is planned.",
-    "ogAlt": "GyaniChacha — learning that grows with you"
+    "description": "Study one topic at a time, practise what you learn and see where to focus next. Access is limited to authorized staging participants.",
+    "ogAlt": "Books and pencils on a sunlit desk"
   },
   "common": {
-    "brandTagline": "Har Class Ka Smart Learning Partner",
+    "brandTagline": "Learn · Practice · Grow",
     "language": "Language",
     "english": "English",
     "hindi": "हिन्दी",
@@ -48,11 +48,11 @@
     "premium": "Premium",
     "signIn": "Sign in",
     "account": "Account",
-    "startLearning": "Start learning",
+    "startLearning": "Participant registration",
     "changeLanguage": "Change interface language"
   },
   "footer": {
-    "tagline": "A learning companion being built class by class.",
+    "tagline": "A place to study, practise and follow your progress.",
     "platformTitle": "Platform",
     "learningTitle": "Learning",
     "parentsTitle": "Parents",
@@ -61,292 +61,119 @@
     "home": "Home",
     "classes": "Explore classes",
     "features": "Features",
-    "premium": "Premium preview",
     "howItWorks": "How it works",
     "previews": "Class previews",
-    "boards": "Boards and languages",
+    "boards": "Board curriculum",
     "rewards": "XP, coins and badges",
     "parents": "For parents",
     "faq": "Questions and answers",
-    "privacyConsent": "Privacy and consent",
+    "privacyConsent": "Child privacy",
     "approach": "Our approach",
-    "design": "Age-adaptive design",
-    "accessibility": "Accessibility target: WCAG 2.2 AA",
-    "help": "Help centre",
-    "report": "Report a problem",
-    "privacySoon": "Privacy policy — in preparation",
-    "termsSoon": "Terms — in preparation",
     "copyright": "© {year} GyaniChacha. An independent project, built in India.",
-    "legalNote": "GyaniChacha is in development. No accounts, payments or student data are live.",
+    "legalNote": "Access is limited to authorized staging participants.",
     "languageLabel": "Interface language",
-    "builtNote": "Provisional brand · Phase 3"
+    "recovery": "Forgot password?",
+    "contribute": "Become a contributor"
   },
   "home": {
     "hero": {
-      "eyebrow": "Classes 1–12 · CBSE first · English and हिन्दी",
-      "title": "Learning that grows with you.",
-      "body": "From a first alphabet to a final board exam, GyaniChacha adapts the interface, the pace and the encouragement to the class a student is in — without turning learning into a competition.",
-      "primary": "Explore classes",
-      "secondary": "See how it works",
-      "note": "Public preview. Accounts, lessons, assessments and rewards are still being built.",
-      "mascotAlt": "Chacha, the GyaniChacha mascot, welcoming a learner with a book",
-      "chips": {
-        "classes": "Classes 1–12",
-        "stages": "4 age-adaptive stages",
-        "languages": "English + हिन्दी",
-        "board": "CBSE first"
-      },
-      "card": {
-        "label": "Preview a dashboard",
-        "title": "Class 6 · Young Explorers",
-        "body": "Chapter trails, missions and a personal achievement collection.",
-        "cta": "Open the Class 6 preview"
-      }
+      "label": "Learn · Practice · Grow",
+      "title": "A smarter way to learn",
+      "range": "for <em>Classes 1–12</em>.",
+      "body": "Study one topic at a time, practise what you learn and see where to focus next.",
+      "signIn": "Sign in",
+      "explore": "Explore classes",
+      "notice": "Access is limited to authorized staging participants."
     },
-    "classes": {
-      "eyebrow": "Explore classes",
-      "title": "One platform. Four ways to learn.",
-      "body": "Every stage shares the same school data but changes navigation, information density and encouragement. Open any class to see the interface it will use.",
-      "firstRelease": "First release",
-      "previewChip": "Preview",
-      "openClass": "Open the Class {grade} preview",
-      "note": "Classes 6–8, CBSE Mathematics and Science, are the first planned release. Every other class is an interface preview only."
-    },
-    "how": {
-      "eyebrow": "How it works",
-      "title": "A simple learning loop",
-      "body": "No hidden mechanics. Choose a class, understand one idea, practise it, and see what to do next.",
-      "steps": [
+    "strip": {
+      "items": [
         {
-          "title": "Choose board and class",
-          "body": "Start with CBSE Classes 6–8, then add more boards and classes from the same configuration."
+          "title": "Classes 1–12",
+          "body": "Class-specific pathways"
         },
         {
-          "title": "Explore subjects",
-          "body": "Subjects are organised by board, class and language, with chapters that follow the school year."
+          "title": "Structured learning",
+          "body": "Chapters and topics"
         },
         {
-          "title": "Understand concepts",
-          "body": "Short, structured explanations and practice-led examples replace endless video feeds."
+          "title": "Track progress",
+          "body": "Lessons and results"
         },
         {
-          "title": "Practise and take quizzes",
-          "body": "Assessments check understanding and return a clear explanation, never a guessed answer key."
-        },
-        {
-          "title": "Track improvement",
-          "body": "Progress is shown as topics mastered, not just a score, so the next step is always visible."
-        },
-        {
-          "title": "Earn educational rewards",
-          "body": "Planned XP, coins and badges recognise effort. They are never traded, wagered or sold."
+          "title": "Practice & assessments",
+          "body": "Quizzes and tests"
         }
       ]
+    },
+    "curriculum": {
+      "label": "Our curriculum",
+      "title": "Learning pathways for",
+      "range": "Classes 1–12",
+      "body": "Explore how lessons are organised for each class. The previews cover all twelve classes. Published lessons vary by board, class and subject.",
+      "action": "Explore curriculum",
+      "items": [
+        {
+          "title": "Topic-wise learning",
+          "body": "Lessons, notes and videos"
+        },
+        {
+          "title": "Practice & assessments",
+          "body": "Quizzes and chapter tests"
+        },
+        {
+          "title": "Board curriculum",
+          "body": "Subjects by board and class"
+        },
+        {
+          "title": "Progress tracking",
+          "body": "Completed lessons and results"
+        }
+      ]
+    },
+    "workspace": {
+      "label": "Your learning space",
+      "title": "Learn. Practice.",
+      "second": "Track. Improve.",
+      "body": "Your dashboard brings lessons, assessment results and learning rewards together.",
+      "demo": "Student dashboard · Demo",
+      "lessons": "Pick up where you left off",
+      "results": "Review past attempts and scores",
+      "rewards": "See your XP and GyaniCoins",
+      "empty": "Your first lesson will appear here when you open it."
     },
     "features": {
-      "eyebrow": "Platform features",
-      "title": "Built for real study habits",
-      "body": "The interface you can try today is a preview. The learning engine is being built phase by phase, and each feature below states its real status.",
-      "footnote": "Statuses describe this build only. A planned feature is not available, even when a preview shows its intended shape.",
-      "items": {
-        "video": {
-          "title": "Structured video learning",
-          "body": "Short lessons mapped to board, class and chapter instead of an endless feed."
-        },
-        "multilingual": {
-          "title": "Bilingual interface",
-          "body": "English and Hindi navigation are implemented now; Hindi lesson content is planned."
-        },
-        "adaptive": {
-          "title": "Age-adaptive experience",
-          "body": "Four interfaces, from picture-first cards to a compact exam workspace."
-        },
-        "dashboard": {
-          "title": "Student dashboard",
-          "body": "Sign in with a learner account to open your personalized dashboard matched to your board, class and theme."
-        },
-        "assessments": {
-          "title": "Interactive assessments",
-          "body": "Planned practice sets with server-checked answers and explanations."
-        },
-        "progress": {
-          "title": "Progress tracking",
-          "body": "Planned topic mastery, revision priorities and weekly summaries."
-        },
-        "achievements": {
-          "title": "Academic achievements",
-          "body": "Planned badges for subject milestones, not for time spent on screen."
-        },
-        "rewards": {
-          "title": "Educational rewards",
-          "body": "Planned Gyani XP and GyaniCoins focused on unlocking more learning."
-        },
-        "ai": {
-          "title": "Future AI companion",
-          "body": "A planned study helper with strict child-safety and privacy rules."
-        },
-        "parents": {
-          "title": "Parent progress view",
-          "body": "Planned summaries and consent controls, without public child profiles."
-        }
-      }
-    },
-    "age": {
-      "eyebrow": "Age-adaptive learning",
-      "title": "The interface grows up with the student",
-      "body": "The same subjects and progress data can feel completely different at ages 7, 11, 14 and 17. Themes change navigation, density, typography and how achievement is shown.",
-      "cta": "Explore all class previews",
-      "openTheme": "Preview Classes {min}–{max}",
-      "note": "Theme previews use synthetic data and can be opened without an account."
-    },
-    "earn": {
-      "eyebrow": "Learn and earn",
-      "title": "Effort earns progress, not pressure",
-      "body": "Gyani XP, GyaniCoins and achievement badges are designed to recognise learning effort and unlock more study. They are not a currency for spending pressure and there are no gambling-style mechanics.",
-      "xpTitle": "Gyani XP",
-      "xpBody": "A simple record of steady practice, shown as levels a student can understand.",
-      "coinsTitle": "GyaniCoins",
-      "coinsBody": "Planned for educational rewards such as themes or revision packs, never cash.",
-      "badgesTitle": "Achievement badges",
-      "badgesBody": "Milestones for concepts mastered, with private and optional celebrations.",
-      "badgeExamples": ["Fraction finder", "Lab explorer", "Revision star"],
-      "disclaimer": "Nothing is awarded, stored or traded today. Rewards are a planned feature and need owner approval before activation.",
-      "previewLabel": "Planned system"
-    },
-    "parents": {
-      "eyebrow": "For parents",
-      "title": "Built for parents, not surveillance",
-      "body": "The planned parent view focuses on useful academic context: what is improving, what needs help, and what the child has consented to share.",
+      "label": "Key features",
+      "title": "More than just lessons",
+      "body": "Move from understanding a concept to testing it, then use your results to plan what to revisit.",
       "items": [
         {
-          "title": "Academic progress",
-          "body": "A weekly summary of chapters covered and topics practised."
+          "title": "Concept-based learning",
+          "body": "Work through a chapter in short, focused topics."
         },
         {
-          "title": "Strengths and gaps",
-          "body": "Plain-language reports that point to a next step, not a rank."
+          "title": "Assessments",
+          "body": "Take a quiz and review your result after submission."
         },
         {
-          "title": "Age-appropriate learning",
-          "body": "The same content, presented with the right level of detail for the class."
+          "title": "Learning rewards",
+          "body": "Earn XP, collect GyaniCoins and unlock achievements."
         },
         {
-          "title": "Privacy and consent",
-          "body": "Planned consent records and linked-account controls, designed around child privacy."
-        },
-        {
-          "title": "Subscription control",
-          "body": "A single place to see plan status once paid plans exist. No payments are active."
-        }
-      ],
-      "demoTitle": "Parent view · preview",
-      "demoSubtitle": "Sample week",
-      "demoMath": "Mathematics",
-      "demoScience": "Science",
-      "demoConsent": "Consent controls",
-      "demoConsentValue": "Planned",
-      "demoNote": "Not a real student record. Values are synthetic.",
-      "cta": "Read parent questions"
-    },
-    "boards": {
-      "eyebrow": "Boards and languages",
-      "title": "CBSE first. More boards next.",
-      "body": "The data model already separates board, class, subject, chapter and language, so expansion does not require a second application.",
-      "mvpTitle": "First planned release",
-      "mvpBoard": "CBSE",
-      "mvpClasses": "Classes 6–8",
-      "mvpSubjects": "Mathematics and Science",
-      "mvpLanguages": "English and Hindi interface, with Hindi lesson content planned",
-      "futureTitle": "Designed for later",
-      "futureBoards": "ICSE and state boards",
-      "futureClasses": "Classes 1–5 and 9–12",
-      "futureLanguages": "Marathi, Gujarati and more regional languages",
-      "note": "Board names are used descriptively. No official board logos or endorsements are implied."
-    },
-    "premium": {
-      "eyebrow": "Premium preview",
-      "title": "Free learning first. Premium only if it helps.",
-      "body": "The intended model keeps core learning available and reserves deeper practice and analytics for an optional paid tier.",
-      "freeTitle": "Planned free tier",
-      "freeItems": [
-        "Chapter explanations and core practice",
-        "Basic progress and weekly summary",
-        "English and Hindi interface"
-      ],
-      "premiumTitle": "Considered for premium",
-      "premiumItems": [
-        "Advanced assessments and mock papers",
-        "Detailed strength and gap analytics",
-        "Extended AI study support"
-      ],
-      "note": "No payment provider is connected and no price is final. Plans, pricing and entitlements require owner approval.",
-      "badge": "Not active"
-    },
-    "faq": {
-      "eyebrow": "FAQ",
-      "title": "Questions, answered plainly",
-      "body": "If an answer says planned, it is not available yet — even if a preview screen shows what it may look like.",
-      "items": [
-        {
-          "question": "What is GyaniChacha?",
-          "answer": "GyaniChacha is an age-adaptive, multilingual learning companion for Indian students. This phase builds the brand and four interface systems. Accounts, lessons, assessments and rewards are still in development."
-        },
-        {
-          "question": "Which classes are supported today?",
-          "answer": "The architecture covers Classes 1–12 and all twelve class previews are available. The first planned release is CBSE Classes 6–8 Mathematics and Science; no class has live lessons yet."
-        },
-        {
-          "question": "Which education boards will be available?",
-          "answer": "CBSE is the first planned board. ICSE and state boards are represented in configuration, but their content and release dates are not approved."
-        },
-        {
-          "question": "Which languages can I use?",
-          "answer": "The interface is available in English and Hindi now, including this page. Hindi lesson content, Marathi, Gujarati and other regional languages are planned and not yet available."
-        },
-        {
-          "question": "Is the learning free?",
-          "answer": "The intention is a free core with an optional premium tier for advanced practice and analytics. Payments are not enabled and no price has been approved."
-        },
-        {
-          "question": "What are Gyani XP, GyaniCoins and badges?",
-          "answer": "They are planned educational rewards for steady practice and mastery. They are not active, cannot be bought or traded, and are designed without gambling-style mechanics or pressure streaks."
-        },
-        {
-          "question": "Can parents get their own account?",
-          "answer": "Yes — in this development build parents can create a guardian-managed learner profile, complete synthetic verification and manage consent from the parent dashboard. The dashboard preview on this page is synthetic; real guardian verification comes before launch."
-        },
-        {
-          "question": "Are the preview screens real?",
-          "answer": "No. Preview screens use synthetic data and do not sign in, read or write Firebase. They exist to review layout, language and accessibility before real student routes are built."
+          "title": "Organised study",
+          "body": "Bookmark lessons and check your learning activity."
         }
       ]
     },
-    "cta": {
-      "title": "Start with a class preview",
-      "body": "Look at the interface a student will see, switch between English and Hindi, and tell us what feels right for each age group.",
-      "primary": "Open class previews",
-      "secondary": "Read the FAQ",
-      "mascotAlt": "Chacha celebrating with a star"
-    },
-    "status": {
-      "title": "Where the project stands",
-      "body": "Phase 3 builds the public brand, design system and four class-adaptive previews. Backend foundations were completed in Phase 2 against local emulators only.",
+    "faq": {
+      "title": "For parents",
       "items": [
         {
-          "label": "Frontend previews",
-          "value": "Available"
+          "question": "Can children create an account?",
+          "answer": "No. Staging is restricted to approved adult participants. Please use the class previews without entering any child’s personal details. Previews use demonstration data."
         },
         {
-          "label": "Firebase emulators",
-          "value": "Verified locally"
-        },
-        {
-          "label": "Live accounts",
-          "value": "Not started"
-        },
-        {
-          "label": "Payments",
-          "value": "Not enabled"
+          "question": "Are there paid plans or purchases?",
+          "answer": "Paid plans are unavailable. GyaniCoins are earned through learning and have no cash value."
         }
       ]
     }
@@ -357,7 +184,7 @@
       "grades": "Classes 1–3",
       "focus": "Comfort and pictures",
       "tagline": "Big pictures, warm colours, one clear next step.",
-      "description": "Large subject cards, gentle celebrations and a mascot that explains each activity. No public rankings."
+      "description": "Large subject cards and gentle celebrations for early learners."
     },
     "young-explorers": {
       "name": "Young Explorers",
@@ -396,7 +223,7 @@
     "metaDescription": "Preview the GyaniChacha interface for every class from 1 to 12. Synthetic demonstration data, no account required.",
     "eyebrow": "Interface preview",
     "title": "See how the platform changes with the class",
-    "body": "Choose any class from 1 to 12. Each preview is read-only, uses synthetic data and never reads or writes Firebase.",
+    "body": "Choose a class to explore a read-only dashboard with sample data.",
     "bannerLabel": "Preview mode",
     "bannerBody": "Synthetic demonstration data. No student account is being accessed.",
     "chooseClass": "Choose a class",
@@ -417,7 +244,7 @@
       "next": "Next class",
       "about": "About this preview",
       "dialogTitle": "Preview details",
-      "dialogBody": "This page demonstrates layout and content structure only. Data is synthetic, no account is signed in, and Firebase is not read or written.",
+      "dialogBody": "Choose a class to explore a read-only dashboard with sample data.",
       "close": "Close preview details",
       "selectClass": "Select a class"
     },
@@ -426,9 +253,9 @@
       "note": "Synthetic values for interface review.",
       "learner": "Demo learner",
       "notifications": "Notifications",
-      "notificationBody": "Account notifications arrive with real student accounts.",
+      "notificationBody": "Notifications are unavailable in this preview.",
       "classProfile": "Class {grade} · preview profile",
-      "subjectsNote": "Subjects marked Demo are illustrative only. The first release covers CBSE Class 6–8 Mathematics and Science."
+      "subjectsNote": "These examples illustrate the layout. Published subjects vary by board and class."
     },
     "nav": {
       "overview": "Overview",
@@ -453,7 +280,13 @@
       "mistakes": "Mistakes",
       "career": "Careers"
     },
-    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "days": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri"
+    ],
     "panels": {
       "continue": "Continue learning",
       "progress": "Progress",
@@ -469,9 +302,9 @@
     "dashboards": {
       "little": {
         "welcomeTitle": "Namaste, little explorer!",
-        "welcomeBody": "Pick a colourful subject and learn something new with Chacha.",
+        "welcomeBody": "Choose a subject and explore a new idea.",
         "learnTitle": "Learn with GyaniChacha",
-        "learnBody": "Chacha explains one small idea at a time, then cheers when you try.",
+        "learnBody": "Read a short lesson and try a practice question.",
         "startLesson": "Start a lesson",
         "subjectsTitle": "My subjects",
         "continueTitle": "Continue learning",
@@ -482,15 +315,18 @@
         "starsValue": "12 stars",
         "starsBody": "3 more stars unlock a sticker.",
         "activitiesTitle": "My learning activities",
-        "activities": ["Counting to 20", "Rhymes and sounds", "Colours and shapes"],
+        "activities": [
+          "Counting to 20",
+          "Rhymes and sounds",
+          "Colours and shapes"
+        ],
         "activityDone": "Finished",
         "activityToday": "Today",
         "activityYesterday": "Yesterday",
         "progressTitle": "My week",
         "progressBody": "You finished 3 of 5 activities.",
         "chartCaption": "Minutes practised this week",
-        "privateNote": "Your stars are just for you. There are no public rankings here.",
-        "mascotAlt": "Chacha holding a picture book"
+        "privateNote": "Your stars are just for you. There are no public rankings here."
       },
       "young": {
         "welcomeTitle": "Ready for today's adventure?",
@@ -503,19 +339,31 @@
         "adventuresTitle": "Subject adventures",
         "continuedTitle": "Continue the journey",
         "journeyTitle": "Chapter journey",
-        "journey": ["Fractions", "Decimals", "Shapes", "Data"],
+        "journey": [
+          "Fractions",
+          "Decimals",
+          "Shapes",
+          "Data"
+        ],
         "mapTextToggle": "Show the journey as a text list",
         "journeyDone": "Completed",
         "journeyCurrent": "Current chapter",
         "journeyLocked": "Not started",
         "recentTitle": "Recently completed",
-        "recentItems": ["Equivalent fractions quiz", "Decimal place-value practice", "Shape hunt"],
+        "recentItems": [
+          "Equivalent fractions quiz",
+          "Decimal place-value practice",
+          "Shape hunt"
+        ],
         "collectionTitle": "Achievement collection",
-        "badges": ["Trail starter", "Fraction finder", "Shape scout"],
+        "badges": [
+          "Trail starter",
+          "Fraction finder",
+          "Shape scout"
+        ],
         "weekTitle": "This week's journey",
         "weekBody": "4 of 6 missions complete",
-        "privateNote": "Missions are personal. No public leaderboard is shown in this theme.",
-        "mascotAlt": "Chacha pointing along a learning trail"
+        "privateNote": "Missions are personal. No public leaderboard is shown in this theme."
       },
       "champions": {
         "welcome": "Welcome back, champion",
@@ -535,7 +383,11 @@
         "xpValue": "2,480 XP",
         "xpNext": "520 XP to Level 8",
         "badgesTitle": "Achievement preview",
-        "badges": ["Algebra ace", "Lab explorer", "7-day focus"],
+        "badges": [
+          "Algebra ace",
+          "Lab explorer",
+          "7-day focus"
+        ],
         "challengeTitle": "Weekly challenge",
         "challengeName": "Five-day algebra sprint",
         "challengeBody": "Optional. Join only if it helps your study plan.",
@@ -554,8 +406,12 @@
           "quill": "QuizQuill"
         },
         "scheduleTitle": "Upcoming study plan",
-        "schedule": ["Mon · Algebra practice", "Wed · Science revision", "Fri · Mixed quiz"],
-        "demoNote": "This theme previews gamification. Nothing is written to Firebase."
+        "schedule": [
+          "Mon · Algebra practice",
+          "Wed · Science revision",
+          "Fri · Mixed quiz"
+        ],
+        "demoNote": "These sample rewards do not affect your account."
       },
       "achievers": {
         "welcome": "Academic overview",
@@ -599,18 +455,33 @@
         "mockTitle": "Mock examination preview",
         "mockBody": "Last three practice scores",
         "mockNote": "Practice values only. No official exam dates are shown.",
-        "mockLabels": ["Mock 1", "Mock 2", "Mock 3"],
+        "mockLabels": [
+          "Mock 1",
+          "Mock 2",
+          "Mock 3"
+        ],
         "revisionTitle": "Revision priorities",
-        "revision": ["Quadratic equations", "Electric circuits", "Carbon compounds"],
+        "revision": [
+          "Quadratic equations",
+          "Electric circuits",
+          "Carbon compounds"
+        ],
         "weakTitle": "Weak topics",
-        "weak": ["Trigonometric identities", "Magnetic effects"],
+        "weak": [
+          "Trigonometric identities",
+          "Magnetic effects"
+        ],
         "mistakesTitle": "Mistake notebook",
         "mistakesValue": "8 saved questions",
         "mistakesBody": "Review errors from the last two practice sets.",
         "examTitle": "Upcoming examination",
-        "examBody": "Add your school's dates when student accounts launch. GyaniChacha will not invent official schedules.",
+        "examBody": "Check your school calendar for official dates.",
         "careerTitle": "Career discovery preview",
-        "career": ["Engineering", "Medicine", "Design"],
+        "career": [
+          "Engineering",
+          "Medicine",
+          "Design"
+        ],
         "careerNote": "Exploration prompts, not recommendations.",
         "demoNote": "Synthetic academic data for interface review."
       }
@@ -625,7 +496,7 @@
       "loginTitle": "Welcome back",
       "loginSubtitle": "Sign in to continue learning with GyaniChacha.",
       "registerTitle": "Create your account",
-      "registerSubtitle": "Start learning with a free GyaniChacha account.",
+      "registerSubtitle": "Registration is limited to approved adult staging participants.",
       "forgotTitle": "Reset your password",
       "forgotSubtitle": "Enter your account email and we will send a reset link.",
       "verifyTitle": "Verify your email",
@@ -683,21 +554,21 @@
       "hide": "Hide",
       "optional": "Optional",
       "or": "or",
-      "devEmulatorNotice": "Development environment: sign-in uses the local emulator with synthetic adult test accounts only.",
-      "cloudSparkNotice": "Cloud testing environment (Firebase Spark): sign-in uses real Firebase Authentication for approved adult test accounts. Account features require authorized cloud tester access."
+      "devEmulatorNotice": "Local testing only. Use a fictional adult account.",
+      "cloudSparkNotice": "Access is limited to authorized staging participants. Sign in with your approved adult account."
     },
     "eligibility": {
       "title": "Who is creating this account?",
-      "hint": "In this development phase only adult test accounts are supported. This self-declaration is not verified proof of age.",
+      "hint": "Only approved adults may participate. This declaration does not verify age.",
       "adultTitle": "I am an adult learner (18 or older)",
-      "adultBody": "Continue with a synthetic adult test account for development testing.",
+      "adultBody": "Local testing only. Use a fictional adult account.",
       "adultBodyCloud": "Cloud testing is restricted to owner-approved adult test accounts. This declaration is not proof of age or identity.",
       "parentTitle": "I am a parent or guardian",
       "parentBody": "Continue with a parent account; learner profiles are created and managed by you.",
       "minorTitle": "I am under 18",
       "minorBody": "Your parent or guardian creates a guardian-managed learner profile for you.",
       "guardianTitle": "Guardian-managed accounts are available.",
-      "guardianBody": "A parent or guardian creates and approves a minor's learner profile in the parent dashboard. No real child data is collected in this development build; verification here is synthetic (emulator only).",
+      "guardianBody": "Use fictional profiles only. This local simulation does not verify guardians or establish legal consent. Never enter real child data.",
       "guardianBodyCloud": "Minor accounts are not open in cloud testing. A parent or guardian will create and approve a learner profile after real guardian verification is available; synthetic verification is never used in cloud mode."
     },
     "login": {
@@ -799,16 +670,16 @@
       "accountUnavailableBody": "We could not load your account details right now. This does not mean your account is missing — please retry in a moment.",
       "retry": "Retry",
       "cloudTitle": "Your account is verified",
-      "cloudBody": "Access is awaiting approval. Your account will be ready as soon as the project owner approves cloud tester access for it.",
+      "cloudBody": "Your account is awaiting approval for staging access.",
       "cloudEnvironment": "Firebase environment",
-      "cloudBackendStatus": "Backend deployment",
-      "cloudBackendUnavailable": "Authorized cloud tester access is required.",
-      "cloudBackendRequiresBlaze": "Requires Blaze",
-      "cloudFeaturesTitle": "What works in cloud testing",
+      "cloudBackendStatus": "Access",
+      "cloudBackendUnavailable": "Access is limited to authorized staging participants.",
+      "cloudBackendRequiresBlaze": "Restricted access",
+      "cloudFeaturesTitle": "Account help",
       "cloudFeatureAuth": "Email/password and Google sign-in, email verification, password reset and sign-out.",
-      "cloudFeatureFirestore": "Firestore with reviewed security rules, where rules allow the read.",
-      "cloudFeatureFunctions": "For authorized testers: account setup, dashboards, admin and text CMS tools run through the trusted local backend.",
-      "cloudFeatureStorage": "File uploads need Cloud Storage (Blaze) — not available yet."
+      "cloudFeatureFirestore": "Use only your own approved account.",
+      "cloudFeatureFunctions": "Your account permissions determine which workspaces you can open.",
+      "cloudFeatureStorage": "File uploads are unavailable here."
     },
     "errors": {
       "invalid-email": "Enter a valid email address.",
@@ -821,7 +692,7 @@
       "popup-closed": "The Google sign-in window was closed before finishing.",
       "account-exists-with-different-credential": "This email is already linked to a different sign-in method. Sign in with that method instead.",
       "operation-not-allowed": "This sign-in method is not available right now.",
-      "cloud-auth-disabled": "Authentication is disabled in cloud mode in this build. Use local emulator mode.",
+      "cloud-auth-disabled": "Sign-in is unavailable here. Contact your staging coordinator.",
       "requires-recent-login": "For safety, sign in again before doing this.",
       "email-mismatch": "The email addresses do not match.",
       "unknown": "Something went wrong. Please try again.",
@@ -895,8 +766,8 @@
       "board": "Education board",
       "plannedBoard": "planned",
       "grade": "Academic class",
-      "contentAvailable": "First-release content is available for CBSE Classes 6–8 (Mathematics and Science, English and Hindi).",
-      "contentLater": "Your choices are saved now; lessons for this combination arrive in later releases. The interface preview still works today.",
+      "contentAvailable": "Check your subjects for published lessons in your language.",
+      "contentLater": "No lessons are listed for this board and class.",
       "streamTitle": "Stream (Classes 11–12)",
       "streamNotApplicable": "Streams apply from Class 11. Continue to the next step.",
       "stream_science": "Science",
@@ -1173,7 +1044,7 @@
       },
       "subjects": {
         "title": "Subjects",
-        "intro": "Reusable subject definitions linked to curricula. Chapters and topics are managed in a later phase.",
+        "intro": "Manage reusable subjects linked to curricula.",
         "code": "Subject code",
         "nameEn": "Name (English)",
         "nameHi": "Name (Hindi)",
@@ -1439,8 +1310,8 @@
       "backToParent": "Back to parent dashboard",
       "account": "My account",
       "subjectsTitle": "Your subjects",
-      "contentAvailable": "First-release content: CBSE Classes 6–8 Mathematics and Science (English and Hindi).",
-      "contentLater": "Lessons for this board/class combination arrive in later releases — your profile and theme are ready now.",
+      "contentAvailable": "Choose a subject to see published lessons.",
+      "contentLater": "No lessons are listed for this board and class.",
       "subjectAvailable": "Content available",
       "subjectPlanned": "Content planned",
       "xp": "Gyani XP",
@@ -1449,9 +1320,9 @@
       "level": "Level",
       "progressTitle": "Learning progress",
       "progressEmpty": "No lessons completed yet. Lessons you open and finish will appear here, and your progress will build from there.",
-      "progressBodyRecorded": "Your recorded XP is shown above. Detailed progress arrives in a later phase.",
+      "progressBodyRecorded": "See learning activity for your progress.",
       "achievementsTitle": "Achievements",
-      "achievementsEmpty": "No achievements yet. Badges are awarded for real milestones in a later phase — nothing is awarded for merely signing in.",
+      "achievementsEmpty": "Your achievements will appear here as you reach learning milestones.",
       "continueTitle": "Continue learning",
       "continueEmptyTitle": "Start your first lesson",
       "continueEmptyBody": "Pick a subject below and open your first lesson — it will appear here next time.",
@@ -1912,7 +1783,7 @@
         "ackGuidelines": "I have read and will follow the contributor guidelines.",
         "ackCopyright": "I confirm the material I submit is mine or I hold rights to share it, and I will declare ownership for every upload.",
         "ackAdult": "I confirm I am an adult (18+) submitting this application.",
-        "attestationNote": "Adult status is a self-declaration in this development build — it is not verified identity or proof of qualifications, and no identity documents are collected.",
+        "attestationNote": "Adult status is self-declared. This does not verify identity or qualifications. No identity documents are collected.",
         "submitApplication": "Submit application",
         "submitting": "Submitting…",
         "applied": "Application submitted.",

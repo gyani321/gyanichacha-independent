@@ -31,20 +31,20 @@ describe("theme presentation", () => {
     }
   });
 
-  it("distinguishes focus, achievement style and mascot presence per theme", () => {
+  it("distinguishes focus, achievement style and brand mark presence per theme", () => {
     const focuses = LEARNING_THEME_IDS.map(
       (themeId) => LEARNING_THEMES[themeId].presentation.focus,
     );
     const achievementStyles = LEARNING_THEME_IDS.map(
       (themeId) => LEARNING_THEMES[themeId].presentation.achievementStyle,
     );
-    const mascotPresence = LEARNING_THEME_IDS.map(
-      (themeId) => LEARNING_THEMES[themeId].presentation.mascotPresence,
+    const brandMarkPresence = LEARNING_THEME_IDS.map(
+      (themeId) => LEARNING_THEMES[themeId].presentation.brandMarkPresence,
     );
 
     expect(new Set(focuses).size).toBe(LEARNING_THEME_IDS.length);
     expect(new Set(achievementStyles).size).toBe(LEARNING_THEME_IDS.length);
-    expect(new Set(mascotPresence).size).toBe(LEARNING_THEME_IDS.length);
+    expect(new Set(brandMarkPresence).size).toBe(LEARNING_THEME_IDS.length);
   });
 
   it("only allows a leaderboard where the visible copy declares it synthetic", () => {
@@ -59,13 +59,13 @@ describe("theme presentation", () => {
     }
   });
 
-  it("uses four valid hex swatches for every theme", () => {
+  it("uses four semantic swatches for every theme", () => {
     for (const themeId of LEARNING_THEME_IDS) {
       const swatches = LEARNING_THEMES[themeId].presentation.swatches;
 
       expect(swatches).toHaveLength(4);
       for (const colour of swatches) {
-        expect(colour).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(colour).toMatch(/^var\(--color-[a-z-]+\)$/);
       }
     }
   });

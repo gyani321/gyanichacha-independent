@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { Grade } from "@/types";
 import { YOUNG_EXPLORER_SUBJECTS } from "@/data/preview/dashboard-data";
-import { Mascot } from "@/components/brand/mascot";
+import { BrandIcon } from "@/components/brand/logo";
 import { AchievementBadge } from "@/components/ui/achievement-badge";
 import { Icon } from "@/components/ui/icons";
 import type { LearningPathItem } from "@/components/ui/learning-path";
@@ -63,14 +63,14 @@ export function YoungExplorerDashboard({ grade }: { grade: Grade }) {
         <div className="min-w-0">
           <section
             id="young-mission"
-            className="relative min-w-0 overflow-hidden rounded-[1.75rem] border border-border bg-surface p-5 shadow-card sm:p-7"
+            className="relative min-w-0 overflow-hidden rounded-card border border-border bg-surface p-5 shadow-card sm:p-7"
           >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-accent-soft"
             />
             <div className="pointer-events-none absolute bottom-4 right-5 hidden w-24 lg:block xl:w-28">
-              <Mascot expression="thinking" decorative className="opacity-95" />
+              <BrandIcon className="mx-auto size-16 sm:size-20" />
             </div>
             <div className="relative">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-strong">

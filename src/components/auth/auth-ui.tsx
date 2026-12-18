@@ -243,7 +243,7 @@ export function AuthCardShell({
   children: ReactNode;
 }) {
   return (
-    <section className="mx-auto w-full max-w-md rounded-[1.75rem] border border-border bg-surface p-6 shadow-raised sm:p-8">
+    <section className="mx-auto w-full max-w-md rounded-card border border-border bg-surface p-6 shadow-card sm:p-8">
       <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
       {subtitle ? <p className="mt-2 text-sm leading-6 text-muted">{subtitle}</p> : null}
       <div className="mt-6">{children}</div>
