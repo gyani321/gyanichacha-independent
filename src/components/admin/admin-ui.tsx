@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert } from "@/components/auth/auth-ui";
+import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,7 +26,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <h2 className="font-display text-xl font-extrabold text-ink">{title}</h2>
+        <h2 className="font-display text-lg font-bold tracking-tight text-ink">{title}</h2>
         {description ? (
           <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">{description}</p>
         ) : null}
@@ -40,7 +41,7 @@ export function LoadingSkeleton({ label }: { label?: string }) {
   return (
     <div aria-busy="true" role="status" className="space-y-3">
       <p className="text-sm font-semibold text-muted">{label ?? t("loading")}</p>
-      <div className="h-36 animate-pulse rounded-2xl bg-surface-muted" />
+      <div className="h-36 animate-pulse rounded-lg bg-surface-muted" />
     </div>
   );
 }
@@ -67,7 +68,7 @@ export function ErrorState({
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center">
+    <div className="rounded-lg border border-dashed border-border bg-surface px-4 py-8 text-center">
       <p className="font-display text-base font-extrabold text-ink">{title}</p>
       {hint ? <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted">{hint}</p> : null}
     </div>
@@ -90,9 +91,9 @@ export function FilterLabel({
 }
 
 export const adminSelectClass =
-  "min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink";
+  "min-h-10 w-full rounded-md border border-border bg-surface px-2.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand";
 export const adminInputClass =
-  "min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink";
+  "min-h-10 w-full rounded-md border border-border bg-surface px-2.5 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand";
 
 /** Two-step inline confirmation (replaces window.confirm in admin flows). */
 export function ConfirmInline({
@@ -124,6 +125,128 @@ export function ConfirmInline({
 
 export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <h3 className={cn("font-display text-base font-extrabold text-ink", className)}>{children}</h3>
+    <h3 className={cn("font-display text-base font-bold tracking-tight text-ink", className)}>{children}</h3>
+  );
+}
+
+/**
+ * Reusable compact admin data table (Phase 6.3A). Presentation only:
+ * callers own data fetching (server/cursor pagination stays in services);
+ * this component renders semantic table markup with a scrollable wrapper.
+ */
+export interface AdminColumn {
+  readonly key: string;
+  readonly label: string;
+  readonly className?: string;
+}
+
+export const adminTableCellClass = "px-3 py-2.5 align-middle";
+export const adminTableCellMutedClass = "px-3 py-2.5 align-middle text-muted";
+
+export function AdminTable({
+  columns,
+  caption,
+  children,
+}: {
+  columns: readonly AdminColumn[];
+  caption?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
+      <table className="w-full border-collapse text-sm">
+        {caption ? <caption className="sr-only">{caption}</caption> : null}
+        <thead>
+          <tr className="border-b border-border bg-surface-muted/60">
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                scope="col"
+                className={cn(
+                  "px-3 py-2 text-left text-[11px] font-semibold tracking-wide text-muted uppercase",
+                  column.className,
+                )}
+              >
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Compact overflow menu for row secondary actions (keyboard accessible). */
+export interface RowAction {
+  readonly key: string;
+  readonly label: string;
+  readonly danger?: boolean;
+  readonly disabled?: boolean;
+  readonly onSelect: () => void;
+}
+
+export function RowActionsMenu({ label, items }: { label: string; items: readonly RowAction[] }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (items.length === 0) return null;
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((value) => !value)}
+        className="grid size-8 place-items-center rounded-md text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <Icon name="more" size={16} />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label={label}
+          className="absolute right-0 z-30 mt-1 min-w-44 rounded-lg border border-border bg-surface p-1 shadow-raised"
+        >
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              disabled={item.disabled}
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+              className={cn(
+                "flex min-h-9 w-full items-center rounded-md px-2.5 text-left text-sm font-medium transition-colors hover:bg-surface-muted disabled:opacity-50",
+                item.danger ? "text-danger" : "text-ink-soft",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

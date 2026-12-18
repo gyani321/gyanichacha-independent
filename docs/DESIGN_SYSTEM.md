@@ -1,71 +1,43 @@
-# Design System (Phase 3)
+# GyaniChacha Design System (Phase 6.3B)
 
-The single source of truth for visual values is `src/styles/tokens.css`, consumed by Tailwind CSS 4
-as utilities (e.g. `bg-canvas`, `text-ink`, `font-display`, `rounded-card`, `shadow-card`).
-Components must use tokens, not raw hex/pixel values.
+Single source of truth: `src/styles/tokens.css` (Tailwind v4 `@theme`). No hardcoded palette values in components — use semantic utilities (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `border-border`, `bg-brand`, `text-brand-strong`, `bg-brand-soft`, success/warning/danger soft pairs).
 
-## 1. Tokens
+## Palette (brand-aligned, Phase 6.3B)
 
-- **Color:** semantic canvas/surface/ink/muted/border, brand (+strong/soft/on-_), accent
-  (+strong/soft/on-_), success/warning/danger (+soft), focus, highlight, and four fixed chart accents.
-  Chart color is always paired with text labels or a screen-reader table.
-- **Typography:** `--font-sans` (Inter + Noto Sans Devanagari), `--font-display` (Plus Jakarta Sans),
-  `--font-mono`.
-- **Radius:** xs–xl plus `--radius-card` (themes may remap card radius).
-- **Elevation:** `--shadow-card`, `--shadow-raised`, `--shadow-focus`.
-- **Motion:** `--ease-out-soft`, `--ease-spring`, duration tokens, and `rise`/`fade-in`/`float`/`pop`
-  keyframes. All non-essential motion is disabled under `prefers-reduced-motion` in `globals.css`.
-  No Framer Motion in Phase 3.
+| Token | Value | Use |
+|---|---|---|
+| `--color-brand` | `#694ACB` | Primary actions, active nav indicator |
+| `--color-brand-strong` | `#5738B2` | Hover, strong text on soft bg |
+| `--color-brand-soft` | `#EFEAFD` | Active nav, badges, soft buttons |
+| `--color-canvas` | `#F8F5EE` | Page background |
+| `--color-surface` | `#FFFFFF` | Cards, tables, panels |
+| `--color-ink` | `#202033` | Primary text |
+| `--color-muted` | `#71717A` | Secondary text (≥4.5:1 on white/canvas for body sizes) |
+| `--color-border` | `#E5E0D8` | Hairline borders/dividers |
 
-## 2. Theme overrides
+## Scopes
 
-`.theme-little-explorers`, `.theme-young-explorers`, `.theme-knowledge-champions`, and
-`.theme-future-achievers` remap only semantic tokens. Palette classes come from
-`ThemePresentation.paletteClass` in `src/themes/learning-themes.ts` — never hardcode them in pages.
+- `.admin-shell` (Phase 6.3A) and `.platform-shell` (Phase 6.3B) share the same compact overrides: radii `lg/md/xl/2xl/3xl/card = 0.5rem`, subtle card shadow. Applied to admin shell, public layout, student shell, auth layout, preview layout, contributor layout.
+- Age themes (`.theme-little-explorers` etc.) still override brand/canvas/radius **inside** student dashboards only — layout/density differences come from `src/themes/` presentation config, never colour alone.
 
-## 3. Components (`src/components/ui/`)
+## Typography & spacing
 
-| Component                                                    | Notes                                                                           |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `icons.tsx`                                                  | Original 24px line-icon set; decorative unless `title` given                    |
-| `button.tsx`                                                 | Variants primary/secondary/ghost/soft/accent; link styling via `buttonStyles()` |
-| `badge.tsx`, `status-badge.tsx`                              | Status badges driven by `src/config/features.ts`                                |
-| `card.tsx`, `section-heading.tsx`                            | Layout shells with heading hierarchy                                            |
-| `progress.tsx`                                               | `role="progressbar"` with visible value text                                    |
-| `xp-display.tsx`, `achievement-badge.tsx`                    | Gamification display primitives (preview only in Phase 3)                       |
-| `stat-card.tsx`, `subject-card.tsx`                          | picture/adventure/dashboard variants                                            |
-| `learning-activity-chart.tsx`                                | Bars + `sr-only` data table                                                     |
-| `learning-path.tsx`                                          | Ordered steps with text state labels                                            |
-| `tooltip.tsx`                                                | CSS-only, `aria-describedby`, focus-visible                                     |
-| `modal.tsx`                                                  | Native `<dialog>` (focus trap, Esc, backdrop click)                             |
-| `empty-state.tsx`, `loading-skeleton.tsx`, `error-state.tsx` | Status patterns                                                                 |
+- Display: Plus Jakarta Sans Variable; body: Inter Variable; Devanagari fallback Noto Sans Devanagari Variable (self-hosted, no external requests).
+- Page titles `text-lg font-bold tracking-tight`; body `text-sm` in app surfaces; muted secondary text `text-xs/[13px]`.
+- App content width: admin 1440px, student/contributor 1200px, public `container-page` 76rem.
 
-Brand components live in `src/components/brand/` (`Logo`, `BrandIcon`, `Mascot`).
-Preview-specific pieces live in `src/components/preview/` (toolbar, nav, profile, footer, shell).
+## Components inventory
 
-## 4. Accessibility rules (WCAG 2.2 AA target)
+Buttons (`ui/button`: sm 36px / md 44px / lg 48px, radius-lg token, visible focus ring), inputs/selects (`admin-ui` classes: 40px, radius-md), `AdminTable` + `RowActionsMenu` (admin), `PageHeader`/`EmptyState`/`ErrorState`/`ConfirmInline`, segmented tab controls (rounded-lg container, soft active), sidebar nav (soft-purple active + inset indicator), account dropdowns, mobile drawers (overlay + Escape/focus), `StatusBadge`, `StatCard`, progress bars in onboarding (step indicator with `aria-current="step"`).
 
-- Visible focus everywhere (`:focus-visible` 3px outline in `globals.css`); skip link in root layout.
-- Touch targets ≥ 44px where practical; mobile menu traps by focus management + Esc handling.
-- Landmarks: one `main` per page, labelled `nav`s, real heading order; anchor sections use
-  `scroll-margin-top` so the sticky header never covers focused content.
-- Charts/progress communicate via text + ARIA, never color/height alone; decorative SVGs are hidden.
-- Status is never color-only (icons + text). Hindi gets taller line-height for Devanagari matras.
-- Responsive: mobile-first grids collapse to single column; tables scroll within their card.
+## Motion & accessibility
 
-## 5. Patterns
+CSS transitions only (≤150ms color/hover); float animation only on dashboard mascot (`motion-reduce:animate-none`); global `prefers-reduced-motion` reset in globals.css. Focus-visible outlines on all interactive primitives; touch targets ≥36px (44px for primary student actions in Little Explorers via `min-h-14`).
 
-- Feature status: only `available` for exercised frontend capabilities (`tests/config/features.test.ts`
-  enforces this). Planned features render as labelled text, never fake buttons.
-- Disabled preview actions use `aria-disabled` buttons with a “Preview only”/“Coming soon” cue —
-  they are not links to unbuilt routes.
-- All user-facing copy comes from `messages/en.json` / `messages/hi.json`; components must not embed
-  English strings (except the GyaniChacha wordmark and proper nouns).
-- Preview data comes from `src/data/preview/dashboard-data.ts` and is synthetic; it must never be
-  wired to Firebase in Phase 3.
+## Rules for contributors
 
-## 6. Not adopted
-
-shadcn/ui, Lucide, Framer Motion and Storybook were deliberately not added in Phase 3: the component
-set is small, original SVG icons keep licensing simple, and CSS motion suffices. Revisit only with
-owner approval.
+1. Never hardcode hex colours in components — add/adjust tokens.
+2. New surfaces must use a shell scope (`.platform-shell` or `.admin-shell`) or student theme class.
+3. Every list needs loading, empty, and error+retry states; failures never render as empty data.
+4. All visible strings via next-intl (EN+HI parity enforced by tests).
+5. No new dependencies for visuals without checking Render Free bundle impact.

@@ -12,7 +12,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-canvas/92 backdrop-blur supports-[backdrop-filter]:bg-canvas/80">
-      <div className="container-page flex h-[4.5rem] items-center justify-between gap-4">
+      <div className="container-page flex h-14 items-center justify-between gap-4">
         <Link href="/" className="min-w-0 rounded-lg" aria-label={tc("brandTagline")}>
           <Logo tagline={tc("brandTagline")} />
         </Link>
@@ -23,7 +23,7 @@ export function SiteHeader() {
               <li key={item.labelKey}>
                 <Link
                   href={item.href}
-                  className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink"
+                  className="inline-flex min-h-9 items-center rounded-md px-2.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
                 >
                   {t(item.labelKey)}
                 </Link>

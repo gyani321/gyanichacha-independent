@@ -200,6 +200,19 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
       <article className="min-w-0 space-y-5">
+        <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+          <Link href={withLearnerQuery("/dashboard", learnerId)} className="font-medium transition-colors hover:text-brand-strong">
+            {t("navDashboard")}
+          </Link>
+          <span aria-hidden="true">/</span>
+          <Link href={withLearnerQuery("/subjects", learnerId)} className="font-medium transition-colors hover:text-brand-strong">
+            {t("navSubjects")}
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="max-w-56 truncate font-semibold text-ink sm:max-w-none">
+            {title}
+          </span>
+        </nav>
         <header className="space-y-2">
           <div className="flex flex-wrap gap-1.5">
             <Badge variant={detail.required ? "brand" : "neutral"}>

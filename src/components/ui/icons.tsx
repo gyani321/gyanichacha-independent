@@ -15,6 +15,10 @@ export const ICON_NAMES = [
   "check",
   "chevron-left",
   "chevron-right",
+  "chevron-down",
+  "user",
+  "logout",
+  "more",
   "clock",
   "close",
   "coins",
@@ -75,6 +79,27 @@ const PATHS: Record<IconName, React.ReactNode> = {
   check: <path d="m4 12.5 5 5L20 6.5" />,
   "chevron-left": <path d="m14.5 5-7 7 7 7" />,
   "chevron-right": <path d="m9.5 5 7 7-7 7" />,
+  "chevron-down": <path d="m5 9.5 7 7 7-7" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="12" cy="5" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="19" r="1" fill="currentColor" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

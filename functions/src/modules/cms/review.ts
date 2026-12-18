@@ -65,7 +65,21 @@ export const listReviewQueue = onCall(
     if (input.type) query = query.where("type", "==", input.type);
     if (input.curriculumId) query = query.where("curriculumId", "==", input.curriculumId);
     if (input.contributorUid) query = query.where("contributorUid", "==", input.contributorUid);
-    const snap = await query.limit(500).get();
+    let snap: FirebaseFirestore.QuerySnapshot;
+    try {
+      snap = await query.limit(500).get();
+    } catch (error) {
+      // Structured diagnostics without PII: distinguishes genuine empty
+      // queues from backend/query failures (e.g. missing composite index
+      // when filters combine) — errors still propagate to the caller.
+      console.error("[review-queue] query failed", {
+        code: error && typeof error === "object" && "code" in error ? String(error.code) : "unknown",
+        hasTypeFilter: Boolean(input.type),
+        hasCurriculumFilter: Boolean(input.curriculumId),
+        hasContributorFilter: Boolean(input.contributorUid),
+      });
+      throw error;
+    }
     const items = snap.docs
       .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
       .sort((a, b) => {
@@ -73,7 +87,9 @@ export const listReviewQueue = onCall(
         const bms = (b.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
         return ams - bms;
       })
-      .filter((row) => row.data.contributorUid !== caller.uid)
+      // Phase 6.1: own submissions stay VISIBLE for administrative
+      // monitoring, flagged non-actionable. Self-review remains blocked
+      // in startReview/decide — visibility is not permission.
       .slice(0, Math.min(input.limit ?? 20, 50))
       .map((row) => ({
         id: row.id,
@@ -86,6 +102,8 @@ export const listReviewQueue = onCall(
         chapterId: row.data.chapterId ?? null,
         topicId: row.data.topicId ?? null,
         contributorUid: row.data.contributorUid,
+        isOwnSubmission: row.data.contributorUid === caller.uid,
+        actionable: row.data.contributorUid !== caller.uid,
         status: row.data.status,
         reviewerUid: row.data.reviewerUid ?? null,
         revisionNumber: row.data.revisionNumber,

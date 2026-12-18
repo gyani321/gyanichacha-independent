@@ -946,8 +946,9 @@ function ExplorerRow(props: RowProps) {
       <div
         data-node-row={node.key}
         className={cn(
-          "group flex items-center gap-1 rounded-lg pr-1",
-          isSelected ? "bg-brand/10" : "hover:bg-surface-muted",
+          "group flex items-center gap-1 rounded-md pr-1",
+          depth > 0 && "border-l border-border/80",
+          isSelected ? "bg-brand-soft" : "hover:bg-surface-muted",
           isHighlighted && "ring-2 ring-brand ring-offset-1",
         )}
         style={{ marginLeft: depth * 18 }}
@@ -974,7 +975,7 @@ function ExplorerRow(props: RowProps) {
         >
           <Icon name={KIND_ICON[node.kind]} size={17} className={isSelected ? "shrink-0 text-brand" : "shrink-0 text-muted"} />
           <span className="min-w-0 flex-1">
-            <span className={cn("block truncate text-sm font-bold", isSelected ? "text-brand-strong" : "text-ink")}>{node.label}</span>
+            <span className={cn("block truncate text-[13px] font-semibold", isSelected ? "text-brand-strong" : "text-ink")}>{node.label}</span>
             {node.sublabel ? <span className="block truncate text-[11px] font-normal text-muted">{node.sublabel}</span> : null}
           </span>
         </button>

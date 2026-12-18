@@ -5,7 +5,7 @@ import { AuthProvider } from "@/components/auth/auth-provider";
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <div className="flex min-h-dvh flex-col">
+      <div className="platform-shell flex min-h-dvh flex-col bg-canvas text-ink">
         <SiteHeader />
         <main id="main-content" className="flex-1">
           {children}

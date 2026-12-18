@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
+## [Unreleased] — Phase 6.3B platform redesign (2026-12-18)
+
+### Changed
+
+- **Cohesive platform redesign (presentation only):** global palette aligned to brand tokens; `.platform-shell` compact scope across public/auth/student/contributor/preview; compact auth layout (no split-screen panel); student sidebar app shell with account menu + mobile drawer; Contributor Studio moved to its own `(contributor)` shell group (URLs unchanged); slimmer public header and hero; dashboard grid density by theme; learning-workspace breadcrumb. Dark mode deferred; zero new dependencies.
+- Verified: lint/typecheck ✓ · unit 187/187 ✓ · `build:hosted` 183 pages ✓ · screenshots `docs/screenshots/phase6-3b/`. See `docs/PHASE_06_3B_REPORT.md`.
+
 ## [Unreleased] — Phase 6.1 B1 closure (2026-12-16)
 
 ### Verified / Changed

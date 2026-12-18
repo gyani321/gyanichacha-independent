@@ -3,5 +3,5 @@
  * their own theme-specific workspace and never touch authenticated routes.
  */
 export default function DashboardPreviewLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh bg-canvas">{children}</div>;
+  return <div className="platform-shell min-h-dvh bg-canvas text-ink">{children}</div>;
 }

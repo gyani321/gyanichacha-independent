@@ -419,7 +419,12 @@ function DashboardBody({
                 </p>
               </div>
             ) : (
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+              <ul
+                className={cn(
+                  "mt-3 grid gap-3 sm:grid-cols-2",
+                  themeId !== "little-explorers" && "lg:grid-cols-3",
+                )}
+              >
                 {summary.subjects.map((subject) => (
                   <li key={`${subject.curriculumId}:${subject.subjectId}`} className="min-w-0">
                     <Link

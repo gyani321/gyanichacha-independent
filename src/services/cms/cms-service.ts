@@ -241,6 +241,9 @@ export interface ContentRevision {
   readonly chapterId?: string | null;
   readonly topicId?: string | null;
   readonly contributorUid: string;
+  /** Queue visibility flags (Phase 6.1): own submissions are monitored read-only. */
+  readonly isOwnSubmission?: boolean;
+  readonly actionable?: boolean;
   readonly language?: string;
   readonly reviewerUid?: string | null;
   readonly reviewComment?: string | null;

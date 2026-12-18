@@ -671,6 +671,8 @@
       "adminImportTitle": "बल्क आयात",
       "adminContributorsTitle": "योगदानकर्ता",
       "contributorTitle": "योगदानकर्ता स्टूडियो",
+      "contributorSubmissionsTitle": "मेरी प्रस्तुतियाँ",
+      "contributorProfileTitle": "योगदानकर्ता प्रोफ़ाइल",
       "becomeContributorTitle": "योगदानकर्ता बनें",
       "contributorApplicationTitle": "योगदानकर्ता आवेदन"
     },
@@ -1097,7 +1099,9 @@
         "empty": "इन फ़िल्टरों से कोई खाता मेल नहीं खाता।",
         "verified": "सत्यापित",
         "unverified": "असत्यापित",
-        "loadMore": "और लोड करें"
+        "loadMore": "और लोड करें",
+        "colUser": "उपयोगकर्ता",
+        "colCreated": "बनाया गया"
       },
       "audit": {
         "loading": "ऑडिट लॉग लोड हो रहे हैं…",
@@ -1105,6 +1109,10 @@
         "retry": "पुनः प्रयास करें",
         "empty": "अभी कोई ऑडिट गतिविधि दर्ज नहीं है।",
         "loadMore": "और लोड करें",
+        "colAction": "कार्य",
+        "colActor": "कर्ता → विषय",
+        "colSource": "स्रोत",
+        "colDate": "तिथि",
         "note": "ऑडिट प्रविष्टियाँ केवल सर्वर संचालन द्वारा लिखी जाती हैं और क्लाइंट से बदली नहीं जा सकतीं।"
       }
     },
@@ -1671,7 +1679,17 @@
         "kind": "प्रकार",
         "confirmArchive": "यह सामग्री आर्काइव करें?",
         "duplicate": "कॉपी बनाएँ",
-        "addToSet": "सेट में जोड़ें"
+        "addToSet": "सेट में जोड़ें",
+        "colTitle": "शीर्षक",
+        "colType": "प्रकार",
+        "colLocation": "शैक्षणिक स्थान",
+        "colAuthor": "लेखक",
+        "colLanguage": "भाषा",
+        "colStatus": "स्थिति",
+        "colRevision": "संस्करण",
+        "colUpdated": "अपडेट किया गया",
+        "colActions": "कार्य",
+        "rowActions": "सामग्री कार्य"
       },
       "studio": {
         "title": "कंटेंट स्टूडियो",
@@ -1721,6 +1739,12 @@
         "emptyPublished": "अभी कुछ प्रकाशित नहीं है।",
         "preview": "पूर्वावलोकन",
         "ownWorkNote": "यह आपका अपना कार्य है — किसी अन्य समीक्षक को इसकी समीक्षा करनी होगी (स्व-समीक्षा अवरुद्ध है)।",
+        "queueActionable": "आपकी समीक्षा के लिए तैयार",
+        "queueOwn": "आपके द्वारा प्रस्तुत — किसी अन्य समीक्षक की प्रतीक्षा में",
+        "colTitle": "शीर्षक",
+        "colType": "प्रकार",
+        "colStatus": "स्थिति",
+        "colActions": "कार्य",
         "publish": "प्रकाशित करें",
         "confirmPublish": "यह सामग्री प्रकाशित करें?",
         "publishedOk": "प्रकाशित किया गया।",

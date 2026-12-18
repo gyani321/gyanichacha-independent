@@ -175,11 +175,11 @@ export function AdminContributorsView() {
           {items.map((app) => (
             <li
               key={app.id}
-              className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4"
+              className="space-y-2 rounded-lg border border-border bg-surface px-3 py-3 shadow-card"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-display text-base font-extrabold text-ink">
+                  <p className="font-display text-sm font-bold text-ink">
                     {app.displayName ?? app.uid}{" "}
                     <span className="text-sm font-semibold text-muted">· {app.email}</span>
                   </p>

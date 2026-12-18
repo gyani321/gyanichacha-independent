@@ -506,6 +506,26 @@ describe("review, publishing, suspension, import", () => {
     const selfReview = await call(superAdmin, "startReview", { revisionId: ownId });
     expect(errorStatus(selfReview)).toMatch(/PERMISSION_DENIED/);
 
+    // Phase 6.1: own submissions stay VISIBLE in the queue for monitoring,
+    // flagged non-actionable; self-approve stays denied; another reviewer
+    // sees the same item as actionable.
+    const queueSuper = await call(superAdmin, "listReviewQueue", { limit: 50 });
+    expect(queueSuper.status).toBe(200);
+    const superItems = (resultData(queueSuper).items ?? []) as Record<string, unknown>[];
+    const ownRow = superItems.find((i) => i.id === ownId);
+    expect(ownRow).toBeTruthy();
+    expect(ownRow?.isOwnSubmission).toBe(true);
+    expect(ownRow?.actionable).toBe(false);
+    const selfApprove = await call(superAdmin, "approveRevision", { revisionId: ownId });
+    expect(errorStatus(selfApprove)).toMatch(/PERMISSION_DENIED/);
+    const queueReviewer = await call(reviewerUser, "listReviewQueue", { limit: 50 });
+    expect(queueReviewer.status).toBe(200);
+    const reviewerItems = (resultData(queueReviewer).items ?? []) as Record<string, unknown>[];
+    const reviewerRow = reviewerItems.find((i) => i.id === ownId);
+    expect(reviewerRow).toBeTruthy();
+    expect(reviewerRow?.isOwnSubmission).toBe(false);
+    expect(reviewerRow?.actionable).toBe(true);
+
     const published = await call(superAdmin, "publishRevision", {
       revisionId: contributorVideoRevisionId,
     });

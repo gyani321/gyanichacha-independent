@@ -671,6 +671,8 @@
       "adminImportTitle": "Bulk import",
       "adminContributorsTitle": "Contributors",
       "contributorTitle": "Contributor studio",
+      "contributorSubmissionsTitle": "My submissions",
+      "contributorProfileTitle": "Contributor profile",
       "becomeContributorTitle": "Become a contributor",
       "contributorApplicationTitle": "Contributor application"
     },
@@ -1097,7 +1099,9 @@
         "empty": "No accounts match these filters.",
         "verified": "Verified",
         "unverified": "Unverified",
-        "loadMore": "Load more"
+        "loadMore": "Load more",
+        "colUser": "User",
+        "colCreated": "Created"
       },
       "audit": {
         "loading": "Loading audit logs…",
@@ -1105,6 +1109,10 @@
         "retry": "Retry",
         "empty": "No audit activity recorded yet.",
         "loadMore": "Load more",
+        "colAction": "Action",
+        "colActor": "Actor → subject",
+        "colSource": "Source",
+        "colDate": "Date",
         "note": "Audit entries are written by server operations only and cannot be modified from the client."
       }
     },
@@ -1671,7 +1679,17 @@
         "kind": "Kind",
         "confirmArchive": "Archive this content?",
         "duplicate": "Duplicate",
-        "addToSet": "Add to set"
+        "addToSet": "Add to set",
+        "colTitle": "Title",
+        "colType": "Type",
+        "colLocation": "Academic location",
+        "colAuthor": "Author",
+        "colLanguage": "Language",
+        "colStatus": "Status",
+        "colRevision": "Revision",
+        "colUpdated": "Updated",
+        "colActions": "Actions",
+        "rowActions": "Content actions"
       },
       "studio": {
         "title": "Content Studio",
@@ -1721,6 +1739,12 @@
         "emptyPublished": "Nothing published yet.",
         "preview": "Preview",
         "ownWorkNote": "This is your own work — another reviewer must review it (self-review is blocked).",
+        "queueActionable": "Ready for your review",
+        "queueOwn": "Submitted by you — awaiting another reviewer",
+        "colTitle": "Title",
+        "colType": "Type",
+        "colStatus": "Status",
+        "colActions": "Actions",
         "publish": "Publish",
         "confirmPublish": "Publish this content?",
         "publishedOk": "Published.",

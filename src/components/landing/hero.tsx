@@ -17,45 +17,27 @@ export function Hero() {
   const ts = useTranslations("subjects");
 
   return (
-    <section className="relative overflow-hidden border-b border-border">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 top-10 hidden h-72 w-72 rounded-full bg-accent-soft blur-3xl lg:block"
-      />
-      <div className="container-page relative grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:py-20">
+    <section className="relative overflow-hidden border-b border-border bg-surface">
+      <div className="container-page relative grid items-center gap-10 py-10 sm:py-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 lg:py-14">
         <div>
-          <Badge variant="brand" className="px-3 py-1">
+          <Badge variant="brand" className="px-2.5 py-1">
             {t("eyebrow")}
           </Badge>
-          <h1 className="mt-5 font-display text-[clamp(2.5rem,6.2vw,4.1rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">
+          <h1 className="mt-4 font-display text-[clamp(2rem,4.6vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.02em] text-ink">
             {t("title")}
           </h1>
-          <svg
-            viewBox="0 0 220 12"
-            className="mt-3 h-3 w-44 text-accent sm:w-56"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="M3 9C60 3 160 3 217 8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-          </svg>
-          <p className="mt-5 max-w-xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
+          <p className="mt-4 max-w-xl text-base leading-7 text-muted">
             {t("body")}
           </p>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Link href="/#classes" className={buttonStyles({ size: "lg" })}>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+            <Link href="/#classes" className={buttonStyles({ size: "md" })}>
               {t("primary")}
-              <Icon name="arrow-right" size={18} />
+              <Icon name="arrow-right" size={16} />
             </Link>
             <Link
               href="/#how-it-works"
-              className={buttonStyles({ variant: "secondary", size: "lg" })}
+              className={buttonStyles({ variant: "secondary", size: "md" })}
             >
               {t("secondary")}
             </Link>
@@ -81,72 +63,8 @@ export function Hero() {
         </div>
 
         <div className="relative">
-          <div className="relative mx-auto w-full max-w-md rounded-[2rem] border border-border bg-surface p-5 shadow-raised sm:p-7">
-            <div
-              aria-hidden="true"
-              className="surface-dots pointer-events-none absolute inset-x-10 top-8 h-40 opacity-60"
-            />
-            <svg
-              viewBox="0 0 320 190"
-              className="pointer-events-none absolute inset-x-4 top-2 h-44 w-[calc(100%-2rem)] opacity-80"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <circle cx="282" cy="30" r="17" fill="#FFB340" />
-              <path
-                d="M36 150c0-58 47-104 104-104 10 0 20 1 28 4"
-                fill="none"
-                stroke="#F2785C"
-                strokeWidth="9"
-                strokeLinecap="round"
-              />
-              <path
-                d="M58 150c0-44 36-80 80-80 8 0 16 1 23 3"
-                fill="none"
-                stroke="#FFB340"
-                strokeWidth="9"
-                strokeLinecap="round"
-              />
-              <path
-                d="M80 150c0-30 24-54 54-54 6 0 12 1 17 2"
-                fill="none"
-                stroke="#3F9D7B"
-                strokeWidth="9"
-                strokeLinecap="round"
-              />
-              <path
-                d="M250 128l3.2 7 7.3 1-5.4 5.1 1.4 7.4-6.5-3.6-6.5 3.6 1.4-7.4-5.4-5.1 7.3-1z"
-                fill="#6C50CD"
-              />
-              <rect
-                x="24"
-                y="104"
-                width="34"
-                height="10"
-                rx="3"
-                fill="#6C50CD"
-                transform="rotate(-8 41 109)"
-              />
-              <rect
-                x="28"
-                y="116"
-                width="30"
-                height="10"
-                rx="3"
-                fill="#2F9E77"
-                transform="rotate(-8 43 121)"
-              />
-              <rect
-                x="32"
-                y="128"
-                width="26"
-                height="10"
-                rx="3"
-                fill="#FFB340"
-                transform="rotate(-8 45 133)"
-              />
-            </svg>
-            <div className="relative mx-auto w-60 sm:w-72">
+          <div className="relative mx-auto w-full max-w-md rounded-lg border border-border bg-surface p-4 shadow-card sm:p-5">
+            <div className="relative mx-auto w-52 sm:w-60">
               <Mascot
                 expression="welcoming"
                 decorative={false}

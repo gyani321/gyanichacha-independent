@@ -6,7 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert } from "@/components/auth/auth-ui";
 import { LessonBlocks, StatusBadge } from "./shared";
-import { ConfirmInline, EmptyState, PageHeader } from "@/components/admin/admin-ui";
+import {
+  AdminTable,
+  ConfirmInline,
+  EmptyState,
+  PageHeader,
+  adminTableCellClass,
+  adminTableCellMutedClass,
+} from "@/components/admin/admin-ui";
 import { collectPages } from "@/components/admin/curriculum-explorer-utils";
 import { getAdminContext } from "@/services/accounts/admin-service";
 import { listCurricula } from "@/services/accounts/curriculum-service";
@@ -70,7 +77,7 @@ export function ReviewPublish({ initialSection }: { initialSection?: string }) {
   return (
     <div className="space-y-5">
       <PageHeader title={t("title")} description={t("intro")} />
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("title")}>
+      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label={t("title")}>
         {SECTIONS.map((id) => (
           <button
             key={id}
@@ -79,10 +86,10 @@ export function ReviewPublish({ initialSection }: { initialSection?: string }) {
             aria-selected={section === id}
             onClick={() => setSection(id)}
             className={cn(
-              "min-h-10 rounded-full border px-4 text-sm font-bold",
+              "min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand",
               section === id
-                ? "border-brand bg-brand text-on-brand"
-                : "border-border bg-surface text-ink hover:bg-surface-muted",
+                ? "bg-brand-soft text-brand-strong"
+                : "text-ink-soft hover:bg-surface-muted hover:text-ink",
             )}
           >
             {t(`section.${id}` as never)}
@@ -264,6 +271,55 @@ function ReviewQueueSection({ canReview, myUid }: { canReview: boolean; myUid: s
   }
 
   const isOwn = preview !== null && myUid !== null && preview.contributorUid === myUid;
+  // Phase 6.1: own submissions remain visible for monitoring (backend flags
+  // isOwnSubmission/actionable; uid comparison is the fallback). Actionable
+  // items keep review actions; own items are preview-only — self-review
+  // stays blocked server-side in startReview/decide.
+  const itemIsOwn = (item: ContentRevision) =>
+    item.isOwnSubmission === true ||
+    (item.isOwnSubmission === undefined && myUid !== null && item.contributorUid === myUid);
+  const actionableItems = items.filter((item) => !itemIsOwn(item));
+  const ownItems = items.filter((item) => itemIsOwn(item));
+
+  const queueColumns = [
+    { key: "title", label: t("colTitle") },
+    { key: "type", label: t("colType") },
+    { key: "status", label: t("colStatus") },
+    { key: "actions", label: t("colActions"), className: "text-right" },
+  ];
+
+  function queueRow(item: ContentRevision, own: boolean) {
+    return (
+      <tr key={item.id} className="transition-colors hover:bg-surface-muted/50">
+        <td className={adminTableCellClass}>
+          <span className="block max-w-72 truncate text-[13px] font-semibold text-ink">{item.titleEn}</span>
+          {item.reviewerUid ? (
+            <span className="block text-xs tabular-nums text-muted">
+              {tr("assigned")} {item.reviewerUid.slice(0, 8)}…
+            </span>
+          ) : null}
+        </td>
+        <td className={`${adminTableCellMutedClass} tabular-nums`}>
+          {item.type} · r{item.revisionNumber}
+        </td>
+        <td className={adminTableCellClass}>
+          <StatusBadge status={item.status} />
+        </td>
+        <td className={adminTableCellClass}>
+          <span className="flex flex-wrap justify-end gap-1">
+            <Button type="button" variant="ghost" size="sm" onClick={() => void open(item.id).catch((c) => setError(errText(c, tc("loadError"))))}>
+              {tr("preview")}
+            </Button>
+            {!own && canReview && item.status === "submitted" ? (
+              <Button type="button" variant="secondary" size="sm" onClick={() => void act(() => startReview(item.id), tr("started"))}>
+                {tr("startReview")}
+              </Button>
+            ) : null}
+          </span>
+        </td>
+      </tr>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -271,33 +327,34 @@ function ReviewQueueSection({ canReview, myUid }: { canReview: boolean; myUid: s
       <AuthSuccessAlert message={notice} />
       {loading ? (
         <div aria-busy="true" className="h-36 animate-pulse rounded-2xl bg-surface-muted" />
+      ) : error ? (
+        <Button type="button" variant="secondary" size="md" onClick={() => void reload()}>
+          {tc("retry")}
+        </Button>
       ) : items.length === 0 ? (
         <EmptyState title={tr("empty")} />
       ) : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold text-ink">{item.titleEn}</span>
-                <span className="block text-xs tabular-nums text-muted">
-                  {item.type} · r{item.revisionNumber}
-                  {item.reviewerUid ? ` · ${tr("assigned")} ${item.reviewerUid.slice(0, 8)}…` : ""}
-                </span>
-              </span>
-              <StatusBadge status={item.status} />
-              <span className="flex flex-wrap gap-1">
-                <Button type="button" variant="ghost" size="sm" onClick={() => void open(item.id).catch((c) => setError(errText(c, tc("loadError"))))}>
-                  {tr("preview")}
-                </Button>
-                {canReview && item.status === "submitted" ? (
-                  <Button type="button" variant="secondary" size="sm" onClick={() => void act(() => startReview(item.id), tr("started"))}>
-                    {tr("startReview")}
-                  </Button>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-5">
+          {actionableItems.length > 0 ? (
+            <section aria-labelledby="rp-queue-actionable" className="space-y-2">
+              <h3 id="rp-queue-actionable" className="font-display text-base font-extrabold text-ink">
+                {t("queueActionable")}
+              </h3>
+              <AdminTable columns={queueColumns}>{actionableItems.map((item) => queueRow(item, false))}</AdminTable>
+            </section>
+          ) : null}
+          {ownItems.length > 0 ? (
+            <section aria-labelledby="rp-queue-own" className="space-y-2">
+              <h3 id="rp-queue-own" className="font-display text-base font-extrabold text-ink">
+                {t("queueOwn")}
+              </h3>
+              <p role="note" className="rounded-xl bg-warning-soft px-3 py-2 text-xs font-semibold text-warning">
+                {t("ownWorkNote")}
+              </p>
+              <AdminTable columns={queueColumns}>{ownItems.map((item) => queueRow(item, true))}</AdminTable>
+            </section>
+          ) : null}
+        </div>
       )}
 
       {preview ? (

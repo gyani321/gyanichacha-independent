@@ -205,6 +205,10 @@ Exit gate: a student can complete a topic end to end on mobile and desktop.
 
 **Status:** Release candidate complete 2026-12-15; **stopped at the owner deployment-approval checkpoint** (no commit/push/deploy/DNS/IAM changes made by agent). Hosted runtime (`build:hosted`/`start:hosted`, fail-closed launcher, `/api/health`, `render.yaml`, env template), CMS cold-load regression fixed (13/13), production CSP YouTube fix. Verified locally: hosted build ✓, health/backend 200s against the real project (read-only), ~130 MB RSS (fits Render Free for demo traffic). Remaining owner actions: commit/push → least-privilege service account + Render secret file → create Render service → Firebase authorized domains → deployed-rules comparison (CLI export blocked 403; indexes verified empty) → demo content → verify on onrender.com → custom domain. See `docs/MVP_RELEASE_TRACKER.md` + `MVP_SPARK_DEPLOYMENT_GUIDE.md`. Blaze activation follows only after client approval (`MVP_KNOWN_LIMITATIONS.md`).
 
+## Phase 6.3B — Complete platform UI/UX redesign
+
+**Status:** Complete locally 2026-12-18 (presentation only; pending owner commit + Render redeploy). Cohesive platform-wide redesign on the 6.3A design system: compact public/auth shells, student sidebar application shell, theme-density dashboard grids, learning-workspace breadcrumb, dedicated Contributor Studio shell. Verified: lint/typecheck ✓ · unit 187/187 ✓ · `build:hosted` 183 pages ✓ · browser screenshots `docs/screenshots/phase6-3b/`. See `docs/PHASE_06_3B_REPORT.md`. No Phase 7 work started.
+
 ## Phase 7 — Assessment engine, progress tracking and gamification
 
 **Status:** Not started

@@ -37,6 +37,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavRef = useRef<HTMLDivElement>(null);
 
@@ -112,6 +114,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
     await signOutCurrentUser().catch(() => undefined);
     router.push("/");
   }
+
+  // Account menu: close on outside click / Escape (Phase 6.3A shell).
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen]);
 
   // The admin login page renders bare (inside AuthCardShell) — no shell guard.
   if (pathname.endsWith("/admin/login")) {
@@ -194,79 +215,142 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const navList = (
-    <div className="space-y-4">
-      {visibleAdminNavGroups(context.permissions).map((group) => (
-        <div key={group.key}>
-          {!collapsed ? (
-            <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">
-              {t(`navGroups.${group.key}` as never)}
-            </p>
-          ) : null}
-          <ul className="space-y-1">
-            {group.items.map((item) => {
-              const active =
-                item.href === "/admin"
-                  ? pathname === "/en/admin" ||
-                    pathname === "/hi/admin" ||
-                    pathname.endsWith("/admin")
-                  : pathname.endsWith(item.href.replace(/^\//, ""));
-              const label = t(`nav.${item.key}` as never);
-              return (
-                <li key={item.key}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    aria-label={collapsed ? label : undefined}
-                    title={collapsed ? label : undefined}
-                    onClick={() => setMobileOpen(false)}
-                    className={cn(
-                      "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors",
-                      active
-                        ? "bg-brand text-on-brand"
-                        : "text-ink-soft hover:bg-surface-muted hover:text-ink",
-                    )}
-                  >
-                    <Icon name={item.icon} size={18} className="shrink-0" />
-                    {!collapsed ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
+  const navGroups = visibleAdminNavGroups(context.permissions);
+
+  function renderNav(expanded: boolean) {
+    return (
+      <div className="space-y-4">
+        {navGroups.map((group) => (
+          <div key={group.key}>
+            {expanded ? (
+              <p className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                {t(`navGroups.${group.key}` as never)}
+              </p>
+            ) : null}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const active =
+                  item.href === "/admin"
+                    ? pathname === "/en/admin" ||
+                      pathname === "/hi/admin" ||
+                      pathname.endsWith("/admin")
+                    : pathname.endsWith(item.href.replace(/^\//, ""));
+                const label = t(`nav.${item.key}` as never);
+                return (
+                  <li key={item.key}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      aria-label={!expanded ? label : undefined}
+                      title={!expanded ? label : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand",
+                        active
+                          ? "bg-brand-soft text-brand-strong shadow-[inset_2px_0_0_0_var(--color-brand)]"
+                          : "text-ink-soft hover:bg-surface-muted hover:text-ink",
+                      )}
+                    >
+                      <Icon name={item.icon} size={17} className="shrink-0" />
+                      {expanded ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const currentNavItem = navGroups
+    .flatMap((group) => group.items)
+    .find((item) =>
+      item.href === "/admin"
+        ? pathname.endsWith("/admin")
+        : pathname.endsWith(item.href.replace(/^\//, "")),
+    );
+  const initials = (user?.displayName || user?.email || context.role || "A")
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
+
+  const envKind = getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord()));
 
   return (
-    <div className="flex min-h-dvh bg-surface-muted/40">
+    <div className="admin-shell flex min-h-dvh bg-canvas text-ink">
       {/* Desktop sidebar */}
       <aside
         aria-label={t("navLabel")}
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface p-3 lg:flex",
-          collapsed ? "w-[4.5rem]" : "w-64",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface lg:flex",
+          collapsed ? "w-[4.25rem]" : "w-64",
         )}
       >
-        <div className="flex items-center justify-between gap-2 px-1 py-2">
+        <div className="flex h-12 items-center border-b border-border px-3">
           {collapsed ? <Logo compact /> : <Logo tagline={t("tagline")} />}
         </div>
-        <nav className="mt-2 flex-1 overflow-y-auto">{navList}</nav>
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed((value) => !value)}
-          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-ink-soft hover:bg-surface-muted"
-        >
-          <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={17} />
-          {!collapsed ? t("collapse") : null}
-        </button>
+        <nav aria-label={t("navLabel")} className="flex-1 overflow-y-auto px-2 py-3">
+          {renderNav(!collapsed)}
+        </nav>
+        <div className="border-t border-border p-2">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-label={t("collapse")}
+            onClick={() => setCollapsed((value) => !value)}
+            className="inline-flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+          >
+            <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={16} />
+            {!collapsed ? <span>{t("collapse")}</span> : null}
+          </button>
+        </div>
       </aside>
+
+      {/* Mobile navigation drawer (Sheet pattern) */}
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label={t("navLabel")}>
+          <button
+            type="button"
+            aria-label={t("openMenu")}
+            onClick={() => {
+              setMobileOpen(false);
+              mobileMenuButtonRef.current?.focus();
+            }}
+            className="absolute inset-0 bg-black/40"
+          />
+          <div
+            ref={mobileNavRef}
+            id="admin-mobile-nav"
+            className="relative flex h-full w-72 max-w-[85vw] flex-col bg-surface shadow-raised"
+          >
+            <div className="flex h-12 items-center justify-between border-b border-border px-3">
+              <Logo tagline={t("tagline")} />
+              <button
+                type="button"
+                aria-label={t("openMenu")}
+                onClick={() => {
+                  setMobileOpen(false);
+                  mobileMenuButtonRef.current?.focus();
+                }}
+                className="grid size-9 place-items-center rounded-md text-ink-soft hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+            <nav aria-label={t("navLabel")} className="flex-1 overflow-y-auto px-2 py-3">
+              {renderNav(true)}
+            </nav>
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
-          <div className="flex min-h-[4rem] items-center gap-3 px-4 sm:px-6">
+          <div className="flex h-12 items-center gap-2 px-3 sm:px-5">
             <button
               ref={mobileMenuButtonRef}
               type="button"
@@ -274,51 +358,96 @@ export function AdminShell({ children }: { children: ReactNode }) {
               aria-controls="admin-mobile-nav"
               aria-label={t("openMenu")}
               onClick={() => setMobileOpen((value) => !value)}
-              className="grid size-10 place-items-center rounded-lg border border-border bg-surface text-ink lg:hidden"
+              className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-surface text-ink focus-visible:outline-2 focus-visible:outline-brand lg:hidden"
             >
-              <Icon name={mobileOpen ? "close" : "menu"} size={20} />
+              <Icon name="menu" size={18} />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-base font-extrabold text-ink">
-                {t("title")}
-              </p>
-              <p className="truncate text-xs text-muted">
-                {context.role} · {context.uid.slice(0, 8)}…
-              </p>
-            </div>
+            <nav aria-label="breadcrumb" className="min-w-0 flex-1">
+              <ol className="flex items-center gap-1.5 text-sm">
+                <li className="shrink-0 font-medium text-muted">{t("title")}</li>
+                {currentNavItem && currentNavItem.href !== "/admin" ? (
+                  <>
+                    <li aria-hidden="true" className="text-muted">/</li>
+                    <li aria-current="page" className="truncate font-semibold text-ink">
+                      {t(`nav.${currentNavItem.key}` as never)}
+                    </li>
+                  </>
+                ) : null}
+              </ol>
+            </nav>
             <Badge
-              variant={
-                getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord())) ===
-                "emulator"
-                  ? "warning"
-                  : "success"
-              }
-              className="hidden sm:inline-flex"
+              variant={envKind === "emulator" ? "warning" : "success"}
+              className="hidden h-6 shrink-0 px-2 text-[11px] sm:inline-flex"
             >
-              {t(
-                `environment.${getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord()))}` as never,
-              )}
+              {t(`environment.${envKind}` as never)}
             </Badge>
             <LanguageSwitcher />
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className={buttonStyles({ variant: "secondary", size: "sm" })}
-            >
-              {t("logout")}
-            </button>
-          </div>
-          {mobileOpen ? (
-            <div
-              ref={mobileNavRef}
-              id="admin-mobile-nav"
-              className="border-t border-border bg-surface px-4 py-3 lg:hidden"
-            >
-              <nav aria-label={t("navLabel")}>{navList}</nav>
+            <div ref={accountMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen((value) => !value)}
+                className="flex min-h-9 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand"
+              >
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-strong">
+                  {initials}
+                </span>
+                <span className="hidden min-w-0 text-left md:block">
+                  <span className="block max-w-40 truncate text-[13px] leading-tight font-semibold text-ink">
+                    {user?.displayName || user?.email || context.role}
+                  </span>
+                  <span className="block text-[11px] leading-tight text-muted">{context.role}</span>
+                </span>
+                <Icon
+                  name="chevron-down"
+                  size={15}
+                  className={cn("shrink-0 text-muted transition-transform", accountOpen && "rotate-180")}
+                />
+              </button>
+              {accountOpen ? (
+                <div
+                  role="menu"
+                  aria-label={t("title")}
+                  className="absolute right-0 z-50 mt-1.5 w-64 rounded-lg border border-border bg-surface p-1 shadow-raised"
+                >
+                  <div className="px-3 py-2">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {user?.displayName || user?.email || context.role}
+                    </p>
+                    {user?.email ? (
+                      <p className="truncate text-xs text-muted">{user.email}</p>
+                    ) : null}
+                    <Badge variant="brand" className="mt-1.5">
+                      {context.role}
+                    </Badge>
+                  </div>
+                  <div className="border-t border-border pt-1">
+                    <Link
+                      href="/account"
+                      role="menuitem"
+                      onClick={() => setAccountOpen(false)}
+                      className="flex min-h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink"
+                    >
+                      <Icon name="user" size={16} />
+                      {t("openAccount")}
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleLogout()}
+                      className="flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-left text-sm font-medium text-danger transition-colors hover:bg-danger-soft"
+                    >
+                      <Icon name="logout" size={16} />
+                      {t("logout")}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          </div>
         </header>
-        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-5">
           {children}
         </main>
       </div>

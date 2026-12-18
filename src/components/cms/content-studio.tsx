@@ -67,7 +67,7 @@ export function ContentStudio({
       {createType ? (
         <section aria-label={t("chooseType")} className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4">
           <p className="text-sm font-bold text-ink">{t("chooseType")}</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t("chooseType")}>
+          <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-surface-muted/60 p-1" role="group" aria-label={t("chooseType")}>
             {CREATE_TYPES.map((kind) => (
               <button
                 key={kind}
@@ -75,10 +75,10 @@ export function ContentStudio({
                 aria-pressed={createType === kind}
                 onClick={() => setCreateType(kind)}
                 className={cn(
-                  "min-h-10 rounded-full border px-4 text-sm font-bold",
+                  "min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand",
                   createType === kind
-                    ? "border-brand bg-brand text-on-brand"
-                    : "border-border bg-surface text-ink hover:bg-surface-muted",
+                    ? "bg-brand-soft text-brand-strong"
+                    : "text-ink-soft hover:bg-surface hover:text-ink",
                 )}
               >
                 {t(`type.${kind}` as never)}
@@ -100,7 +100,7 @@ export function ContentStudio({
         </section>
       ) : null}
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("title")}>
+      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label={t("title")}>
         {TABS.map((tabId) => (
           <button
             key={tabId}
@@ -109,10 +109,10 @@ export function ContentStudio({
             aria-selected={tab === tabId}
             onClick={() => setTab(tabId)}
             className={cn(
-              "min-h-10 rounded-full border px-4 text-sm font-bold",
+              "min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand",
               tab === tabId
-                ? "border-brand bg-brand text-on-brand"
-                : "border-border bg-surface text-ink hover:bg-surface-muted",
+                ? "bg-brand-soft text-brand-strong"
+                : "text-ink-soft hover:bg-surface-muted hover:text-ink",
             )}
           >
             {t(`tab.${tabId}` as never)}

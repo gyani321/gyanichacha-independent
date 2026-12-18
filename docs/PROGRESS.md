@@ -33,6 +33,7 @@ describe proposed architecture; do not confuse the two.
 | Phase 6 — Functional student learning system               | Complete 2026-12-15; real published-content learning, no cloud writes (see §4x) |
 | Phase 6.1 - Hosted Spark MVP release candidate             | RC complete 2026-12-15; owner deployment checkpoint (see §4y)             |
 | Phase 6.1 hotfix - Student dashboard layout                | Complete 2026-12-16 locally; pending owner commit + Render redeploy (§4z) |
+| Phase 6.3A - Professional admin UI redesign                | Complete 2026-12-18 locally; pending owner commit + Render redeploy (§4z.2) |
 | Phase 5B.1E — Integration testing & test hardening         | Complete 2026-12-12; Firebase 94/94 ×2, drives green (see §4o)              |
 | Phase 5B.1D — Interaction & UI stabilization               | Complete 2026-12-12; F-01/F-08/F-09/F-11/F-12/F-14/F-15 (see §4n)           |
 | Phase 5B.1C — Systematic authentication & navigation       | Complete 2026-12-12; resolver + role-aware guards (see §4m)                 |
@@ -800,6 +801,26 @@ Verified: lint/typecheck ✓ · unit **187/187** · build ✓ · layout probe **
 mobile, login/register panels intact) · dashboard-check Grades 2+5 theme PASS (script then crashes
 on a stale pre-Phase-6 profile step) · screenshots `docs/screenshots/phase6-1/`. See
 `docs/PHASE_06_1_REPORT.md`. Pending owner commit + Render redeploy.
+
+## 4z.1 Live review-queue hotfix (2026-12-17)
+
+Root cause: `listReviewQueue` filtered out the caller's own submissions, hiding a Super Admin's
+own submitted lesson from their queue (confirmed by live read-only inspection: 1 submitted
+revision by the Super Admin account). Fix: queue returns own items flagged
+`isOwnSubmission`/`actionable:false`; Review & Publish splits actionable vs own (read-only
+monitoring, self-review note, no actions); error state shows Retry instead of empty; structured
+query-failure logging. Self-review policy unchanged (proposed audited override awaits owner
+approval). Verified: lint/typecheck ✓ · unit **187/187** · CMS integration **10/10** with new
+queue assertions · focused browser probe **9/9** · build ✓. Full drive rerun again hit the
+workstation cold-load flake at chapters (previously 13/13 warmed). See `PHASE_06_1_REPORT.md`.
+
+## 4z.2 Phase 6.3A — professional admin UI redesign (2026-12-18)
+
+Presentation-only SaaS redesign (AdminCN/shadcn patterns, original code, MIT sources consulted, no new dependencies): admin-scoped tokens (`.admin-shell`: primary `#694ACB`, canvas `#F8F5EE`, compact 6–8px radii), collapsible sidebar + mobile drawer + breadcrumb/account-dropdown header, reusable `AdminTable`/`RowActionsMenu`, compact Overview, Content Studio data table, segmented tabs, tabular Review queue (hotfix split preserved), Users/Audit tables, Explorer indentation guides, Contributor card tightening. Backend/auth/routes/APIs untouched. Verified: lint/typecheck ✓ · unit **187/187** · build ✓ · screenshots `docs/screenshots/phase6-3a/`. See `PHASE_06_3A_REPORT.md`.
+
+## 4z.3 Phase 6.3B — complete platform UI/UX redesign (2026-12-18)
+
+Consolidated presentation redesign across public, auth, student, and contributor surfaces on the 6.3A system (original code, no new dependencies): global brand-palette alignment + `.platform-shell` scope, compact centered auth layout, student sidebar app shell (mobile drawer, account menu), contributor pages moved to a dedicated `(contributor)` shell group (URLs unchanged), slimmer header/hero, theme-density dashboard grids, learning-workspace breadcrumb. Verified: lint/typecheck ✓ · unit **187/187** · `build:hosted` **183 pages** ✓ · screenshots `docs/screenshots/phase6-3b/`. See `PHASE_06_3B_REPORT.md` + `DESIGN_SYSTEM.md`.
 
 ### Phase 3 tests
 

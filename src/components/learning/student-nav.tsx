@@ -5,26 +5,35 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { signOutCurrentUser } from "@/services/auth";
+import { Icon, type IconName } from "@/components/ui/icons";
 
 /**
- * Authenticated student navigation (Phase 6J; account/logout added in
- * Phase 6.1). Rendered by the (student) layout only — never shown in
- * admin/contributor/auth-form contexts. Every item routes to an existing
- * functional page; logout uses the same Auth-service sign-out as /account.
+ * Authenticated student navigation (Phase 6.3B): vertical list used by the
+ * student application shell sidebar and mobile drawer. All destinations
+ * are existing functional routes; logout uses the Auth service directly.
  */
-export function StudentNav() {
+export const STUDENT_NAV_ITEMS: readonly { href: string; key: string; icon: IconName }[] = [
+  { href: "/dashboard", key: "navDashboard", icon: "dashboard" },
+  { href: "/subjects", key: "navSubjects", icon: "book" },
+  { href: "/bookmarks", key: "navBookmarks", icon: "star" },
+  { href: "/activity", key: "navActivity", icon: "chart" },
+  { href: "/profile", key: "navProfile", icon: "user" },
+  { href: "/account", key: "navAccount", icon: "settings" },
+];
+
+export function isStudentNavActive(pathname: string, href: string): boolean {
+  return (
+    pathname === href ||
+    (href !== "/dashboard" && pathname.startsWith(`${href}/`)) ||
+    (href === "/subjects" && pathname.startsWith("/learn"))
+  );
+}
+
+export function StudentNav({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations("auth.learning");
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
-  const items = [
-    { href: "/dashboard", label: t("navDashboard") },
-    { href: "/subjects", label: t("navSubjects") },
-    { href: "/bookmarks", label: t("navBookmarks") },
-    { href: "/activity", label: t("navActivity") },
-    { href: "/profile", label: t("navProfile") },
-    { href: "/account", label: t("navAccount") },
-  ] as const;
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -37,38 +46,43 @@ export function StudentNav() {
   }
 
   return (
-    <nav aria-label={t("navLabel")} className="border-b border-border bg-surface/70">
-      <div className="container-page flex gap-1 overflow-x-auto py-2">
-        {items.map((item) => {
-          const active =
-            pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`)) ||
-            (item.href === "/subjects" && pathname.startsWith("/learn"));
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-sm font-bold transition-colors",
-                active
-                  ? "bg-brand text-on-brand"
-                  : "text-ink-soft hover:bg-surface-muted hover:text-ink",
-              )}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
+    <div className="flex h-full flex-col">
+      <nav aria-label={t("navLabel")} className="flex-1 overflow-y-auto px-2 py-3">
+        <ul className="space-y-0.5">
+          {STUDENT_NAV_ITEMS.map((item) => {
+            const active = isStudentNavActive(pathname, item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={onNavigate}
+                  className={cn(
+                    "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand",
+                    active
+                      ? "bg-brand-soft text-brand-strong shadow-[inset_2px_0_0_0_var(--color-brand)]"
+                      : "text-ink-soft hover:bg-surface-muted hover:text-ink",
+                  )}
+                >
+                  <Icon name={item.icon} size={17} className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{t(item.key as never)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="border-t border-border p-2">
         <button
           type="button"
           disabled={loggingOut}
           onClick={() => void handleLogout()}
-          className="ml-auto inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-sm font-bold text-danger transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-60"
+          className="flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger-soft disabled:opacity-60"
         >
+          <Icon name="logout" size={16} />
           {t("navLogout")}
         </button>
       </div>
-    </nav>
+    </div>
   );
 }

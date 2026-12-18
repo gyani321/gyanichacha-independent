@@ -7,7 +7,17 @@ import { getFirebaseStorage } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert } from "@/components/auth/auth-ui";
 import { LessonBlocks, StatusBadge } from "./shared";
-import { ConfirmInline, FilterLabel, adminInputClass, adminSelectClass } from "@/components/admin/admin-ui";
+import {
+  AdminTable,
+  ConfirmInline,
+  FilterLabel,
+  RowActionsMenu,
+  adminInputClass,
+  adminSelectClass,
+  adminTableCellClass,
+  adminTableCellMutedClass,
+  type RowAction,
+} from "@/components/admin/admin-ui";
 import { collectPages } from "@/components/admin/curriculum-explorer-utils";
 import { listCurricula, type CurriculumRecord } from "@/services/accounts/curriculum-service";
 import {
@@ -261,7 +271,7 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface p-3 shadow-card [&>label]:w-44 [&>label]:shrink-0">
         <FilterLabel label={tc("curriculum")}>
           <select
             className={adminSelectClass}
@@ -347,53 +357,77 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
         <>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-            {visibleItems.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink">{item.titleEn}</span>
-                  <span className="block truncate text-xs text-muted">{breadcrumb(item)}</span>
-                  <span className="block text-xs tabular-nums text-muted">
-                    {t("author")}: {authorNames.get(item.contributorUid) ?? item.contributorUid?.slice(0, 8) ?? "—"} · r{item.revisionNumber} · {item.type}
-                    {typeof item.resourceKind === "string" ? ` · ${item.resourceKind}` : ""} ·{" "}
+          <AdminTable
+            caption={t("colTitle")}
+            columns={[
+              { key: "title", label: t("colTitle") },
+              { key: "type", label: t("colType") },
+              { key: "location", label: t("colLocation") },
+              { key: "author", label: t("colAuthor") },
+              { key: "language", label: t("colLanguage") },
+              { key: "status", label: t("colStatus") },
+              { key: "revision", label: t("colRevision") },
+              { key: "updated", label: t("colUpdated") },
+              { key: "actions", label: t("colActions"), className: "text-right" },
+            ]}
+          >
+            {visibleItems.map((item) => {
+              const menuItems: RowAction[] = [];
+              if ((item.status === "draft" || item.status === "changes_requested") && onEdit) {
+                menuItems.push({ key: "edit", label: t("edit"), onSelect: () => onEdit(item) });
+              }
+              if ((item.status === "draft" || item.status === "changes_requested") && onDuplicate) {
+                menuItems.push({
+                  key: "duplicate",
+                  label: t("duplicate"),
+                  disabled: item.type !== "question",
+                  onSelect: () => onDuplicate(item),
+                });
+              }
+              if (onAddToQuestionSet && item.type === "question" && (item.status === "approved" || item.status === "published")) {
+                menuItems.push({ key: "add", label: t("addToSet"), onSelect: () => onAddToQuestionSet(item) });
+              }
+              if (item.status === "draft" || item.status === "changes_requested") {
+                menuItems.push({
+                  key: "submit",
+                  label: t("submit"),
+                  onSelect: () => void act(item.id, () => submitContentForReview(item.id), t("submitted")),
+                });
+              }
+              if (item.status !== "published" && item.status !== "archived") {
+                menuItems.push({
+                  key: "archive",
+                  label: t("archive"),
+                  danger: true,
+                  onSelect: () => setConfirmingId(item.id),
+                });
+              }
+              return (
+                <tr key={item.id} className="transition-colors hover:bg-surface-muted/50">
+                  <td className={adminTableCellClass}>
+                    <span className="block max-w-56 truncate text-[13px] font-semibold text-ink">{item.titleEn}</span>
+                    {typeof item.reviewComment === "string" && item.reviewComment ? (
+                      <span className="mt-0.5 block max-w-56 truncate text-xs text-warning">{item.reviewComment}</span>
+                    ) : null}
+                  </td>
+                  <td className={adminTableCellMutedClass}>
+                    {item.type}
+                    {typeof item.resourceKind === "string" ? ` · ${item.resourceKind}` : ""}
+                  </td>
+                  <td className={`${adminTableCellMutedClass} max-w-64 truncate`}>{breadcrumb(item) || "—"}</td>
+                  <td className={adminTableCellMutedClass}>
+                    {authorNames.get(item.contributorUid) ?? item.contributorUid?.slice(0, 8) ?? "—"}
+                  </td>
+                  <td className={adminTableCellMutedClass}>{item.language ?? "—"}</td>
+                  <td className={adminTableCellClass}>
+                    <StatusBadge status={item.status} />
+                  </td>
+                  <td className={`${adminTableCellMutedClass} tabular-nums`}>r{item.revisionNumber}</td>
+                  <td className={`${adminTableCellMutedClass} tabular-nums`}>
                     {typeof item.updatedAt === "string" ? item.updatedAt.slice(0, 10) : "—"}
-                  </span>
-                  {typeof item.reviewComment === "string" && item.reviewComment ? (
-                    <span className="mt-1 block text-xs text-warning">{item.reviewComment}</span>
-                  ) : null}
-                </span>
-                <StatusBadge status={item.status} />
-                <span className="flex flex-wrap items-center gap-1">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => void openPreview(item)}>
-                    {t("preview")}
-                  </Button>
-                  {(item.status === "draft" || item.status === "changes_requested") && onEdit ? (
-                    <Button type="button" variant="secondary" size="sm" onClick={() => onEdit(item)}>
-                      {t("edit")}
-                    </Button>
-                  ) : null}
-                  {(item.status === "draft" || item.status === "changes_requested") && onDuplicate ? (
-                    <Button type="button" variant="ghost" size="sm" disabled={item.type !== "question"} onClick={() => onDuplicate(item)}>
-                      {t("duplicate")}
-                    </Button>
-                  ) : null}
-                  {onAddToQuestionSet && item.type === "question" && (item.status === "approved" || item.status === "published") ? (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => onAddToQuestionSet(item)}>
-                      {t("addToSet")}
-                    </Button>
-                  ) : null}
-                  {item.status === "draft" || item.status === "changes_requested" ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void act(item.id, () => submitContentForReview(item.id), t("submitted"))}
-                    >
-                      {t("submit")}
-                    </Button>
-                  ) : null}
-                  {item.status !== "published" && item.status !== "archived" ? (
-                    confirmingId === item.id ? (
+                  </td>
+                  <td className={adminTableCellClass}>
+                    {confirmingId === item.id ? (
                       <ConfirmInline
                         prompt={t("confirmArchive")}
                         confirmLabel={t("archive")}
@@ -401,15 +435,18 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
                         onCancel={() => setConfirmingId(null)}
                       />
                     ) : (
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingId(item.id)}>
-                        {t("archive")}
-                      </Button>
-                    )
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
+                      <span className="flex items-center justify-end gap-1">
+                        <Button type="button" variant="ghost" size="sm" onClick={() => void openPreview(item)}>
+                          {t("preview")}
+                        </Button>
+                        <RowActionsMenu label={t("rowActions")} items={menuItems} />
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </AdminTable>
           {cursor ? (
             <Button type="button" variant="secondary" size="md" disabled={loadingMore} onClick={() => void loadMore()}>
               {loadingMore ? tc("loading") : t("loadMore")}

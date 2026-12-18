@@ -20,6 +20,7 @@ import { getFirebaseCapabilities, getEnvironmentBadgeKind } from "@/lib/firebase
 import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 
 import { createLatestRequestGuard } from "./latest-request-guard";
+import { AdminTable, adminTableCellClass, adminTableCellMutedClass } from "./admin-ui";
 
 /**
  * Loads admin data exactly once per mount (F-01). The loader identity is
@@ -155,19 +156,19 @@ export function AdminOverviewView() {
 
   return (
     <div className="space-y-6">
-      <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-xs leading-5 text-warning">
+      <p className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-soft/70 px-3 py-2 text-xs leading-5 text-warning">
         {getEnvironmentBadgeKind(getFirebaseCapabilities(getFirebaseEnvRecord())) === "emulator"
           ? t("syntheticNotice")
           : t("cloudNotice")}
       </p>
 
-      <section aria-labelledby="admin-quick-title" className="space-y-3">
-        <h2 id="admin-quick-title" className="font-display text-lg font-extrabold text-ink">
+      <section aria-labelledby="admin-quick-title" className="space-y-2">
+        <h2 id="admin-quick-title" className="font-display text-base font-bold tracking-tight text-ink">
           {t("quickActions")}
         </h2>
         <div className="flex flex-wrap gap-2">
           {quickActions.map((action) => (
-            <Link key={action.href} href={action.href} className={buttonStyles({ variant: "secondary", size: "md" })}>
+            <Link key={action.href} href={action.href} className={buttonStyles({ variant: "secondary", size: "sm" })}>
               {action.label}
             </Link>
           ))}
@@ -176,7 +177,7 @@ export function AdminOverviewView() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {actionCards.map((card) => (
-          <Link key={card.label} href={card.href} className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-brand">
+          <Link key={card.label} href={card.href} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-brand">
             <StatCard label={card.label} value={card.value} icon={card.icon} tone={card.tone} />
           </Link>
         ))}
@@ -185,12 +186,12 @@ export function AdminOverviewView() {
       {unpublishedCurricula > 0 || !storageAvailable ? (
         <div className="space-y-2" role="status">
           {unpublishedCurricula > 0 ? (
-            <p className="rounded-xl border border-warning/30 bg-warning-soft/70 px-4 py-3 text-xs leading-5 font-semibold text-warning">
+            <p className="rounded-md border border-warning/30 bg-warning-soft/70 px-3 py-2 text-xs leading-5 font-semibold text-warning">
               {t("unpublishedAlert", { count: unpublishedCurricula })}
             </p>
           ) : null}
           {!storageAvailable ? (
-            <p className="rounded-xl border border-border bg-surface px-4 py-3 text-xs leading-5 text-muted">
+            <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs leading-5 text-muted">
               {t("storageOffAlert")}
             </p>
           ) : null}
@@ -203,19 +204,19 @@ export function AdminOverviewView() {
         </p>
       ) : null}
       <section aria-labelledby="admin-recent-title">
-        <h2 id="admin-recent-title" className="font-display text-lg font-extrabold text-ink">
+        <h2 id="admin-recent-title" className="font-display text-base font-bold tracking-tight text-ink">
           {t("recentActivity")}
         </h2>
         {data.recentActivity.length === 0 ? (
           <p className="mt-2 text-sm text-muted">{t("noActivity")}</p>
         ) : (
-          <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-surface">
+          <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-surface shadow-card">
             {data.recentActivity.map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
               >
-                <span className="text-sm font-semibold text-ink">{entry.action}</span>
+                <span className="text-[13px] font-medium text-ink">{entry.action}</span>
                 <span className="text-xs tabular-nums text-muted">
                   {entry.createdAt?.slice(0, 10) ?? "—"}
                 </span>
@@ -346,25 +347,40 @@ export function AdminUsersView() {
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
         <>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+          <AdminTable
+            columns={[
+              { key: "user", label: t("colUser") },
+              { key: "role", label: t("filterRole") },
+              { key: "status", label: t("filterStatus") },
+              { key: "verified", label: t("verified") },
+              { key: "created", label: t("colCreated") },
+            ]}
+          >
             {users.map((user) => (
-              <li key={user.uid} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink">
+              <tr key={user.uid} className="transition-colors hover:bg-surface-muted/50">
+                <td className={adminTableCellClass}>
+                  <span className="block max-w-56 truncate text-[13px] font-semibold text-ink">
                     {user.displayName ?? user.uid.slice(0, 12)}
                   </span>
-                  <span className="block text-xs tabular-nums text-muted">
-                    {user.uid} · {user.createdAt?.slice(0, 10) ?? "—"}
-                  </span>
-                </span>
-                {user.role ? <Badge variant="brand">{user.role}</Badge> : null}
-                <Badge variant="neutral">{user.accountStatus ?? "—"}</Badge>
-                <Badge variant={user.emailVerified ? "success" : "warning"}>
-                  {user.emailVerified ? t("verified") : t("unverified")}
-                </Badge>
-              </li>
+                  <span className="block truncate text-xs tabular-nums text-muted">{user.uid}</span>
+                </td>
+                <td className={adminTableCellClass}>
+                  {user.role ? <Badge variant="brand">{user.role}</Badge> : "—"}
+                </td>
+                <td className={adminTableCellClass}>
+                  <Badge variant="neutral">{user.accountStatus ?? "—"}</Badge>
+                </td>
+                <td className={adminTableCellClass}>
+                  <Badge variant={user.emailVerified ? "success" : "warning"}>
+                    {user.emailVerified ? t("verified") : t("unverified")}
+                  </Badge>
+                </td>
+                <td className={`${adminTableCellMutedClass} tabular-nums`}>
+                  {user.createdAt?.slice(0, 10) ?? "—"}
+                </td>
+              </tr>
             ))}
-          </ul>
+          </AdminTable>
           {cursor ? (
             <Button type="button" variant="secondary" size="md" onClick={() => void loadMore()}>
               {t("loadMore")}
@@ -443,22 +459,31 @@ export function AdminAuditView() {
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
         <>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+          <AdminTable
+            columns={[
+              { key: "action", label: t("colAction") },
+              { key: "actor", label: t("colActor") },
+              { key: "source", label: t("colSource") },
+              { key: "date", label: t("colDate") },
+            ]}
+          >
             {entries.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink">{entry.action}</span>
-                  <span className="block text-xs tabular-nums text-muted">
-                    {entry.actorUid ?? "—"} → {entry.subjectUid ?? "—"}
-                  </span>
-                </span>
-                <Badge variant="neutral">{entry.source ?? "—"}</Badge>
-                <span className="text-xs tabular-nums text-muted">
+              <tr key={entry.id} className="transition-colors hover:bg-surface-muted/50">
+                <td className={adminTableCellClass}>
+                  <span className="block max-w-72 truncate text-[13px] font-semibold text-ink">{entry.action}</span>
+                </td>
+                <td className={`${adminTableCellMutedClass} max-w-64 truncate text-xs tabular-nums`}>
+                  {entry.actorUid ?? "—"} → {entry.subjectUid ?? "—"}
+                </td>
+                <td className={adminTableCellClass}>
+                  <Badge variant="neutral">{entry.source ?? "—"}</Badge>
+                </td>
+                <td className={`${adminTableCellMutedClass} tabular-nums`}>
                   {entry.createdAt?.slice(0, 10) ?? "—"}
-                </span>
-              </li>
+                </td>
+              </tr>
             ))}
-          </ul>
+          </AdminTable>
           {cursor ? (
             <Button type="button" variant="secondary" size="md" onClick={() => void loadMore()}>
               {t("loadMore")}

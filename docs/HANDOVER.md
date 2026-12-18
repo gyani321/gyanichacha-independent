@@ -1,6 +1,30 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-16 (Phase 6.1 student dashboard layout hotfix complete locally; pending owner commit + Render redeploy — see below)
+**Last updated:** 2026-12-18 (Phase 6.3B complete-platform redesign complete locally; pending owner commit + Render redeploy — see below)
+
+## Phase 6.3B status (2026-12-18) — platform-wide redesign complete (not committed)
+
+One cohesive design system now spans public, auth, student, contributor, and admin surfaces: brand palette aligned globally, `.platform-shell` compact scope, compact centered auth layout, student sidebar shell (Dashboard·Subjects·Bookmarks·Activity·Profile·Account·Logout + mobile drawer), contributor pages moved to a dedicated `(contributor)` shell (URLs unchanged), slimmer header/hero, theme-density dashboard grids, workspace breadcrumb. Zero new dependencies; backend/auth/APIs untouched. Verified: lint/typecheck ✓ · unit **187/187** · `build:hosted` **183 pages** ✓ · screenshots `docs/screenshots/phase6-3b/` (home EN/HI/mobile, login, onboarding, student dashboard/profile, contributor application). Docs: `PHASE_06_3B_REPORT.md`, `DESIGN_SYSTEM.md`, `UI_COMPONENT_SOURCES.md`, `UI_REGRESSION_TEST_MATRIX.md`. Owner: commit/push → Render deploy → verify home/login/dashboard/studio/admin. No Blaze/real-data writes/commits by agent.
+
+## Phase 6.3A status (2026-12-18) — admin SaaS redesign complete (presentation only, not committed)
+
+Admin shell rebuilt in AdminCN/shadcn patterns with **original code** (MIT sources consulted, nothing copied; no new dependencies): collapsible icon sidebar with subtle soft-purple active states, slim header with breadcrumb + account dropdown + compact environment badge, mobile overlay drawer. Scoped `.admin-shell` tokens apply the suggested purple/cream palette + compact radii inside admin only (student/public untouched). New shared `AdminTable` + `RowActionsMenu`; Overview compacted (real data only), Content Studio library is now a data table with overflow row actions, Review & Publish queue is tabular (hotfix split preserved), Users/Audit are tables, Explorer rows compacted with indentation guides, Contributors cards tightened. Verified: lint/typecheck ✓ · unit **187/187** · build ✓ · browser screenshots `docs/screenshots/phase6-3a/` (overview EN/HI/mobile+drawer, studio empty+populated, explorer, review-publish). No backend/auth/route/API changes; self-review policy untouched. Owner: commit/push → Render deploy → hard-refresh `/en/admin`. Full record: `docs/PHASE_06_3A_REPORT.md`.
+
+## Live review-queue hotfix (2026-12-17) — Super Admin's own submission was silently filtered out
+
+`listReviewQueue` excluded the caller's own submissions, so the Super Admin's submitted lesson
+(`lesson-xyz-r1`, verified read-only in live Firestore) never appeared in their queue. Fix:
+queue now returns own submissions flagged `isOwnSubmission`/`actionable:false`; Review & Publish
+splits **Ready for your review** vs **Submitted by you — awaiting another reviewer** (preview-only,
+self-review note, no actions); error state gains Retry (never shows "empty" on failure); structured
+query-failure logging (no PII). Self-review bans in `startReview`/`decide` unchanged; Super Admin
+reviewing contributor content already worked and still does. Verified: lint/typecheck ✓ · unit
+**187/187** · CMS integration **10/10** (new queue assertions) · focused browser probe **9/9** ·
+build ✓. Full CMS drive rerun again hit the workstation cold-load flake at the chapters step
+(documented; previously 13/13 warmed). **Owner:** redeploy, then either provision a reviewer
+(`admin:bootstrap:cloud --role reviewer` + staging grant, dry-run first) for own content, or
+explicitly approve the proposed audited self-override workflow in `docs/PHASE_06_1_REPORT.md`
+(live hotfix section) — not implemented without that approval. No live writes/commits by agent.
 
 ## Phase 6.1 status (2026-12-16) — student dashboard layout hotfix complete (not committed)
 

@@ -481,6 +481,10 @@ display number until retried. Tree search covers loaded nodes only (labelled in 
   `dev:cloud` also now binds exclusively to `127.0.0.1` (verified by TCP listener + GET 200).
   See `docs/PHASE_05J2_REPORT.md`.
 
+## Resolved during Phase 6.3B
+
+- **Platform-wide visual inconsistency (AI-template look)** — public/auth/student/contributor surfaces used heterogeneous card/pill patterns and oversized radii. Consolidated onto the 6.3A design system: aligned global tokens, `.platform-shell` compact scope, compact auth/student/contributor shells. Presentation only; no functional changes. See `docs/PHASE_06_3B_REPORT.md`.
+
 ## Resolved during Phase 5J.1
 
 - **Windows `npm run dev:cloud` startup blocker** — `spawnSync npm.cmd EINVAL` when spawning the
