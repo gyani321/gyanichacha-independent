@@ -1,6 +1,8 @@
 # Handover — GyaniChacha
 
-**Last updated:** 2026-12-18 (Phase 6.3B complete-platform redesign complete locally; pending owner commit + Render redeploy — see below)
+## Phase 7 · 2026-12-18
+
+Resume from the [Phase 7 report](PHASE_07_REPORT.md). The assessment probe and new code remain uncommitted. Keep tests isolated from persistent data. The earlier phase notes below are historical.
 
 ## Phase 6.3B status (2026-12-18) — platform-wide redesign complete (not committed)
 

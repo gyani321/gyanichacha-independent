@@ -139,6 +139,25 @@ export const SPARK_ALLOWED_CALLABLES = new Set([
   "recordStudySession",
   "removeBookmark",
   "updateLearningProgress",
+  // Phase 7 assessments + gamification (storage-independent)
+  "createAssessment",
+  "publishAssessment",
+  "archiveAssessment",
+  "listAdminAssessments",
+  "listAvailableAssessments",
+  "startAssessment",
+  "getAssessmentAttempt",
+  "saveAssessmentAnswers",
+  "submitAssessment",
+  "getAssessmentResult",
+  "gradeSubjectiveAnswer",
+  "getAdminAttemptDetail",
+  "listMyAttempts",
+  "listAdminAttempts",
+  "getGamificationSummary",
+  "redeemReward",
+  "listLeaderboard",
+  "getGamificationConfig",
 ]);
 
 /** True when the route may invoke this callable (storage checked separately). */

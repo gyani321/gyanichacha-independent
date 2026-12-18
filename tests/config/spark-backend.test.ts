@@ -64,7 +64,7 @@ describe("backend route guards (pure)", () => {
   });
 
   test("explicit allowlist: 95 allowed, storage+denied disjoint, synthetic/guardian never allowed", () => {
-    expect(SPARK_ALLOWED_CALLABLES.size).toBe(95);
+    expect(SPARK_ALLOWED_CALLABLES.size).toBe(113);
     expect(isSparkAllowedCallable("getOnboardingCatalogue")).toBe(true);
     expect(isSparkAllowedCallable("getLearningResource")).toBe(true);
     expect(isSparkAllowedCallable("updateLearningProgress")).toBe(true);

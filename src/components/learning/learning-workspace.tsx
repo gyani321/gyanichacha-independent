@@ -316,6 +316,14 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
       {topicResources.length > 0 ? (
         <aside className="h-fit rounded-2xl border border-border bg-surface p-4 shadow-card lg:sticky lg:top-4">
           <h2 className="font-display text-base font-extrabold text-ink">{t("topicLessons")}</h2>
+          {detail.topicId ? (
+            <Link
+              href={withLearnerQuery(`/assessments?topicId=${encodeURIComponent(detail.topicId)}`, learnerId)}
+              className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand-strong hover:underline"
+            >
+              <Icon name="quiz" size={13} /> {t("practiceQuiz")}
+            </Link>
+          ) : null}
           <ul className="mt-3 space-y-1.5">
             {topicResources.map((r) => {
               const active = r.contentId === detail.contentId;

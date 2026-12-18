@@ -1,6 +1,8 @@
 # Known Issues and Limitations
 
-**Last updated:** 2026-12-12
+## Phase 7 · 2026-12-18
+
+The Functions emulator can exhaust Windows memory on this workstation. Use isolated demo data and one test worker. Set FIREBASE_SKIP_WARMUP=true for a single-process host. The production CSP excludes emulator connections. See [verification limits](PHASE_07_REPORT.md). Leaderboard caller scope and first-name fallback still require privacy review before release.
 
 This file records real limitations. It is not a wish list. Resolved items should be removed or marked
 resolved with a date.

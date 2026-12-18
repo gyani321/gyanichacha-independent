@@ -1,6 +1,9 @@
 # Project Progress
 
-**Last updated:** 2026-12-13
+## Phase 7 · 2026-12-18
+
+Phase 7 now includes assessment publishing, student attempts, server grading, XP, GyaniCoins, achievements and redemption. See [Phase 7 verification](PHASE_07_REPORT.md) for the local test boundaries.
+
 **Authoritative status:** This file records what is implemented and tested. Other documents may
 describe proposed architecture; do not confuse the two.
 

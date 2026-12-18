@@ -15,6 +15,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 export const STUDENT_NAV_ITEMS: readonly { href: string; key: string; icon: IconName }[] = [
   { href: "/dashboard", key: "navDashboard", icon: "dashboard" },
   { href: "/subjects", key: "navSubjects", icon: "book" },
+  { href: "/assessments", key: "navAssessments", icon: "quiz" },
   { href: "/bookmarks", key: "navBookmarks", icon: "star" },
   { href: "/activity", key: "navActivity", icon: "chart" },
   { href: "/profile", key: "navProfile", icon: "user" },

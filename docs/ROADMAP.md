@@ -211,7 +211,7 @@ Exit gate: a student can complete a topic end to end on mobile and desktop.
 
 ## Phase 7 — Assessment engine, progress tracking and gamification
 
-**Status:** Not started
+**Status:** Implemented locally with focused verification. See [Phase 7 report](PHASE_07_REPORT.md) for remaining coverage and release limits.
 
 Goals:
 

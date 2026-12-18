@@ -25,6 +25,7 @@ import {
   type DashboardResult,
   type PersonalizedDashboardData,
 } from "@/services/accounts/dashboard-service";
+import { getGamificationSummary, type GamificationSummary } from "@/services/learning/assessment-service";
 import { getThemeIdForGrade, LEARNING_THEMES } from "@/themes";
 import { cn } from "@/lib/utils";
 
@@ -234,6 +235,7 @@ function DashboardBody({
 }) {
   const t = useTranslations("auth.dashboard");
   const tl = useTranslations("auth.learning");
+  const ta = useTranslations("auth.assessments");
   const tt = useTranslations("themes");
   const locale = useLocale();
   const pick = (en: string | null | undefined, hi: string | null | undefined) =>
@@ -244,6 +246,8 @@ function DashboardBody({
   const [activity, setActivity] = useState<LearningActivityItem[]>([]);
   const [summaryError, setSummaryError] = useState(false);
   const [summaryReload, setSummaryReload] = useState(0);
+
+  const [gamification, setGamification] = useState<GamificationSummary | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -258,6 +262,12 @@ function DashboardBody({
           setActivity(a?.items ?? []);
           setSummaryError(false);
         }
+        // Gamification strip is additive: failures hide it, never break the dashboard.
+        getGamificationSummary(learnerId)
+          .then((g) => {
+            if (!cancelled) setGamification(g);
+          })
+          .catch(() => undefined);
       } catch {
         if (!cancelled) setSummaryError(true);
       }
@@ -328,6 +338,46 @@ function DashboardBody({
           </Link>
         </div>
       </section>
+
+      {gamification ? (
+        <section aria-label={tl("navAssessments")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+            <p className="text-[11px] font-bold tracking-wide text-muted uppercase">XP</p>
+            <p className="mt-1 font-display text-xl font-bold text-ink tabular-nums">{gamification.xpTotal}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {ta("level", { level: gamification.level, name: gamification.levelName })}
+              {gamification.nextLevelXp !== null
+                ? ` · ${gamification.xpTotal < gamification.nextLevelXp ? `${gamification.nextLevelXp - gamification.xpTotal} XP` : ""}`
+                : ""}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+            <p className="text-[11px] font-bold tracking-wide text-muted uppercase">{ta("coins")}</p>
+            <p className="mt-1 font-display text-xl font-bold text-ink tabular-nums">{gamification.coinBalance}</p>
+            <p className="mt-0.5 text-xs text-muted">{tl("navAssessments")}</p>
+          </div>
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+            <p className="text-[11px] font-bold tracking-wide text-muted uppercase">{ta("streak", { count: gamification.currentStreak })}</p>
+            <p className="mt-1 font-display text-xl font-bold text-ink tabular-nums">{gamification.currentStreak}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {gamification.dailyGoalMet
+                ? ta("dailyGoalMet")
+                : ta("dailyGoal", { today: gamification.todayXp, goal: gamification.dailyGoalXp })}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
+            <p className="text-[11px] font-bold tracking-wide text-muted uppercase">{t("continueTitle")}</p>
+            <p className="mt-1 text-sm font-semibold text-ink">
+              {gamification.counters.quizzesSubmitted > 0
+                ? `${gamification.counters.quizzesSubmitted} · ${ta("completedAttempts")}`
+                : ta("noAttempts")}
+            </p>
+            <Link href={withLearnerQuery("/assessments", learnerId)} className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-brand-strong hover:underline">
+              {tl("navAssessments")} <Icon name="arrow-right" size={12} />
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       {summaryError ? (
         <div className="space-y-3">

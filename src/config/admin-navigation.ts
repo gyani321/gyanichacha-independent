@@ -45,6 +45,12 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
         icon: "quiz",
         requiredPermission: "content.read",
       },
+      {
+        key: "assessments",
+        href: "/admin/assessments",
+        icon: "check",
+        requiredPermission: "content.read",
+      },
     ],
   },
   {

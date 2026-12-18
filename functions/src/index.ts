@@ -146,3 +146,24 @@ export {
   removeBookmark,
   updateLearningProgress,
 } from "./modules/learning/learning";
+// Phase 7 assessments + gamification
+export {
+  archiveAssessment,
+  createAssessment,
+  getAssessmentAttempt,
+  getAdminAttemptDetail,
+  getAssessmentResult,
+  getGamificationConfig,
+  getGamificationSummary,
+  gradeSubjectiveAnswer,
+  listAdminAssessments,
+  listAdminAttempts,
+  listAvailableAssessments,
+  listLeaderboard,
+  listMyAttempts,
+  publishAssessment,
+  redeemReward,
+  saveAssessmentAnswers,
+  startAssessment,
+  submitAssessment,
+} from "./modules/learning/assessments";

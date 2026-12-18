@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 7 · 2026-12-18
+
+Fixed reward transaction ordering and protected existing debit records. Added competing purchase and balance checks. Corrected answer selection for full results and the pending objective score display. Added an optional Firebase test warm-up switch.
+
 All notable changes to this project are documented here. The project is pre-release and not deployed.
 
 ## [Unreleased] — Phase 6.3B platform redesign (2026-12-18)

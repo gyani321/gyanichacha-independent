@@ -12,6 +12,7 @@ import {
 } from "../accounts/provisioning";
 import { isSyntheticEmulatorEnvironment } from "../../config/env";
 import { computeEffectiveAccess } from "../accounts/state-machine";
+import { awardBookmarkCreated, awardForLearningCompletion } from "./gamification";
 import {
   aggregateProgress,
   effectiveResourceState,
@@ -192,7 +193,7 @@ function projectCurriculum(id: string, d: Doc): CurriculumDoc {
   };
 }
 
-async function loadEligibleCurricula(
+export async function loadEligibleCurricula(
   learner: ResolvedLearner,
 ): Promise<{ curricula: CurriculumDoc[]; truncated: boolean }> {
   const snap = await db()
@@ -374,7 +375,7 @@ function projectPublished(id: string, d: Doc): PublishedDoc {
   };
 }
 
-function languageAllowed(learner: ResolvedLearner, language: string | null): boolean {
+export function languageAllowed(learner: ResolvedLearner, language: string | null): boolean {
   if (learner.contentLanguages.length === 0) return true;
   return language !== null && learner.contentLanguages.includes(language);
 }
@@ -1150,6 +1151,21 @@ export const updateLearningProgress = onCall(
         })
         .catch(() => undefined);
     }
+    // Phase 7 gamification: deterministic awards run whenever a completion
+    // is recorded (even on retry of an already-completed resource — event
+    // IDs make re-awards impossible). Failures never fail the learning call.
+    if (input.action === "completed" && result.state === "completed") {
+      await awardForLearningCompletion(
+        {
+          uid: learner.uid,
+          profileId: learner.profileId,
+          boardId: learner.boardId,
+          grade: learner.grade,
+          streamId: learner.streamId,
+        },
+        published,
+      );
+    }
     return { contentId: published.contentId, state: result.state };
   },
 );
@@ -1249,6 +1265,10 @@ export const createBookmark = onCall(
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      await awardBookmarkCreated(
+        { uid: learner.uid, profileId: learner.profileId },
+        published.contentId,
+      );
     }
     return { contentId: published.contentId, bookmarked: true, created: !existing.exists };
   },

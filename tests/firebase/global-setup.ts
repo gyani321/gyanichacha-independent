@@ -4,7 +4,7 @@
  * 1. Waits until the Functions emulator actually serves `healthCheck`
  *    (bounded retries), so suite startup races cannot fail the first test.
  * 2. Warms every exported callable with one unauthenticated request.
- *    Evidence: first-hit cold starts measured 8–17s per function on this
+ *    Evidence: first-hit cold starts measured 8â€“17s per function on this
  *    workstation and intermittently exceeded 30s test timeouts in the
  *    curriculum boundary tests (Phase 5B.1E run 1: 8 failures, all
  *    cold-start cascades). Warming converts those unpredictable in-test
@@ -83,6 +83,8 @@ function callableNames(): string[] {
 export default async function setup(): Promise<void> {
   await waitForHealthCheck();
 
+  // Single-process test hosts need no worker warm-up.
+  if (process.env.FIREBASE_SKIP_WARMUP === "true") return;
   const names = callableNames();
   let warmed = 0;
   for (const name of names) {
