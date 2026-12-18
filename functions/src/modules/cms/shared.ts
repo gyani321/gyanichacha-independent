@@ -230,8 +230,9 @@ export async function auditInTx(
   action: string,
   subjectUid: string,
   source: string,
+  review?: {revisionId:string;selfReviewOverride:boolean;reason:string|null},
 ): Promise<void> {
-  await writeAudit(tx, { action, actorUid: callerUid, subjectUid, source });
+  await writeAudit(tx, { action, actorUid: callerUid, subjectUid, source, ...review });
 }
 
 export function isoOf(value: unknown): string | null {

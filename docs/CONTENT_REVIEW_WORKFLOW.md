@@ -1,23 +1,24 @@
-# Content Review Workflow (Phase 5G)
+# Content review workflow
+
+[Phase 7.3 actions and authorization](CMS_CONTENT_LIFECYCLE.md) govern restoration, withdrawal and review.
 
 Unified lifecycle for every content type (pure transition table in
 `functions/src/modules/cms/workflow.ts`, unit-tested):
 
 ```
 draft → submitted → under_review → approved → published → unpublished → archived
-                     ↘ changes_requested → (new draft revision) → submitted
+                     ↘ changes_requested → draft → submitted
                      ↘ rejected
 ```
 
 Rules enforced server-side (transactional):
 - Only `draft`/`changes_requested` revisions are editable (owner contributor or editor/super);
   submitted/under-review/approved/published revisions are immutable for everyone.
-- Corrections after `changes_requested`/`rejected` happen by creating a **new revision**
-  (`supersedesRevisionId`, number+1); the reviewed revision is never mutated.
+- Changes requested can return to draft on edit. Withdraw pending work before editing. Restore archived content into a new revision.
 - Review: `startReview` assigns the reviewer (`submitted → under_review`); only the assigned
   reviewer or a super-admin may decide (`approveRevision`, `requestRevisionChanges`,
   `rejectRevision`) with an optional comment stored on the revision + contributor notification.
-- **Self-review is impossible** for every role (author ≠ reviewer enforced, tested).
+- Verified, active Super Admin self-approval requires an explicit quality confirmation and a reason recorded in the audit log. All other roles are excluded.
 - Publishing (super-admin only) re-verifies inside the transaction: exact approved revision
   (stale approvals refused), active curriculum/chapter/topic chain, verified file assets,
   ownership declaration. It supersedes the previously published revision (→ unpublished,

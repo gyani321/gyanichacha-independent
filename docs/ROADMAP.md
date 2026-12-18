@@ -1,5 +1,10 @@
 # Roadmap
 
+## Phase 7.3 · approved administration work
+
+Local scope includes board/class setup, CMS revision recovery, question authoring and audited Super Admin self-review. See [Phase 7.3](PHASE_07_3_REPORT.md). No Phase 8 work or deployment.
+
+
 **Status:** Phases 0–3 and 3.1 are complete. Phase 4B.1 (2026-12-11, owner-directed) prepared
 live cloud integration against the owner's existing Spark project `gyanichacha-913e9` —
 explicit cloud-dev mode only; nothing was deployed, no rules/indexes/functions were pushed, and

@@ -107,6 +107,7 @@ export const SPARK_ALLOWED_CALLABLES = new Set([
   "getContentRevision",
   "listContentRevisions",
   "submitContentForReview",
+  "manageContentDraft",
   "archiveContentRevision",
   // Review & publishing
   "listReviewQueue",

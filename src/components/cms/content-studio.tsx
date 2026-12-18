@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import {Link} from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/admin-ui";
 import { ContentForm } from "./content-form";
@@ -85,6 +86,7 @@ export function ContentStudio({
               </button>
             ))}
           </div>
+          {createType==="question" && <Link href="/admin/question-sets" className="inline-block text-sm font-semibold text-brand underline">{t("sets")}</Link>}
           <ContentForm
             key={`${createType}-${initialCurriculumId ?? ""}-${initialTopicId ?? ""}`}
             type={createType}
@@ -93,7 +95,7 @@ export function ContentStudio({
             initialTopicId={initialTopicId}
             hideCascade={hasPreset}
             onSaved={() => {
-              setCreateType(null);
+              if(createType!=="question")setCreateType(null);
               setLibraryKey((k) => k + 1);
             }}
           />

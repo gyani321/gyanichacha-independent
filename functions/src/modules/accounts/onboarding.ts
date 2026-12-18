@@ -13,10 +13,7 @@ import {
   writeAudit,
   type UserDoc,
 } from "./provisioning";
-import {
-  computeEffectiveAccess,
-  effectiveConsentStatus,
-} from "./state-machine";
+import { computeEffectiveAccess, effectiveConsentStatus } from "./state-machine";
 import {
   ONBOARDING_SCHEMA_VERSION,
   validateAcademicDraft,
@@ -220,12 +217,31 @@ function assertDraftValid(draft: AcademicDraft): void {
  */
 async function loadOnboardingCatalogue(): Promise<OnboardingCatalogue> {
   const store = db();
+  // Page by document id so another board's records cannot silently crowd out a class.
+  async function pages(name: string) {
+    const docs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+    const query = store.collection(name).limit(100);
+    for (;;) {
+      const last = docs.at(-1);
+      const page = await (last ? query.startAfter(last) : query).get();
+      docs.push(...page.docs);
+      if (page.size < 100) return { docs };
+      if (docs.length >= 2000)
+        throw new HttpsError(
+          "resource-exhausted",
+          "Academic catalogue exceeds the supported size.",
+        );
+    }
+  }
   const [boardsSnap, configsSnap, streamsSnap] = await Promise.all([
-    store.collection("boards").limit(50).get(),
-    store.collection("gradeConfigs").limit(100).get(),
-    store.collection("streams").limit(50).get(),
+    pages("boards"),
+    pages("gradeConfigs"),
+    pages("streams"),
   ]);
-  const isLive = (d: Record<string, unknown>) => d.status !== "archived";
+  const isLive = (d: Record<string, unknown>) =>
+    !["archived", "inactive", "disabled"].includes(String(d.status)) &&
+    d.active !== false &&
+    d.isActive !== false;
   const boards = boardsSnap.docs
     .map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }))
     .filter((row) => isLive(row.data))
@@ -236,16 +252,32 @@ async function loadOnboardingCatalogue(): Promise<OnboardingCatalogue> {
       nameHi: typeof row.data.nameHi === "string" ? row.data.nameHi : null,
       shortName: typeof row.data.shortName === "string" ? row.data.shortName : null,
     }));
+  const inactiveStreams = new Set(
+    streamsSnap.docs.filter((d) => !isLive(d.data())).flatMap((d) => [d.id, d.get("code")]),
+  );
   const gradeConfigs = configsSnap.docs
     .map((doc) => doc.data() as Record<string, unknown>)
     .filter(isLive)
-    .filter((d) => typeof d.boardId === "string" && typeof d.grade === "number")
+    .filter(
+      (d) =>
+        boards.some((b) => b.id === d.boardId) &&
+        typeof d.grade === "number" &&
+        Number.isInteger(d.grade) &&
+        d.grade >= 1 &&
+        d.grade <= 12,
+    )
+    .filter(
+      (d) =>
+        !Array.isArray(d.streamIds) ||
+        !d.streamIds.length ||
+        d.streamIds.some((id) => !inactiveStreams.has(id)),
+    )
     .map((d) => ({
       id: typeof d.id === "string" ? d.id : `${String(d.boardId)}_g${String(d.grade)}`,
       boardId: String(d.boardId),
       grade: Number(d.grade),
       streamIds: Array.isArray(d.streamIds)
-        ? d.streamIds.filter((s): s is string => typeof s === "string")
+        ? d.streamIds.filter((s): s is string => typeof s === "string" && !inactiveStreams.has(s))
         : [],
     }))
     .sort((a, b) => a.grade - b.grade || a.boardId.localeCompare(b.boardId));
@@ -258,6 +290,8 @@ async function loadOnboardingCatalogue(): Promise<OnboardingCatalogue> {
       nameEn: typeof row.data.nameEn === "string" ? row.data.nameEn : null,
       nameHi: typeof row.data.nameHi === "string" ? row.data.nameHi : null,
     }));
+  if (!boards.length && (boardsSnap.docs.length || configsSnap.docs.length))
+    throw new HttpsError("failed-precondition", "No active education boards.");
   return { boards, gradeConfigs, streams };
 }
 
@@ -311,7 +345,8 @@ export const getOnboardingState = onCall(
       onboardingStatus: typeof onboarding.status === "string" ? onboarding.status : "not_started",
       academic: academicFieldsOf(data),
       completedAt:
-        onboarding.completedAt && typeof (onboarding.completedAt as { toDate?: unknown }).toDate === "function"
+        onboarding.completedAt &&
+        typeof (onboarding.completedAt as { toDate?: unknown }).toDate === "function"
           ? (onboarding.completedAt as { toDate: () => Date }).toDate().toISOString()
           : null,
       consentStatus: access?.consentStatus ?? null,
@@ -362,8 +397,7 @@ export const saveOnboardingProgress = onCall(
         schemaVersion: ONBOARDING_SCHEMA_VERSION,
         currentStep: input.step,
         startedAt: snap.exists
-          ? ((snap.data() as { onboarding?: { startedAt?: unknown } }).onboarding?.startedAt ??
-            now)
+          ? ((snap.data() as { onboarding?: { startedAt?: unknown } }).onboarding?.startedAt ?? now)
           : now,
         completedAt: null,
         updatedAt: now,
@@ -517,7 +551,8 @@ export const completeOnboarding = onCall(
       }
       await writeAudit(tx, {
         action: "onboarding_completed",
-        actorUid: target.kind === "adult" ? target.profileId : (target.parentUid ?? target.profileId),
+        actorUid:
+          target.kind === "adult" ? target.profileId : (target.parentUid ?? target.profileId),
         subjectUid: target.profileId,
         source: "completeOnboarding",
       });
@@ -558,12 +593,18 @@ export const updateAcademicPreferences = onCall(
       }
       const snap = await tx.get(profileRef);
       if (!snap.exists) {
-        throw new HttpsError("failed-precondition", "Complete onboarding before updating preferences.");
+        throw new HttpsError(
+          "failed-precondition",
+          "Complete onboarding before updating preferences.",
+        );
       }
       const existing = snap.data() as Record<string, unknown>;
       const existingOnboarding = (existing.onboarding ?? {}) as Record<string, unknown>;
       if (existingOnboarding.status !== "complete") {
-        throw new HttpsError("failed-precondition", "Complete onboarding before updating preferences.");
+        throw new HttpsError(
+          "failed-precondition",
+          "Complete onboarding before updating preferences.",
+        );
       }
       const patchDraft: AcademicDraft = {
         boardId: input.boardId,
@@ -601,7 +642,8 @@ export const updateAcademicPreferences = onCall(
       });
       await writeAudit(tx, {
         action: "academic_preferences_updated",
-        actorUid: target.kind === "adult" ? target.profileId : (target.parentUid ?? target.profileId),
+        actorUid:
+          target.kind === "adult" ? target.profileId : (target.parentUid ?? target.profileId),
         subjectUid: target.profileId,
         source: "updateAcademicPreferences",
       });

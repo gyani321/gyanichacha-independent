@@ -23,18 +23,17 @@ import {
 /**
  * Reviewer workspace + publishing dashboard (Phase 5G). Preview loads the
  * exact revision via getContentRevision (server-authorized); decisions are
- * transactional callables enforcing assignment + no-self-review.
+ * transactional callables enforcing assignment and the Super Admin exception.
  */
 
 function usePreview() {
   const [preview, setPreview] = useState<ContentRevision | null>(null);
-  const [answerKey, setAnswerKey] = useState<Record<string, unknown> | null>(null);
   const open = useCallback(async (revisionId: string) => {
     const result = await getContentRevision(revisionId);
     setPreview(result.revision);
-    setAnswerKey(result.answerKey);
+
   }, []);
-  return { preview, answerKey, open, close: () => setPreview(null) };
+  return { preview, open, close: () => setPreview(null) };
 }
 
 export function ReviewQueueView() {
@@ -45,7 +44,7 @@ export function ReviewQueueView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [comment, setComment] = useState("");
-  const { preview, answerKey, open, close } = usePreview();
+  const { preview, open, close } = usePreview();
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -177,16 +176,7 @@ export function ReviewQueueView() {
                 </p>
               ))
             : null}
-          {answerKey ? (
-            <div className="rounded-xl border border-border bg-surface-muted/50 px-3 py-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                {t("answerKey")}
-              </p>
-              <pre className="mt-1 overflow-x-auto text-xs text-ink">
-                {JSON.stringify(answerKey, null, 2)}
-              </pre>
-            </div>
-          ) : null}
+
           <label className="block text-sm font-semibold text-ink-soft">
             {t("comment")}
             <textarea

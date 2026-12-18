@@ -1,12 +1,16 @@
 "use client";
 
+import { ContentForm } from "./content-form";
+import { QuestionSetForm } from "./question-set-form";
+import { useCmsError } from "./use-cms-error";
+import { useRouter } from "@/i18n/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ref, getDownloadURL } from "firebase/storage";
 import { getFirebaseStorage } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert } from "@/components/auth/auth-ui";
-import { LessonBlocks, StatusBadge } from "./shared";
+import { LessonBlocks, StatusBadge, SetPreview } from "./shared";
 import {
   AdminTable,
   ConfirmInline,
@@ -21,6 +25,9 @@ import {
 import { collectPages } from "@/components/admin/curriculum-explorer-utils";
 import { listCurricula, type CurriculumRecord } from "@/services/accounts/curriculum-service";
 import {
+  manageContentDraft,
+  publishRevision,
+  unpublishContent,
   archiveContentRevision,
   getAsset,
   getContentRevision,
@@ -29,7 +36,12 @@ import {
   submitContentForReview,
   type ContentRevision,
 } from "@/services/cms/cms-service";
-import { listChapters, listTopics, type ChapterRecord, type TopicRecord } from "@/services/cms/cms-service";
+import {
+  listChapters,
+  listTopics,
+  type ChapterRecord,
+  type TopicRecord,
+} from "@/services/cms/cms-service";
 
 /**
  * CMS content library (Phase 5J.4 upgrade): one shared list with academic
@@ -41,8 +53,6 @@ import { listChapters, listTopics, type ChapterRecord, type TopicRecord } from "
 
 interface Props {
   type: string | readonly string[];
-  onEdit?: (revision: ContentRevision) => void;
-  onDuplicate?: (revision: ContentRevision) => void;
   onAddToQuestionSet?: (revision: ContentRevision) => void;
   initialCurriculumId?: string;
   initialChapterId?: string | null;
@@ -65,15 +75,44 @@ const STATUS_FILTERS = [
   "archived",
 ] as const;
 
-const RESOURCE_KINDS = ["pdf", "image", "worksheet", "diagram", "revision_notes", "formula_sheet", "summary"] as const;
+const RESOURCE_KINDS = [
+  "pdf",
+  "image",
+  "worksheet",
+  "diagram",
+  "revision_notes",
+  "formula_sheet",
+  "summary",
+] as const;
 
-function errorText(caught: unknown, fallback: string): string {
-  const message = caught instanceof Error ? caught.message : "";
-  return message && message.length < 240 && !message.startsWith("FirebaseError") ? message : fallback;
-}
-
-export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, initialCurriculumId, initialChapterId, initialTopicId, initialStatus }: Props) {
+export function ContentLibrary({
+  type,
+  onAddToQuestionSet,
+  initialCurriculumId,
+  initialChapterId,
+  initialTopicId,
+  initialStatus,
+}: Props) {
   const t = useTranslations("auth.cms.library");
+  const ts = useTranslations("auth.cms.status");
+  const errorText = useCmsError();
+  const router = useRouter();
+  const [editor, setEditor] = useState<{
+    item: ContentRevision;
+    key: Record<string, unknown> | null;
+    duplicate: boolean;
+  } | null>(null);
+  const [acting, setActing] = useState(false);
+  async function edit(id: string, duplicate = false) {
+    const result = await getContentRevision(id);
+    setEditor({ item: result.revision, key: result.answerKey, duplicate });
+    requestAnimationFrame(() => document.getElementById("revision-editor-" + id)?.scrollIntoView());
+  }
+  function saved() {
+    setEditor(null);
+    setNotice(tc("saved"));
+    setReloadKey((k) => k + 1);
+  }
   const tc = useTranslations("auth.cms.common");
   const [items, setItems] = useState<readonly ContentRevision[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,7 +131,7 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
   const [reloadKey, setReloadKey] = useState(0);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ContentRevision | null>(null);
-  const [previewKey, setPreviewKey] = useState<Record<string, unknown> | null>(null);
+
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [history, setHistory] = useState<readonly ContentRevision[]>([]);
 
@@ -109,7 +148,12 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
     (async () => {
       try {
         const [curr, chaps, tops] = await Promise.all([
-          collectPages((c) => listCurricula({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({ items: r.curricula, nextCursor: r.nextCursor }))),
+          collectPages((c) =>
+            listCurricula({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({
+              items: r.curricula,
+              nextCursor: r.nextCursor,
+            })),
+          ),
           collectPages((c) => listChapters({ limit: 50, ...(c ? { cursor: c } : {}) })),
           collectPages((c) => listTopics({ limit: 50, ...(c ? { cursor: c } : {}) })),
         ]);
@@ -178,7 +222,7 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
           setError(null);
         }
       } catch (caught) {
-        if (!cancelled) setError(errorText(caught, tc("loadError")));
+        if (!cancelled) setError(errorText(caught));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -186,7 +230,7 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
     return () => {
       cancelled = true;
     };
-  }, [fetchPage, reloadKey, tc]);
+  }, [fetchPage, reloadKey, errorText]);
 
   async function loadMore() {
     if (!cursor || loadingMore) return;
@@ -199,7 +243,7 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
       });
       setCursor(nextCursor);
     } catch (caught) {
-      setError(errorText(caught, tc("loadError")));
+      setError(errorText(caught));
     } finally {
       setLoadingMore(false);
     }
@@ -210,7 +254,7 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
     try {
       const result = await getContentRevision(revision.id);
       setPreview(result.revision);
-      setPreviewKey(result.answerKey);
+      requestAnimationFrame(() => document.getElementById("cms-preview-title")?.scrollIntoView());
       setHistory(result.history);
       setPreviewUrl(null);
       const assetId = typeof result.revision.assetId === "string" ? result.revision.assetId : null;
@@ -223,20 +267,25 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
         }
       }
     } catch (caught) {
-      setError(errorText(caught, tc("loadError")));
+      setError(errorText(caught));
     }
   }
 
   async function act(revisionId: string, fn: () => Promise<unknown>, done: string) {
     setError(null);
+    if (acting) return;
+    setActing(true);
     setNotice(null);
     try {
       await fn();
+      if (preview?.id === revisionId) setPreview(null);
       setNotice(done);
       setConfirmingId(null);
       setReloadKey((k) => k + 1);
     } catch (caught) {
-      setError(errorText(caught, tc("loadError")));
+      setError(errorText(caught));
+    } finally {
+      setActing(false);
     }
   }
 
@@ -244,15 +293,16 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
     const seen = new Map<string, string>();
     for (const item of items) {
       if (item.contributorUid && !seen.has(item.contributorUid)) {
-        seen.set(item.contributorUid, authorNames.get(item.contributorUid) ?? item.contributorUid.slice(0, 8));
+        seen.set(
+          item.contributorUid,
+          authorNames.get(item.contributorUid) ?? item.contributorUid.slice(0, 8),
+        );
       }
     }
     return [...seen.entries()];
   }, [items, authorNames]);
 
-  const visibleItems = kind
-    ? items.filter((i) => i.resourceKind === kind)
-    : items;
+  const visibleItems = kind ? items.filter((i) => i.resourceKind === kind) : items;
 
   function breadcrumb(item: ContentRevision): string {
     const parts: string[] = [];
@@ -270,17 +320,50 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
     <div className="space-y-4">
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
+      {editor && (
+        <section
+          id={"revision-editor-" + editor.item.id}
+          key={editor.item.id + editor.duplicate}
+          className="space-y-4 rounded-lg border border-border bg-surface p-4"
+        >
+          <div className="flex justify-between">
+            <h3 className="font-bold">
+              {t(editor.duplicate ? "duplicate" : "edit")} · {editor.item.titleEn}
+            </h3>
+            <Button variant="ghost" onClick={() => setEditor(null)}>
+              {tc("cancel")}
+            </Button>
+          </div>
+          {editor.item.type === "question_set" ? (
+            <QuestionSetForm revision={editor.item} duplicate={editor.duplicate} onSaved={saved} />
+          ) : (
+            <ContentForm
+              type={editor.item.type}
+              revision={editor.duplicate ? null : editor.item}
+              duplicateOf={editor.duplicate ? editor.item : null}
+              answerKey={editor.key}
+              onSaved={saved}
+            />
+          )}
+        </section>
+      )}
 
       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface p-3 shadow-card [&>label]:w-44 [&>label]:shrink-0">
         <FilterLabel label={tc("curriculum")}>
           <select
             className={adminSelectClass}
             value={curriculumId}
-            onChange={(e) => { setCurriculumId(e.target.value); setChapterId(null); setTopicId(null); }}
+            onChange={(e) => {
+              setCurriculumId(e.target.value);
+              setChapterId(null);
+              setTopicId(null);
+            }}
           >
             <option value="">{tc("selectCurriculum")}</option>
             {curricula.map((c) => (
-              <option key={c.id} value={c.id}>{c.titleEn ?? c.id} (Class {c.grade ?? "—"})</option>
+              <option key={c.id} value={c.id}>
+                {c.titleEn ?? c.id} (Class {c.grade ?? "—"})
+              </option>
             ))}
           </select>
         </FilterLabel>
@@ -289,12 +372,19 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
             className={adminSelectClass}
             value={chapterId ?? ""}
             disabled={!curriculumId}
-            onChange={(e) => { setChapterId(e.target.value || null); setTopicId(null); }}
+            onChange={(e) => {
+              setChapterId(e.target.value || null);
+              setTopicId(null);
+            }}
           >
             <option value="">{tc("noChapter")}</option>
-            {chapters.filter((c) => c.curriculumId === curriculumId).map((c) => (
-              <option key={c.id} value={c.id}>{c.chapterNumber ?? ""}. {c.titleEn ?? c.id}</option>
-            ))}
+            {chapters
+              .filter((c) => c.curriculumId === curriculumId)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.chapterNumber ?? ""}. {c.titleEn ?? c.id}
+                </option>
+              ))}
           </select>
         </FilterLabel>
         <FilterLabel label={tc("topic")}>
@@ -305,29 +395,49 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
             onChange={(e) => setTopicId(e.target.value || null)}
           >
             <option value="">{tc("noTopic")}</option>
-            {topics.filter((tp) => tp.chapterId === chapterId).map((tp) => (
-              <option key={tp.id} value={tp.id}>{tp.order ?? ""}. {tp.titleEn ?? tp.id}</option>
-            ))}
+            {topics
+              .filter((tp) => tp.chapterId === chapterId)
+              .map((tp) => (
+                <option key={tp.id} value={tp.id}>
+                  {tp.order ?? ""}. {tp.titleEn ?? tp.id}
+                </option>
+              ))}
           </select>
         </FilterLabel>
         <FilterLabel label={tc("status")}>
-          <select className={adminSelectClass} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select
+            className={adminSelectClass}
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
             <option value="">{tc("allStatuses")}</option>
             {STATUS_FILTERS.filter(Boolean).map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>
+                {ts.has(s) ? ts(s) : s}
+              </option>
             ))}
           </select>
         </FilterLabel>
         <FilterLabel label={t("author")}>
-          <select className={adminSelectClass} value={contributorUid} onChange={(e) => setContributorUid(e.target.value)}>
+          <select
+            className={adminSelectClass}
+            value={contributorUid}
+            onChange={(e) => setContributorUid(e.target.value)}
+          >
             <option value="">{t("allContributors")}</option>
             {contributorOptions.map(([uid, label]) => (
-              <option key={uid} value={uid}>{label}</option>
+              <option key={uid} value={uid}>
+                {label}
+              </option>
             ))}
           </select>
         </FilterLabel>
         <FilterLabel label={t("allLanguages")}>
-          <select className={adminSelectClass} value={language} onChange={(e) => setLanguage(e.target.value)}>
+          <select
+            className={adminSelectClass}
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
             <option value="">{t("allLanguages")}</option>
             <option value="en">English</option>
             <option value="hi">हिन्दी</option>
@@ -336,23 +446,42 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
           </select>
         </FilterLabel>
         <FilterLabel label={t("kind")}>
-          <select className={adminSelectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <select
+            className={adminSelectClass}
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+          >
             <option value="">{t("allKinds")}</option>
             {RESOURCE_KINDS.map((k) => (
-              <option key={k} value={k}>{k}</option>
+              <option key={k} value={k}>
+                {k}
+              </option>
             ))}
           </select>
         </FilterLabel>
         <FilterLabel label={tc("search")}>
-          <input className={adminInputClass} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className={adminInputClass}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </FilterLabel>
-        <Button type="button" variant="secondary" size="md" onClick={() => setReloadKey((k) => k + 1)}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={() => setReloadKey((k) => k + 1)}
+        >
           {tc("retry")}
         </Button>
       </div>
 
       {loading ? (
-        <div aria-busy="true" role="status" className="h-36 animate-pulse rounded-2xl bg-surface-muted" />
+        <div
+          aria-busy="true"
+          role="status"
+          className="h-36 animate-pulse rounded-2xl bg-surface-muted"
+        />
       ) : visibleItems.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
@@ -373,72 +502,129 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
           >
             {visibleItems.map((item) => {
               const menuItems: RowAction[] = [];
-              if ((item.status === "draft" || item.status === "changes_requested") && onEdit) {
-                menuItems.push({ key: "edit", label: t("edit"), onSelect: () => onEdit(item) });
+              const editable =
+                item.canAuthor && ["draft", "changes_requested"].includes(item.status);
+              function action(key: string, onSelect: () => void) {
+                menuItems.push({ key, label: t(key), disabled: acting, onSelect });
               }
-              if ((item.status === "draft" || item.status === "changes_requested") && onDuplicate) {
-                menuItems.push({
-                  key: "duplicate",
-                  label: t("duplicate"),
-                  disabled: item.type !== "question",
-                  onSelect: () => onDuplicate(item),
+              function begin(operation: "restore" | "withdraw" | "revise") {
+                action(operation, () => {
+                  if (window.confirm(t(operation) + " · " + item.titleEn + "?"))
+                    void act(
+                      item.id,
+                      async () => {
+                        const draft = await manageContentDraft(item.id, operation);
+                        await edit(draft.revisionId);
+                      },
+                      tc("saved"),
+                    );
                 });
               }
-              if (onAddToQuestionSet && item.type === "question" && (item.status === "approved" || item.status === "published")) {
-                menuItems.push({ key: "add", label: t("addToSet"), onSelect: () => onAddToQuestionSet(item) });
-              }
-              if (item.status === "draft" || item.status === "changes_requested") {
-                menuItems.push({
-                  key: "submit",
-                  label: t("submit"),
-                  onSelect: () => void act(item.id, () => submitContentForReview(item.id), t("submitted")),
+              if (editable)
+                action("edit", () => void edit(item.id).catch((e) => setError(errorText(e))));
+              if (item.canAuthor && ["archived", "draft"].includes(item.status))
+                action(
+                  "duplicate",
+                  () => void edit(item.id, true).catch((e) => setError(errorText(e))),
+                );
+              if (item.canAuthor && ["submitted", "under_review"].includes(item.status))
+                begin("withdraw");
+              if (item.canAuthor && item.status === "archived") begin("restore");
+              if (item.canAuthor && ["approved", "published", "unpublished"].includes(item.status))
+                begin("revise");
+              if (item.canReview && ["submitted", "under_review"].includes(item.status))
+                action("review", () => router.push("/admin/review-publish?section=queue"));
+              if (item.canPublish && item.status === "approved")
+                action("publish", () => {
+                  if (window.confirm(t("publish") + " · " + item.titleEn + "?"))
+                    void act(item.id, () => publishRevision(item.id), t("published"));
                 });
-              }
-              if (item.status !== "published" && item.status !== "archived") {
-                menuItems.push({
-                  key: "archive",
-                  label: t("archive"),
-                  danger: true,
-                  onSelect: () => setConfirmingId(item.id),
+              if (item.canPublish && item.status === "published")
+                action("unpublish", () => {
+                  const reason = window.prompt(t("reason"));
+                  if (reason?.trim())
+                    void act(
+                      item.id,
+                      () => unpublishContent(item.id, reason.trim()),
+                      t("unpublished"),
+                    );
                 });
-              }
+              if (
+                onAddToQuestionSet &&
+                item.type === "question" &&
+                ["approved", "published"].includes(item.status)
+              )
+                action("addToSet", () => onAddToQuestionSet(item));
+              if (editable)
+                action(item.status === "draft" ? "submit" : "resubmit", () => {
+                  if (window.confirm(t("submit") + "?"))
+                    void act(item.id, () => submitContentForReview(item.id), t("submitted"));
+                });
+              if (item.canAuthor && !["published", "archived"].includes(item.status))
+                action("archive", () => setConfirmingId(item.id));
               return (
                 <tr key={item.id} className="transition-colors hover:bg-surface-muted/50">
                   <td className={adminTableCellClass}>
-                    <span className="block max-w-56 truncate text-[13px] font-semibold text-ink">{item.titleEn}</span>
+                    <span className="block max-w-56 truncate text-[13px] font-semibold text-ink">
+                      {item.titleEn}
+                    </span>
                     {typeof item.reviewComment === "string" && item.reviewComment ? (
-                      <span className="mt-0.5 block max-w-56 truncate text-xs text-warning">{item.reviewComment}</span>
+                      <span className="mt-0.5 block max-w-56 truncate text-xs text-warning">
+                        {item.reviewComment}
+                      </span>
                     ) : null}
                   </td>
                   <td className={adminTableCellMutedClass}>
                     {item.type}
                     {typeof item.resourceKind === "string" ? ` · ${item.resourceKind}` : ""}
                   </td>
-                  <td className={`${adminTableCellMutedClass} max-w-64 truncate`}>{breadcrumb(item) || "—"}</td>
+                  <td className={`${adminTableCellMutedClass} max-w-64 truncate`}>
+                    {breadcrumb(item) || "—"}
+                  </td>
                   <td className={adminTableCellMutedClass}>
-                    {authorNames.get(item.contributorUid) ?? item.contributorUid?.slice(0, 8) ?? "—"}
+                    {authorNames.get(item.contributorUid) ??
+                      item.contributorUid?.slice(0, 8) ??
+                      "—"}
                   </td>
                   <td className={adminTableCellMutedClass}>{item.language ?? "—"}</td>
                   <td className={adminTableCellClass}>
                     <StatusBadge status={item.status} />
                   </td>
-                  <td className={`${adminTableCellMutedClass} tabular-nums`}>r{item.revisionNumber}</td>
+                  <td className={`${adminTableCellMutedClass} tabular-nums`}>
+                    r{item.revisionNumber}
+                  </td>
                   <td className={`${adminTableCellMutedClass} tabular-nums`}>
                     {typeof item.updatedAt === "string" ? item.updatedAt.slice(0, 10) : "—"}
                   </td>
-                  <td className={adminTableCellClass}>
+                  <td className={adminTableCellClass + " sticky right-0 bg-surface"}>
                     {confirmingId === item.id ? (
                       <ConfirmInline
                         prompt={t("confirmArchive")}
                         confirmLabel={t("archive")}
-                        onConfirm={() => void act(item.id, () => archiveContentRevision(item.id), t("archived"))}
+                        onConfirm={() =>
+                          void act(item.id, () => archiveContentRevision(item.id), t("archived"))
+                        }
                         onCancel={() => setConfirmingId(null)}
                       />
                     ) : (
                       <span className="flex items-center justify-end gap-1">
-                        <Button type="button" variant="ghost" size="sm" onClick={() => void openPreview(item)}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void openPreview(item)}
+                        >
                           {t("preview")}
                         </Button>
+                        {editable && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void edit(item.id).catch((e) => setError(errorText(e)))}
+                          >
+                            {tc("edit")}
+                          </Button>
+                        )}
                         <RowActionsMenu label={t("rowActions")} items={menuItems} />
                       </span>
                     )}
@@ -448,7 +634,13 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
             })}
           </AdminTable>
           {cursor ? (
-            <Button type="button" variant="secondary" size="md" disabled={loadingMore} onClick={() => void loadMore()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
               {loadingMore ? tc("loading") : t("loadMore")}
             </Button>
           ) : null}
@@ -456,7 +648,10 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
       )}
 
       {preview ? (
-        <section aria-labelledby="cms-preview-title" className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4">
+        <section
+          aria-labelledby="cms-preview-title"
+          className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="cms-preview-title" className="font-display text-base font-extrabold text-ink">
               {preview.titleEn}
@@ -483,10 +678,20 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
           ) : null}
           {previewUrl ? (
             preview.type === "video" ? (
-              <video controls preload="metadata" src={previewUrl} className="max-h-80 w-full rounded-xl bg-black" />
+              <video
+                controls
+                preload="metadata"
+                src={previewUrl}
+                className="max-h-80 w-full rounded-xl bg-black"
+              />
             ) : (
               <p className="text-sm">
-                <a className="font-bold text-brand-strong hover:underline" href={previewUrl} target="_blank" rel="noreferrer noopener">
+                <a
+                  className="font-bold text-brand-strong hover:underline"
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
                   {t("openFile")}
                 </a>
               </p>
@@ -505,15 +710,14 @@ export function ContentLibrary({ type, onEdit, onDuplicate, onAddToQuestionSet, 
             </div>
           ) : null}
           <LessonBlocks blocks={preview.blocks} />
-          {previewKey ? (
-            <div className="rounded-xl border border-border bg-surface-muted/50 px-3 py-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted">{t("answerKey")}</p>
-              <pre className="mt-1 overflow-x-auto text-xs text-ink">{JSON.stringify(previewKey, null, 2)}</pre>
-            </div>
-          ) : null}
+          {preview.type === "question_set" && <SetPreview items={preview.questionItems} />}
+
           {history.length > 1 ? (
             <p className="text-xs text-muted">
-              {t("history")}: {history.map((h) => `r${h.revisionNumber} (${h.status})`).join(" · ")}
+              {t("history")}:{" "}
+              {history
+                .map((h) => `r${h.revisionNumber} (${ts.has(h.status) ? ts(h.status) : h.status})`)
+                .join(" · ")}
             </p>
           ) : null}
           <Button type="button" variant="secondary" size="sm" onClick={() => setPreview(null)}>

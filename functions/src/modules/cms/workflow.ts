@@ -30,14 +30,14 @@ export type RevisionStatus = (typeof REVISION_STATUSES)[number];
 
 const TRANSITIONS: Readonly<Record<RevisionStatus, readonly RevisionStatus[]>> = {
   draft: ["submitted", "archived"],
-  submitted: ["under_review", "archived"],
-  under_review: ["approved", "changes_requested", "rejected", "archived"],
-  changes_requested: ["archived"],
+  submitted: ["under_review", "archived", "draft"],
+  under_review: ["draft", "approved", "changes_requested", "rejected", "archived"],
+  changes_requested: ["submitted", "archived"],
   rejected: ["archived"],
   approved: ["published", "archived"],
-  published: ["unpublished", "archived"],
+  published: ["unpublished"],
   unpublished: ["archived"],
-  archived: [],
+  archived: ["draft"],
 };
 
 export function canTransition(from: RevisionStatus, to: RevisionStatus): boolean {
@@ -51,7 +51,12 @@ export function isEditable(status: RevisionStatus): boolean {
 
 /** Approved and published revisions are immutable for everyone, including staff. */
 export function isImmutable(status: RevisionStatus): boolean {
-  return status === "submitted" || status === "under_review" || status === "approved" || status === "published";
+  return (
+    status === "submitted" ||
+    status === "under_review" ||
+    status === "approved" ||
+    status === "published"
+  );
 }
 
 export const APPLICATION_STATUSES = [
@@ -73,9 +78,6 @@ const APPLICATION_TRANSITIONS: Readonly<Record<ApplicationStatus, readonly Appli
   suspended: ["approved"],
 };
 
-export function canTransitionApplication(
-  from: ApplicationStatus,
-  to: ApplicationStatus,
-): boolean {
+export function canTransitionApplication(from: ApplicationStatus, to: ApplicationStatus): boolean {
   return APPLICATION_TRANSITIONS[from].includes(to);
 }

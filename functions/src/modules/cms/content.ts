@@ -21,12 +21,7 @@ import {
   type CmsCaller,
 } from "./shared";
 import { assertAssetUsable, ASSET_LIMITS } from "./assets";
-import {
-  CONTENT_TYPES,
-  canTransition,
-  isEditable,
-  type RevisionStatus,
-} from "./workflow";
+import { CONTENT_TYPES, canTransition, isEditable, type RevisionStatus } from "./workflow";
 import {
   normalizeStatementForHash,
   parseYouTubeVideoId,
@@ -47,7 +42,10 @@ const blockSchema = z.object({
   text: z.string().trim().max(5000).optional(),
   level: z.number().int().min(2).max(3).optional(),
   items: z.array(z.string().trim().min(1).max(1000)).max(50).optional(),
-  rows: z.array(z.array(z.string().trim().max(500)).max(6)).max(20).optional(),
+  rows: z
+    .array(z.array(z.string().trim().max(500)).max(6))
+    .max(20)
+    .optional(),
   href: z.string().trim().max(1000).optional(),
 });
 
@@ -59,6 +57,8 @@ const optionSchema = z.object({
 
 const contentInput = z.object({
   type: z.enum(CONTENT_TYPES),
+  requestId: z.string().uuid().optional(),
+  subjectId: z.string().trim().min(1).max(200).optional(),
   curriculumId: z.string().trim().min(1).max(200),
   chapterId: z.string().trim().min(1).max(300).nullable().optional(),
   topicId: z.string().trim().min(1).max(300).nullable().optional(),
@@ -130,7 +130,11 @@ function sha256(value: string): string {
 async function validateTypePayload(
   caller: CmsCaller,
   input: ContentInput,
-): Promise<{ payload: Record<string, unknown>; keyData: Record<string, unknown> | null; marksTotal?: number }> {
+): Promise<{
+  payload: Record<string, unknown>;
+  keyData: Record<string, unknown> | null;
+  marksTotal?: number;
+}> {
   const payload: Record<string, unknown> = {};
   let keyData: Record<string, unknown> | null = null;
 
@@ -144,7 +148,9 @@ async function validateTypePayload(
     } else if (input.videoSourceType === "external") {
       const videoId = input.externalUrl ? parseYouTubeVideoId(input.externalUrl) : null;
       if (!videoId) {
-        throw failedPrecondition("Only valid YouTube video URLs are supported for external videos.");
+        throw failedPrecondition(
+          "Only valid YouTube video URLs are supported for external videos.",
+        );
       }
       payload.videoSourceType = "external";
       payload.assetId = null;
@@ -157,7 +163,12 @@ async function validateTypePayload(
 
   if (input.type === "note" || input.type === "resource") {
     if (!input.resourceKind) throw failedPrecondition("Notes/resources need a resourceKind.");
-    if (input.resourceKind === "pdf" || input.resourceKind === "image" || input.resourceKind === "worksheet" || input.resourceKind === "diagram") {
+    if (
+      input.resourceKind === "pdf" ||
+      input.resourceKind === "image" ||
+      input.resourceKind === "worksheet" ||
+      input.resourceKind === "diagram"
+    ) {
       if (!input.assetId) throw failedPrecondition("File-based resources need an assetId.");
       await assertAssetUsable(input.assetId, caller);
     }
@@ -176,9 +187,11 @@ async function validateTypePayload(
           throw failedPrecondition("Lesson links must be http(s) URLs.");
         }
       } else if (block.type === "list") {
-        if (!block.items || block.items.length === 0) throw failedPrecondition("List blocks need items.");
+        if (!block.items || block.items.length === 0)
+          throw failedPrecondition("List blocks need items.");
       } else if (block.type === "table") {
-        if (!block.rows || block.rows.length === 0) throw failedPrecondition("Table blocks need rows.");
+        if (!block.rows || block.rows.length === 0)
+          throw failedPrecondition("Table blocks need rows.");
       } else if (!block.text) {
         throw failedPrecondition(`${block.type} blocks need text.`);
       }
@@ -242,15 +255,21 @@ async function validateTypePayload(
         throw failedPrecondition(`Question revision ${item.questionRevisionId} was not found.`);
       }
       const q = snap.data() as Record<string, unknown>;
+      if (
+        q.curriculumId !== input.curriculumId ||
+        (input.subjectId && q.subjectId && input.subjectId !== q.subjectId)
+      )
+        throw failedPrecondition("Question outside the selected academic context.");
       if (q.type !== "question") {
         throw failedPrecondition(`Revision ${item.questionRevisionId} is not a question.`);
       }
       if (!["approved", "published"].includes(String(q.status))) {
-        throw failedPrecondition("Question sets may only reference approved or published questions.");
+        throw failedPrecondition(
+          "Question sets may only reference approved or published questions.",
+        );
       }
       const marks =
-        item.marksOverride ??
-        (typeof q.suggestedMarks === "number" ? q.suggestedMarks : 1);
+        item.marksOverride ?? (typeof q.suggestedMarks === "number" ? q.suggestedMarks : 1);
       total += marks;
       enriched.push({ questionRevisionId: item.questionRevisionId, marks });
     }
@@ -262,6 +281,62 @@ async function validateTypePayload(
   return { payload, keyData };
 }
 
+type Context = Pick<ContentInput, "curriculumId" | "chapterId" | "topicId" | "subjectId">;
+async function authorizeContext(caller: CmsCaller, input: Context) {
+  const store = db();
+  const curriculum = await loadCurriculumRef(store, input.curriculumId);
+  await assertParentChainValid(store, curriculum, input.chapterId ?? null, input.topicId ?? null);
+  const chapterSubject = input.chapterId
+    ? (await store.doc("chapters/" + input.chapterId).get()).get("subjectId")
+    : null;
+  if (chapterSubject && input.subjectId && chapterSubject !== input.subjectId)
+    throw failedPrecondition("Chapter does not belong to this subject.");
+  const subject =
+    chapterSubject ??
+    input.subjectId ??
+    curriculum.subjectId ??
+    (curriculum.subjectIds.length === 1 ? curriculum.subjectIds[0] : null);
+  if (subject && curriculum.subjectId && subject !== curriculum.subjectId)
+    throw failedPrecondition("Subject outside this curriculum.");
+  if (subject && curriculum.subjectIds.length && !curriculum.subjectIds.includes(subject))
+    throw failedPrecondition("Subject outside this curriculum.");
+  if (input.subjectId && !chapterSubject && !curriculum.subjectId && !curriculum.subjectIds.length)
+    throw failedPrecondition("Subject outside this curriculum.");
+  if (!subject && caller.role === "contributor" && curriculum.subjectIds.length > 1)
+    throw failedPrecondition("Choose a subject or chapter.");
+  await assertCanAuthorInCurriculum(caller, curriculum, subject);
+  return subject as string | null;
+}
+
+async function authorizeSource(caller: CmsCaller, data: Record<string, unknown>) {
+  if (data.contributorUid !== caller.uid && !isEditorOrAbove(caller))
+    throw permissionDenied("Not authorized to modify this revision.");
+  return authorizeContext(caller, data as Context);
+}
+
+async function checkQuestion(
+  tx: FirebaseFirestore.Transaction,
+  curriculumId: string,
+  hash: unknown,
+  exceptContent?: string,
+) {
+  if (!hash) return;
+  // Equality-only to avoid a composite inequality index. Archived copies do not reserve a statement.
+  const matches = await tx.get(
+    db()
+      .collection("contentRevisions")
+      .where("statementHash", "==", hash)
+      .where("curriculumId", "==", curriculumId)
+      .limit(201),
+  );
+  if (
+    matches.docs.some((d) => d.get("status") !== "archived" && d.get("contentId") !== exceptContent)
+  )
+    throw alreadyExists("An identical question in this curriculum");
+  if (matches.size > 200)
+    throw failedPrecondition("Too many matching revisions. Review the question history.");
+}
+
 export async function createRevisionInternal(
   caller: CmsCaller,
   rawInput: unknown,
@@ -269,15 +344,12 @@ export async function createRevisionInternal(
   const input = parseInput(contentInput, stripNullValues(rawInput));
   const store = db();
   const curriculum = await loadCurriculumRef(store, input.curriculumId);
-  await assertParentChainValid(store, curriculum, input.chapterId ?? null, input.topicId ?? null);
-  let subjectHint: string | null = null;
-  if (input.chapterId) {
-    const chapterSnap = await store.doc(`chapters/${input.chapterId}`).get();
-    const chapterData = chapterSnap.data() as Record<string, unknown> | undefined;
-    subjectHint = typeof chapterData?.subjectId === "string" ? chapterData.subjectId : null;
-  }
-  await assertCanAuthorInCurriculum(caller, curriculum, subjectHint);
-  const { payload, keyData } = await validateTypePayload(caller, input);
+
+  const subjectHint = await authorizeContext(caller, input);
+  const { payload, keyData } = await validateTypePayload(caller, {
+    ...input,
+    subjectId: subjectHint ?? undefined,
+  });
 
   let contentId: string;
   let revisionNumber = 1;
@@ -290,6 +362,9 @@ export async function createRevisionInternal(
     if (prev.type !== input.type) {
       throw failedPrecondition("A new revision must keep the same content type.");
     }
+    await authorizeSource(caller, prev);
+    if (prev.curriculumId !== input.curriculumId)
+      throw failedPrecondition("A revision must keep its curriculum.");
     const isOwner = prev.contributorUid === caller.uid;
     if (!isOwner && !isEditorOrAbove(caller)) {
       throw permissionDenied("You cannot revise another contributor's content.");
@@ -318,41 +393,50 @@ export async function createRevisionInternal(
   } else {
     const base = `${input.type}-${slugify(input.titleEn)}`;
     contentId = base;
-    if (input.type === "question") {
-      const hash = payload.statementHash as string;
-      const dupes = await store
-        .collection("contentRevisions")
-        .where("curriculumId", "==", input.curriculumId)
-        .where("statementHash", "==", hash)
-        .where("status", "!=", "archived")
-        .limit(1)
-        .get();
-      if (!dupes.empty) {
-        throw alreadyExists("An identical question statement already exists in this curriculum");
-      }
-    }
     // Ensure contentId uniqueness per creator+type+slug (tx-checked below).
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`;
-      const existing = await store
-        .collection("contentRevisions")
-        .where("contentId", "==", candidate)
-        .where("contributorUid", "==", caller.uid)
-        .limit(1)
-        .get();
-      if (existing.empty) {
+    if (input.requestId)
+      contentId = input.type + "-" + sha256(caller.uid + ":" + input.requestId).slice(0, 32);
+    else
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`;
+        const existing = await store
+          .collection("contentRevisions")
+          .where("contentId", "==", candidate)
+          .limit(1)
+          .get();
+        if (existing.empty) {
+          contentId = candidate;
+          break;
+        }
         contentId = candidate;
-        break;
       }
-      contentId = candidate;
-    }
   }
 
   const revisionId = `${contentId}-r${revisionNumber}`;
   const ref = store.doc(`contentRevisions/${revisionId}`);
   await store.runTransaction(async (tx) => {
     const existing = await tx.get(ref);
-    if (existing.exists) throw alreadyExists("Revision");
+    if (existing.exists) {
+      if (
+        input.requestId &&
+        !supersedesRevisionId &&
+        existing.get("contributorUid") === caller.uid &&
+        existing.get("creationDigest") === sha256(JSON.stringify(input))
+      )
+        return;
+      throw alreadyExists("Revision");
+    }
+    if (supersedesRevisionId) {
+      const prior = await tx.get(store.doc("contentRevisions/" + supersedesRevisionId));
+      if (!["draft", "changes_requested", "rejected", "published"].includes(prior.get("status")))
+        throw failedPrecondition("Stale revision.");
+    }
+    await checkQuestion(
+      tx,
+      input.curriculumId,
+      payload.statementHash,
+      supersedesRevisionId ? contentId : undefined,
+    );
     tx.set(ref, {
       contentId,
       revisionId,
@@ -364,7 +448,8 @@ export async function createRevisionInternal(
       topicId: input.topicId ?? null,
       boardId: curriculum.boardId,
       grade: curriculum.grade,
-      subjectId: curriculum.subjectId,
+      subjectId: subjectHint,
+      creationDigest: input.requestId ? sha256(JSON.stringify(input)) : null,
       titleEn: input.titleEn,
       titleHi: input.titleHi ?? null,
       descriptionEn: input.descriptionEn ?? null,
@@ -373,6 +458,7 @@ export async function createRevisionInternal(
       difficulty: input.difficulty ?? null,
       ownershipDeclaration: input.ownershipDeclaration,
       contributorUid: caller.uid,
+      authorUids: [caller.uid],
       status: "draft",
       reviewerUid: null,
       reviewComment: null,
@@ -390,7 +476,13 @@ export async function createRevisionInternal(
         createdAt: FieldValue.serverTimestamp(),
       });
     }
-    await auditInTx(tx, caller.uid, "content_revision_created", caller.uid, `revision:${revisionId}`);
+    await auditInTx(
+      tx,
+      caller.uid,
+      "content_revision_created",
+      caller.uid,
+      `revision:${revisionId}`,
+    );
   });
   return { revisionId, contentId, revisionNumber };
 }
@@ -404,7 +496,9 @@ export const createContentRevision = onCall(
 );
 
 function projectRevision(id: string, d: Record<string, unknown>) {
-  const { statementHash: _omit, ...rest } = d;
+  const { statementHash: _omit, creationDigest: _digest, authorUids: _authors, ...rest } = d;
+  void _digest;
+  void _authors;
   void _omit;
   return {
     ...rest,
@@ -418,7 +512,7 @@ function projectRevision(id: string, d: Record<string, unknown>) {
 async function loadRevision(revisionId: string) {
   const snap = await db().doc(`contentRevisions/${revisionId}`).get();
   if (!snap.exists) throw new HttpsError("not-found", "Content revision was not found.");
-  return { id: snap.id, data: snap.data() as Record<string, unknown> };
+  return { id: snap.id, version: snap.updateTime!, data: snap.data() as Record<string, unknown> };
 }
 
 function assertRevisionReadable(caller: CmsCaller, data: Record<string, unknown>): void {
@@ -445,11 +539,12 @@ export const getContentRevision = onCall(
     assertRevisionReadable(caller, data);
     let answerKey: Record<string, unknown> | null = null;
     const canSeeKey =
-      data.contributorUid === caller.uid ||
+      (data.contributorUid === caller.uid && caller.role === "contributor") ||
       isEditorOrAbove(caller) ||
       caller.role === "reviewer" ||
       isSuperAdmin(caller);
     if (canSeeKey && data.type === "question") {
+      if (caller.role === "contributor") await authorizeSource(caller, data);
       const keySnap = await db().doc(`questionKeys/${id}`).get();
       answerKey = keySnap.exists ? (keySnap.data() as Record<string, unknown>) : null;
     }
@@ -465,9 +560,7 @@ export const getContentRevision = onCall(
     return {
       revision: projectRevision(id, data),
       answerKey,
-      history: historyDocs.map((d) =>
-        projectRevision(d.id, d.data() as Record<string, unknown>),
-      ),
+      history: historyDocs.map((d) => projectRevision(d.id, d.data() as Record<string, unknown>)),
     };
   },
 );
@@ -484,7 +577,7 @@ export const updateContentRevision = onCall(
     );
     const store = db();
     const ref = store.doc(`contentRevisions/${input.revisionId}`);
-    const { data } = await loadRevision(input.revisionId);
+    const { data, version } = await loadRevision(input.revisionId);
     if (!isEditable(String(data.status) as RevisionStatus)) {
       throw failedPrecondition("Submitted, approved and published revisions are immutable.");
     }
@@ -492,8 +585,12 @@ export const updateContentRevision = onCall(
     if (!isOwner && !isEditorOrAbove(caller)) {
       throw permissionDenied("You may only edit your own draft content.");
     }
+    await authorizeSource(caller, data);
+    if (input.curriculumId && input.curriculumId !== data.curriculumId)
+      throw failedPrecondition("A revision must keep its curriculum.");
     // Revalidate the merged payload through the same creation validators.
     const merged = {
+      ...data,
       chapterId: data.chapterId ?? null,
       topicId: data.topicId ?? null,
       titleEn: data.titleEn,
@@ -517,17 +614,41 @@ export const updateContentRevision = onCall(
       ...(input.type === undefined && (data.type === "note" || data.type === "resource")
         ? { resourceKind: data.resourceKind, assetId: data.assetId ?? undefined }
         : {}),
-      ...(data.type === "lesson"
-        ? { blocks: data.blocks, imageAssetIds: data.imageAssetIds }
-        : {}),
+      ...(data.type === "lesson" ? { blocks: data.blocks, imageAssetIds: data.imageAssetIds } : {}),
       ...input,
       // Identity fields always come from the stored revision, never client input.
       type: data.type,
       curriculumId: data.curriculumId,
     };
-    const { payload, keyData } = await validateTypePayload(caller, merged as ContentInput);
+    const context = merged as ContentInput;
+    if (request.data?.chapterId === null) context.chapterId = null;
+    if (request.data?.topicId === null) context.topicId = null;
+    if (context.chapterId !== data.chapterId && !input.subjectId) context.subjectId = undefined;
+    const subject = await authorizeContext(caller, context);
+    const { payload, keyData } = await validateTypePayload(caller, {
+      ...context,
+      subjectId: subject ?? undefined,
+    });
     await store.runTransaction(async (tx) => {
+      if (!(await tx.get(ref)).updateTime?.isEqual(version))
+        throw failedPrecondition("Revision changed. Reload before editing.");
+      await checkQuestion(
+        tx,
+        String(data.curriculumId),
+        payload.statementHash,
+        String(data.contentId),
+      );
       const patch: Record<string, unknown> = {
+        authorUids: FieldValue.arrayUnion(caller.uid),
+        subjectId: subject,
+        chapterId: context.chapterId ?? null,
+        topicId: context.topicId ?? null,
+        status: "draft",
+        reviewedAt: null,
+        reviewedBy: null,
+        reviewerUid: null,
+        selfReviewOverride: false,
+        reviewComment: null,
         updatedAt: FieldValue.serverTimestamp(),
         ...payload,
       };
@@ -550,7 +671,13 @@ export const updateContentRevision = onCall(
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
-      await auditInTx(tx, caller.uid, "content_revision_updated", caller.uid, `revision:${input.revisionId}`);
+      await auditInTx(
+        tx,
+        caller.uid,
+        "content_revision_updated",
+        caller.uid,
+        `revision:${input.revisionId}`,
+      );
     });
     return { updated: true };
   },
@@ -599,8 +726,10 @@ export const listContentRevisions = onCall(
     let rows = snap.docs
       .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
       .sort((a, b) => {
-        const ams = (a.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
-        const bms = (b.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+        const ams =
+          (a.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+        const bms =
+          (b.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
         return bms - ams || a.id.localeCompare(b.id);
       });
     if (caller.role === "reviewer") {
@@ -627,8 +756,8 @@ export const listContentRevisions = onCall(
         if (!Number.isNaN(when)) {
           const idx = rows.findIndex(
             (row) =>
-              ((row.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0) <
-              when,
+              ((row.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ??
+                0) < when,
           );
           offset = idx === -1 ? rows.length : idx;
         }
@@ -636,7 +765,16 @@ export const listContentRevisions = onCall(
     }
     const page = rows.slice(offset, offset + pageSize);
     return {
-      items: page.map((row) => projectRevision(row.id, row.data)),
+      items: page.map((row) => ({
+        ...projectRevision(row.id, row.data),
+        canAuthor:
+          isEditorOrAbove(caller) ||
+          (caller.role === "contributor" && row.data.contributorUid === caller.uid),
+        canPublish: isSuperAdmin(caller),
+        canReview:
+          isSuperAdmin(caller) ||
+          (caller.role === "reviewer" && row.data.contributorUid !== caller.uid),
+      })),
       nextCursor: offset + pageSize < rows.length ? String(offset + pageSize) : null,
     };
   },
@@ -655,7 +793,7 @@ async function transitionRevision(
   );
   const store = db();
   const ref = store.doc(`contentRevisions/${input.revisionId}`);
-  const { data } = await loadRevision(input.revisionId);
+  const { data, version } = await loadRevision(input.revisionId);
   const isOwner = data.contributorUid === caller.uid;
   if (!isOwner && !isEditorOrAbove(caller)) {
     throw permissionDenied("You cannot change this content's workflow state.");
@@ -664,16 +802,37 @@ async function transitionRevision(
   if (!canTransition(from, target)) {
     throw failedPrecondition(`Cannot move content from ${from} to ${target}.`);
   }
+  await authorizeSource(caller, data);
   const note = notifyContributor(data);
   await store.runTransaction(async (tx) => {
+    if (!(await tx.get(ref)).updateTime?.isEqual(version))
+      throw failedPrecondition("Revision changed. Refresh before continuing.");
     tx.update(ref, {
+      reviewerUid: null,
       status: target,
-      submittedAt: target === "submitted" ? FieldValue.serverTimestamp() : data.submittedAt ?? null,
+      ...(target === "submitted"
+        ? { reviewedAt: null, reviewedBy: null, reviewComment: null, selfReviewOverride: false }
+        : {}),
+      submittedAt:
+        target === "submitted" ? FieldValue.serverTimestamp() : (data.submittedAt ?? null),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    await auditInTx(tx, caller.uid, action, String(data.contributorUid), `revision:${input.revisionId}`);
+    await auditInTx(
+      tx,
+      caller.uid,
+      action,
+      String(data.contributorUid),
+      `revision:${input.revisionId}`,
+    );
     if (note && data.contributorUid !== caller.uid) {
-      await notify(tx, String(data.contributorUid), action, note.title, note.body, input.revisionId);
+      await notify(
+        tx,
+        String(data.contributorUid),
+        action,
+        note.title,
+        note.body,
+        input.revisionId,
+      );
     }
   });
   return { status: target };
@@ -684,20 +843,115 @@ export const submitContentForReview = onCall(
   async (request) => transitionRevision(request, "submitted", "content_submitted", () => null),
 );
 
-export const archiveContentRevision = onCall(
+export const archiveContentRevision = onCall({ enforceAppCheck: false, cors: true }, (request) =>
+  transitionRevision(request, "archived", "content_archived", () => null),
+);
+
+/** Never return a historical revision to editable status. Copy its private key server-side. */
+export const manageContentDraft = onCall(
   { enforceAppCheck: false, cors: true },
   async (request) => {
-    const input = parseInput(
-      z.object({ revisionId: z.string().trim().min(1).max(300) }),
-      request.data ?? {},
+    const caller = await loadCmsCaller(request);
+    const { revisionId, operation } = parseInput(
+      z
+        .object({
+          revisionId: z
+            .string()
+            .min(1)
+            .max(300)
+            .regex(/^[^/]+$/),
+          operation: z.enum(["restore", "withdraw", "revise"]),
+        })
+        .strict(),
+      request.data,
     );
-    const { data } = await loadRevision(input.revisionId);
-    if (String(data.status) === "published") {
-      throw failedPrecondition("Published content must be unpublished before archiving.");
-    }
-    return transitionRevision(request, "archived", "content_archived", () => null).then(
-      (result) => result,
-    );
+    const store = db(),
+      ref = store.doc("contentRevisions/" + revisionId);
+    const { data, version } = await loadRevision(revisionId);
+    const subjectId = await authorizeSource(caller, data);
+    const status = String(data.status) as RevisionStatus;
+    const valid =
+      operation === "restore"
+        ? status === "archived" && canTransition(status, "draft")
+        : operation === "withdraw"
+          ? ["submitted", "under_review"].includes(status) && canTransition(status, "draft")
+          : ["approved", "published", "unpublished"].includes(status);
+    if (!valid) throw failedPrecondition("This revision cannot enter that workflow.");
+    return store.runTransaction(async (tx) => {
+      if (!(await tx.get(ref)).updateTime?.isEqual(version))
+        throw failedPrecondition("Revision changed. Refresh before continuing.");
+      const now = FieldValue.serverTimestamp();
+      const reset = {
+        status: "draft",
+        updatedAt: now,
+        submittedAt: null,
+        reviewerUid: null,
+        reviewedBy: null,
+        reviewedAt: null,
+        reviewComment: null,
+        selfReviewOverride: false,
+      };
+      let id = revisionId;
+      if (operation === "withdraw") {
+        tx.update(ref, reset);
+      } else {
+        const history = await tx.get(
+          store.collection("contentRevisions").where("contentId", "==", data.contentId),
+        );
+        if (
+          history.docs.some(
+            (d) =>
+              d.get("supersedesRevisionId") === revisionId &&
+              ["draft", "submitted", "under_review", "changes_requested"].includes(d.get("status")),
+          )
+        )
+          throw failedPrecondition("An open revision already exists.");
+        const revisionNumber =
+          Math.max(...history.docs.map((d) => Number(d.get("revisionNumber")))) + 1;
+        id = data.contentId + "-r" + revisionNumber;
+        const key =
+          data.type === "question" ? await tx.get(store.doc("questionKeys/" + revisionId)) : null;
+        if (key && !key.exists) throw failedPrecondition("Missing question key.");
+        await checkQuestion(
+          tx,
+          String(data.curriculumId),
+          data.statementHash,
+          String(data.contentId),
+        );
+        tx.create(store.doc("contentRevisions/" + id), {
+          ...data,
+          ...reset,
+          authorUids: [
+            ...new Set([...(Array.isArray(data.authorUids) ? data.authorUids : []), caller.uid]),
+          ],
+          subjectId,
+          revisionId: id,
+          revisionNumber,
+          supersedesRevisionId: revisionId,
+          createdAt: now,
+          creationDigest: null,
+          publishedAt: null,
+          publishedBy: null,
+          unpublishedAt: null,
+          unpublishedBy: null,
+          unpublishReason: null,
+        });
+        if (key)
+          tx.create(store.doc("questionKeys/" + id), {
+            ...key.data(),
+            revisionId: id,
+            createdAt: now,
+          });
+      }
+      await auditInTx(
+        tx,
+        caller.uid,
+        "content_" + operation,
+        String(data.contributorUid),
+        "revision:" + revisionId + "->" + id,
+      );
+      return { revisionId: id, status: "draft" };
+    });
   },
 );
 

@@ -1,5 +1,21 @@
 # Academic Onboarding and Personalization (Phase 4B.4)
 
+## Phase 7.3 · board setup and dry run
+
+The onboarding catalogue pages through boards, gradeConfigs and streams in batches of 100. A collection reaching 2,000 records fails explicitly. A class is eligible from its board and numeric grade record, independently of subjects, curricula, published lessons and assessments. Inactive, disabled and archived records are excluded, including explicit false activity flags. A configured stream list requires one of those choices. Retain the actual configured streams for Classes 11 and 12. An empty learning screen is valid after onboarding. The legacy fallback is for an empty catalogue only.
+
+### Owner-controlled setup
+
+1. Open Curriculum → Manage classes at /en/admin/classes or /hi/admin/classes. Enter the exact board ID in the filter. Review the read-only missing and inactive lists. Confirm which grades the board offers, check the board itself is active and inspect existing stream IDs. Stop on duplicate board/grade pairs. An archived class needs restoration, not a second ID.
+2. For the six-class CBSE list reported by the owner, the **conditional dry run** is six proposed additions (2, 3, 4, 5, 9, 10), six retained (1, 6, 7, 8, 11, 12), zero changes to existing rows, streams, subjects, curricula or lessons. This assumes no inactive or hidden entries. Compare the actual preview first. No cloud scan or write was performed.
+3. Only after owner approval, add each genuinely missing class on the same board, check its order and select applicable streams, then confirm. Use Edit for stream corrections and Restore for authorized archived rows. Resolve deliberately disabled entries with the owner before changing their status. Never overwrite the catalogue from the partial reference manifest.
+4. Refresh after each operation. Both cbse_6 and cbse_g6 resolve by board and grade. Creation checks for an existing pair in the transaction. On a repeat, skip all existing pairs. Recheck the class list and senior selections with an authorized staging account. A complete applicable board should show all 12 and no proposed additions.
+
+## Historical Phase 4B.4 implementation
+
+The following describes the earlier implementation. The Phase 7.3 catalogue and owner setup above supersede its static availability and environment assumptions.
+
+
 **Status:** Implemented emulator-first (2026-12-11). Server-authorized onboarding for
 independent adult learners and authorized guardian-managed synthetic learner profiles.
 The final protected student dashboard is Phase 4B.5 (not started).

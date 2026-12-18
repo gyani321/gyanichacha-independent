@@ -89,7 +89,7 @@ function resultData(res: CallableResult): Record<string, unknown> {
 }
 function errorStatus(res: CallableResult): string {
   const error = res.body.error as { status?: string } | undefined;
-  return error?.status ?? `http-${res.status}`;
+  return error?.status?.toUpperCase().replaceAll("-", "_") ?? `http-${res.status}`;
 }
 
 async function seedUserDoc(uid: string, role: string, accountKind: string, status = "active") {

@@ -195,10 +195,9 @@ async function validateContentRowDryRun(
       .collection("contentRevisions")
       .where("curriculumId", "==", curriculumId)
       .where("statementHash", "==", hash)
-      .where("status", "!=", "archived")
-      .limit(1)
+      .limit(201)
       .get();
-    if (!dupes.empty) throw alreadyExists("Duplicate question statement");
+    if (dupes.docs.some(d=>d.get("status")!=="archived")) throw alreadyExists("Duplicate question statement");
   }
   if (type === "videos" && raw.videoSourceType === "external") {
     const { parseYouTubeVideoId } = await import("./validate");

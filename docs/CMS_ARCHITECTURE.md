@@ -72,7 +72,7 @@ preview reads go through Storage rules (owner / staff claims).
   (super-admin, reason required); any non-published → `archived` (owner/staff).
   Review decisions reference the exact revision; publish verifies approved + parents active +
   verified assets + license declaration — stale approvals cannot publish changed content.
-- Self-review is impossible: reviewer ≠ contributorUid enforced server-side for all roles.
+- Only active verified Super Admin accounts qualify for [audited self-review](CMS_CONTENT_LIFECYCLE.md).
 - Publishing writes `publishedContent/{contentId}` projection transactionally with the revision
   status flip; unpublishing deletes the projection (revision retained for history).
 

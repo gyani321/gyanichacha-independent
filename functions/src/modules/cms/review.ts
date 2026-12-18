@@ -19,12 +19,18 @@ import { canTransition, type RevisionStatus } from "./workflow";
 
 /**
  * Review & publishing (Phase 5G). Reviewers (or super-admin) work the queue;
- * self-review is impossible for every role. Publishing is super-admin only
+ * only a verified active super-admin can review their own work. Publishing is super-admin only
  * and verifies the exact approved revision, parent chain, verified assets
  * and license declaration inside the transaction. Publishing writes the
  * `publishedContent` projection; unpublished/archived revisions are removed
  * from it. Emergency unpublish records a reason and audits/notifies.
  */
+
+function isAuthor(data: Record<string, unknown>, uid: string) {
+  return (
+    data.contributorUid === uid || (Array.isArray(data.authorUids) && data.authorUids.includes(uid))
+  );
+}
 
 function assertReviewer(caller: CmsCaller): void {
   if (caller.role !== "reviewer" && !isSuperAdmin(caller)) {
@@ -34,92 +40,89 @@ function assertReviewer(caller: CmsCaller): void {
 
 const decisionInput = z.object({
   revisionId: z.string().trim().min(1).max(300),
+  qualityConfirmed: z.boolean().optional(),
   comment: z.string().trim().max(2000).optional(),
 });
 
 async function loadRevision(revisionId: string) {
   const snap = await db().doc(`contentRevisions/${revisionId}`).get();
   if (!snap.exists) throw new HttpsError("not-found", "Content revision was not found.");
-  return { ref: snap.ref, data: snap.data() as Record<string, unknown> };
+  return { ref: snap.ref, version: snap.updateTime!, data: snap.data() as Record<string, unknown> };
 }
 
-export const listReviewQueue = onCall(
-  { enforceAppCheck: false, cors: true },
-  async (request) => {
-    const caller = await loadCmsCaller(request);
-    assertReviewer(caller);
-    const input = parseInput(
-      z.object({
-        type: z.string().trim().max(40).optional(),
-        curriculumId: z.string().trim().min(1).max(200).optional(),
-        contributorUid: z.string().trim().min(1).max(200).optional(),
-        status: z.enum(["submitted", "under_review"]).optional(),
-        limit: z.number().int().min(1).max(50).optional(),
-      }),
-      request.data ?? {},
-    );
-    // Phase 5J.3: equality-only + in-memory sort (composite-index fix).
-    let query = db()
-      .collection("contentRevisions")
-      .where("status", "in", input.status ? [input.status] : ["submitted", "under_review"]);
-    if (input.type) query = query.where("type", "==", input.type);
-    if (input.curriculumId) query = query.where("curriculumId", "==", input.curriculumId);
-    if (input.contributorUid) query = query.where("contributorUid", "==", input.contributorUid);
-    let snap: FirebaseFirestore.QuerySnapshot;
-    try {
-      snap = await query.limit(500).get();
-    } catch (error) {
-      // Structured diagnostics without PII: distinguishes genuine empty
-      // queues from backend/query failures (e.g. missing composite index
-      // when filters combine) — errors still propagate to the caller.
-      console.error("[review-queue] query failed", {
-        code: error && typeof error === "object" && "code" in error ? String(error.code) : "unknown",
-        hasTypeFilter: Boolean(input.type),
-        hasCurriculumFilter: Boolean(input.curriculumId),
-        hasContributorFilter: Boolean(input.contributorUid),
-      });
-      throw error;
-    }
-    const items = snap.docs
-      .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
-      .sort((a, b) => {
-        const ams = (a.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
-        const bms = (b.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
-        return ams - bms;
-      })
-      // Phase 6.1: own submissions stay VISIBLE for administrative
-      // monitoring, flagged non-actionable. Self-review remains blocked
-      // in startReview/decide — visibility is not permission.
-      .slice(0, Math.min(input.limit ?? 20, 50))
-      .map((row) => ({
-        id: row.id,
-        contentId: row.data.contentId,
-        type: row.data.type,
-        titleEn: row.data.titleEn,
-        titleHi: row.data.titleHi ?? null,
-        language: row.data.language,
-        curriculumId: row.data.curriculumId,
-        chapterId: row.data.chapterId ?? null,
-        topicId: row.data.topicId ?? null,
-        contributorUid: row.data.contributorUid,
-        isOwnSubmission: row.data.contributorUid === caller.uid,
-        actionable: row.data.contributorUid !== caller.uid,
-        status: row.data.status,
-        reviewerUid: row.data.reviewerUid ?? null,
-        revisionNumber: row.data.revisionNumber,
-        ownershipDeclaration: row.data.ownershipDeclaration,
-        updatedAt: isoOf(row.data.updatedAt),
-      }));
-    return { items };
-  },
-);
+export const listReviewQueue = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
+  const caller = await loadCmsCaller(request);
+  assertReviewer(caller);
+  const input = parseInput(
+    z.object({
+      type: z.string().trim().max(40).optional(),
+      curriculumId: z.string().trim().min(1).max(200).optional(),
+      contributorUid: z.string().trim().min(1).max(200).optional(),
+      status: z.enum(["submitted", "under_review"]).optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+    }),
+    request.data ?? {},
+  );
+  // Phase 5J.3: equality-only + in-memory sort (composite-index fix).
+  let query = db()
+    .collection("contentRevisions")
+    .where("status", "in", input.status ? [input.status] : ["submitted", "under_review"]);
+  if (input.type) query = query.where("type", "==", input.type);
+  if (input.curriculumId) query = query.where("curriculumId", "==", input.curriculumId);
+  if (input.contributorUid) query = query.where("contributorUid", "==", input.contributorUid);
+  let snap: FirebaseFirestore.QuerySnapshot;
+  try {
+    snap = await query.limit(500).get();
+  } catch (error) {
+    // Structured diagnostics without PII: distinguishes genuine empty
+    // queues from backend/query failures (e.g. missing composite index
+    // when filters combine) — errors still propagate to the caller.
+    console.error("[review-queue] query failed", {
+      code: error && typeof error === "object" && "code" in error ? String(error.code) : "unknown",
+      hasTypeFilter: Boolean(input.type),
+      hasCurriculumFilter: Boolean(input.curriculumId),
+      hasContributorFilter: Boolean(input.contributorUid),
+    });
+    throw error;
+  }
+  const items = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }))
+    .sort((a, b) => {
+      const ams =
+        (a.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+      const bms =
+        (b.data.updatedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+      return ams - bms;
+    })
+    .slice(0, Math.min(input.limit ?? 20, 50))
+    .map((row) => ({
+      id: row.id,
+      contentId: row.data.contentId,
+      type: row.data.type,
+      titleEn: row.data.titleEn,
+      titleHi: row.data.titleHi ?? null,
+      language: row.data.language,
+      curriculumId: row.data.curriculumId,
+      chapterId: row.data.chapterId ?? null,
+      topicId: row.data.topicId ?? null,
+      contributorUid: row.data.contributorUid,
+      isOwnSubmission: isAuthor(row.data, caller.uid),
+      actionable: !isAuthor(row.data, caller.uid) || isSuperAdmin(caller),
+      status: row.data.status,
+      reviewerUid: row.data.reviewerUid ?? null,
+      revisionNumber: row.data.revisionNumber,
+      ownershipDeclaration: row.data.ownershipDeclaration,
+      updatedAt: isoOf(row.data.updatedAt),
+    }));
+  return { items };
+});
 
 export const startReview = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
   const caller = await loadCmsCaller(request);
   assertReviewer(caller);
   const input = parseInput(decisionInput.omit({ comment: true }), request.data ?? {});
-  const { ref, data } = await loadRevision(input.revisionId);
-  if (data.contributorUid === caller.uid) {
+  const { ref, data, version } = await loadRevision(input.revisionId);
+  if (isAuthor(data, caller.uid) && !isSuperAdmin(caller)) {
     throw permissionDenied("You cannot review your own submission.");
   }
   const from = String(data.status) as RevisionStatus;
@@ -127,12 +130,20 @@ export const startReview = onCall({ enforceAppCheck: false, cors: true }, async 
     throw failedPrecondition(`Content in status ${from} cannot enter review.`);
   }
   await db().runTransaction(async (tx) => {
+    if (!(await tx.get(ref)).updateTime?.isEqual(version))
+      throw failedPrecondition("Revision changed. Refresh before continuing.");
     tx.update(ref, {
       status: "under_review",
       reviewerUid: caller.uid,
       updatedAt: FieldValue.serverTimestamp(),
     });
-    await auditInTx(tx, caller.uid, "content_review_started", String(data.contributorUid), `revision:${input.revisionId}`);
+    await auditInTx(
+      tx,
+      caller.uid,
+      "content_review_started",
+      String(data.contributorUid),
+      `revision:${input.revisionId}`,
+    );
   });
   return { status: "under_review" };
 });
@@ -145,27 +156,46 @@ async function decide(
   const caller = await loadCmsCaller(request);
   assertReviewer(caller);
   const input = parseInput(decisionInput, request.data ?? {});
-  const { ref, data } = await loadRevision(input.revisionId);
-  if (data.contributorUid === caller.uid) {
+  const { ref, data, version } = await loadRevision(input.revisionId);
+  if (isAuthor(data, caller.uid) && !isSuperAdmin(caller)) {
     throw permissionDenied("You cannot review your own submission.");
   }
+  const self = isAuthor(data, caller.uid);
+  if (self && target === "approved" && (!input.qualityConfirmed || !input.comment?.trim()))
+    throw failedPrecondition("Confirm quality and provide a self-approval reason.");
   const assigned = data.reviewerUid === caller.uid || isSuperAdmin(caller);
   if (!assigned) {
-    throw permissionDenied("Only the assigned reviewer (or a super-admin) may decide this revision.");
+    throw permissionDenied(
+      "Only the assigned reviewer (or a super-admin) may decide this revision.",
+    );
   }
   const from = String(data.status) as RevisionStatus;
   if (!canTransition(from, target)) {
     throw failedPrecondition(`Content in status ${from} cannot move to ${target}.`);
   }
   await db().runTransaction(async (tx) => {
+    if (!(await tx.get(ref)).updateTime?.isEqual(version))
+      throw failedPrecondition("Revision changed. Refresh before continuing.");
     tx.update(ref, {
       status: target,
       reviewComment: input.comment ?? null,
+      selfReviewOverride: self && target === "approved",
       reviewedBy: caller.uid,
       reviewedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    await auditInTx(tx, caller.uid, action, String(data.contributorUid), `revision:${input.revisionId}`);
+    await auditInTx(
+      tx,
+      caller.uid,
+      action,
+      String(data.contributorUid),
+      `revision:${input.revisionId}`,
+      {
+        revisionId: input.revisionId,
+        selfReviewOverride: self && target === "approved",
+        reason: input.comment ?? null,
+      },
+    );
     await notify(
       tx,
       String(data.contributorUid),
@@ -200,14 +230,11 @@ export const publishRevision = onCall({ enforceAppCheck: false, cors: true }, as
   }
   const input = parseInput(publishInput, request.data ?? {});
   const store = db();
-  const { ref, data } = await loadRevision(input.revisionId);
+  const { ref, data, version } = await loadRevision(input.revisionId);
   if (String(data.status) !== "approved") {
     throw failedPrecondition("Only an approved revision can be published.");
   }
-  const curriculum = await loadCurriculumRef(
-    store,
-    String(data.curriculumId),
-  );
+  const curriculum = await loadCurriculumRef(store, String(data.curriculumId));
   await assertParentChainValid(
     store,
     curriculum,
@@ -218,10 +245,16 @@ export const publishRevision = onCall({ enforceAppCheck: false, cors: true }, as
     throw failedPrecondition("Publishing requires an ownership/license declaration.");
   }
   // File-based content must reference verified assets (never pending files).
-  for (const assetId of [data.assetId, ...(Array.isArray(data.imageAssetIds) ? data.imageAssetIds : [])]) {
+  for (const assetId of [
+    data.assetId,
+    ...(Array.isArray(data.imageAssetIds) ? data.imageAssetIds : []),
+  ]) {
     if (typeof assetId === "string" && assetId.length > 0) {
       const assetSnap = await store.doc(`assets/${assetId}`).get();
-      if (!assetSnap.exists || (assetSnap.data() as Record<string, unknown>).status !== "verified") {
+      if (
+        !assetSnap.exists ||
+        (assetSnap.data() as Record<string, unknown>).status !== "verified"
+      ) {
         throw failedPrecondition("Publishing requires verified file assets.");
       }
     }
@@ -230,11 +263,47 @@ export const publishRevision = onCall({ enforceAppCheck: false, cors: true }, as
   await store.runTransaction(async (tx) => {
     const current = await tx.get(ref);
     const currentData = current.data() as Record<string, unknown>;
-    if (String(currentData.status) !== "approved") {
+    if (!current.updateTime?.isEqual(version) || String(currentData.status) !== "approved") {
       throw failedPrecondition("This revision is no longer approved (stale approval).");
     }
+    if (
+      typeof data.reviewedBy === "string" &&
+      isAuthor(data, data.reviewedBy) &&
+      (!data.selfReviewOverride || !data.reviewComment)
+    )
+      throw failedPrecondition("Missing self-review record.");
+    if (
+      data.type === "question" &&
+      !(await tx.get(store.doc(`questionKeys/${input.revisionId}`))).exists
+    )
+      throw failedPrecondition("Missing question key.");
+    if (data.type === "question_set") {
+      const items = data.questionItems as { questionRevisionId: string }[];
+      if (!items?.length) throw failedPrecondition("Question set is empty.");
+      const questions = await tx.getAll(
+        ...items.map((i) => store.doc(`contentRevisions/${i.questionRevisionId}`)),
+      );
+      if (
+        questions.some(
+          (q) =>
+            q.get("type") !== "question" ||
+            !["approved", "published"].includes(q.get("status")) ||
+            q.get("curriculumId") !== data.curriculumId,
+        )
+      )
+        throw failedPrecondition("Check question set references before publication.");
+    }
     // Supersede any previously published revision of this content.
-    const previous = await tx.get(store.collection("contentRevisions").where("contentId", "==", contentId).where("status", "==", "published"));
+    const previous = await tx.get(
+      store
+        .collection("contentRevisions")
+        .where("contentId", "==", contentId)
+        .where("status", "==", "published"),
+    );
+    if (
+      previous.docs.some((doc) => Number(doc.get("revisionNumber")) >= Number(data.revisionNumber))
+    )
+      throw failedPrecondition("A newer revision is already published.");
     for (const doc of previous.docs) {
       tx.update(doc.ref, {
         status: "unpublished",
@@ -275,7 +344,13 @@ export const publishRevision = onCall({ enforceAppCheck: false, cors: true }, as
       publishedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    await auditInTx(tx, caller.uid, "content_published", String(data.contributorUid), `revision:${input.revisionId}`);
+    await auditInTx(
+      tx,
+      caller.uid,
+      "content_published",
+      String(data.contributorUid),
+      `revision:${input.revisionId}`,
+    );
     await notify(
       tx,
       String(data.contributorUid),
@@ -301,12 +376,14 @@ export const unpublishContent = onCall({ enforceAppCheck: false, cors: true }, a
     request.data ?? {},
   );
   const store = db();
-  const { ref, data } = await loadRevision(input.revisionId);
+  const { ref, data, version } = await loadRevision(input.revisionId);
   if (String(data.status) !== "published") {
     throw failedPrecondition("Only published content can be unpublished.");
   }
   const contentId = String(data.contentId);
   await store.runTransaction(async (tx) => {
+    if (!(await tx.get(ref)).updateTime?.isEqual(version))
+      throw failedPrecondition("Revision changed. Refresh before continuing.");
     tx.update(ref, {
       status: "unpublished",
       unpublishReason: input.reason,
@@ -315,7 +392,13 @@ export const unpublishContent = onCall({ enforceAppCheck: false, cors: true }, a
       updatedAt: FieldValue.serverTimestamp(),
     });
     tx.delete(store.doc(`publishedContent/${contentId}`));
-    await auditInTx(tx, caller.uid, "content_unpublished", String(data.contributorUid), `revision:${input.revisionId}`);
+    await auditInTx(
+      tx,
+      caller.uid,
+      "content_unpublished",
+      String(data.contributorUid),
+      `revision:${input.revisionId}`,
+    );
     await notify(
       tx,
       String(data.contributorUid),
@@ -335,7 +418,9 @@ export const listPublishedContent = onCall(
     if (caller.role === "student" || caller.role === "parent") {
       // Phase 6 student APIs will expose published content deliberately;
       // CMS callables stay staff/contributor-only in this sprint.
-      throw permissionDenied("Published-content listings are available through student experiences in a later phase.");
+      throw permissionDenied(
+        "Published-content listings are available through student experiences in a later phase.",
+      );
     }
     const input = parseInput(
       z.object({
@@ -351,14 +436,21 @@ export const listPublishedContent = onCall(
     if (input.curriculumId) query = query.where("curriculumId", "==", input.curriculumId);
     const snap = await query.limit(500).get();
     const sorted = [...snap.docs].sort((a, b) => {
-      const ams = (a.data().publishedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
-      const bms = (b.data().publishedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+      const ams =
+        (a.data().publishedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
+      const bms =
+        (b.data().publishedAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
       return bms - ams;
     });
     return {
       items: sorted.slice(0, Math.min(input.limit ?? 20, 50)).map((d) => {
         const data = d.data() as Record<string, unknown>;
-        return { id: d.id, ...data, publishedAt: isoOf(data.publishedAt), updatedAt: isoOf(data.updatedAt) };
+        return {
+          id: d.id,
+          ...data,
+          publishedAt: isoOf(data.publishedAt),
+          updatedAt: isoOf(data.updatedAt),
+        };
       }),
     };
   },

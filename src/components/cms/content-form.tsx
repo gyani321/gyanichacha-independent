@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { QuestionBuilder } from "./question-builder";
+import { useCmsError } from "./use-cms-error";
+import { useRef, useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert, AuthTextInput } from "@/components/auth/auth-ui";
@@ -8,7 +10,6 @@ import { CurriculumCascade, LessonBlocks, UploadField, type LessonBlockData } fr
 import { getFirebaseCapabilities } from "@/lib/firebase/capabilities";
 import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 import {
-  accountErrorCode,
   createContentRevision,
   submitContentForReview,
   updateContentRevision,
@@ -23,16 +24,6 @@ import {
  */
 
 type Block = LessonBlockData & { rows?: string[][] };
-
-const QUESTION_TYPES = [
-  "single_mcq",
-  "multiple_mcq",
-  "true_false",
-  "numerical",
-  "fill_blank",
-  "short_answer",
-  "long_answer",
-] as const;
 
 interface Props {
   type: string;
@@ -54,10 +45,6 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function asNumberString(value: unknown): string {
-  return typeof value === "number" ? String(value) : "";
-}
-
 function hydrateBlocks(revision: ContentRevision | null | undefined): Block[] {
   const raw = revision?.blocks;
   if (!Array.isArray(raw) || raw.length === 0) return [{ type: "paragraph", text: "" }];
@@ -74,17 +61,39 @@ function hydrateBlocks(revision: ContentRevision | null | undefined): Block[] {
   });
 }
 
-export function ContentForm({ type, revision: revisionProp, answerKey, initialCurriculumId, initialChapterId, initialTopicId, hideCascade, duplicateOf, onSaved }: Props) {
+export function ContentForm(props: Props) {
+  if (props.type === "question") return <QuestionBuilder {...props} />;
+  return <MaterialForm {...props} />;
+}
+function MaterialForm({
+  type,
+  revision: revisionProp,
+  initialCurriculumId,
+  initialChapterId,
+  initialTopicId,
+  hideCascade,
+  duplicateOf,
+  onSaved,
+}: Props) {
   const t = useTranslations("auth.cms.form");
   const tc = useTranslations("auth.cms.common");
-  const te = useTranslations("auth.errors");
+  const errorText = useCmsError();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const formRef = useRef<HTMLFormElement>(null);
   const isEdit = Boolean(revisionProp);
   const revision = revisionProp ?? duplicateOf ?? null;
 
   const storageAvailable = getFirebaseCapabilities(getFirebaseEnvRecord()).storage;
-  const [curriculumId, setCurriculumId] = useState(revision?.curriculumId ?? initialCurriculumId ?? "");
-  const [chapterId, setChapterId] = useState<string | null>(revision?.chapterId ?? initialChapterId ?? null);
-  const [topicId, setTopicId] = useState<string | null>(revision?.topicId ?? initialTopicId ?? null);
+  const [curriculumId, setCurriculumId] = useState(
+    revision?.curriculumId ?? initialCurriculumId ?? "",
+  );
+  const [subjectId, setSubjectId] = useState(String(revision?.subjectId ?? ""));
+  const [chapterId, setChapterId] = useState<string | null>(
+    revision?.chapterId ?? initialChapterId ?? null,
+  );
+  const [topicId, setTopicId] = useState<string | null>(
+    revision?.topicId ?? initialTopicId ?? null,
+  );
   const [titleEn, setTitleEn] = useState(revision?.titleEn ?? "");
   const [titleHi, setTitleHi] = useState(revision?.titleHi ?? "");
   const [descriptionEn, setDescriptionEn] = useState(
@@ -110,38 +119,6 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
   );
   const [resourceKind, setResourceKind] = useState(asString(revision?.resourceKind) || "pdf");
   const [blocks, setBlocks] = useState<Block[]>(() => hydrateBlocks(revision ?? null));
-  const [questionType, setQuestionType] = useState<string>(asString(revision?.questionType) || "single_mcq");
-  const [statementEn, setStatementEn] = useState(asString(revision?.statementEn));
-  const [statementHi, setStatementHi] = useState(asString(revision?.statementHi));
-  const [options, setOptions] = useState<{ id: string; labelEn: string }[]>(() => {
-    const raw = revision?.options;
-    if (Array.isArray(raw) && raw.length > 0) {
-      return raw.map((o) => {
-        const opt = o as { id?: unknown; labelEn?: unknown };
-        return { id: asString(opt.id) || "a", labelEn: asString(opt.labelEn) };
-      });
-    }
-    return [
-      { id: "a", labelEn: "" },
-      { id: "b", labelEn: "" },
-    ];
-  });
-  const [correctIds, setCorrectIds] = useState<string[]>(() =>
-    Array.isArray(answerKey?.correctOptionIds)
-      ? (answerKey.correctOptionIds as unknown[]).filter((v): v is string => typeof v === "string")
-      : [],
-  );
-  const [correctBool, setCorrectBool] = useState(answerKey?.correctBoolean === false ? "false" : "true");
-  const [acceptedNumeric, setAcceptedNumeric] = useState(asNumberString(answerKey?.acceptedNumeric));
-  const [tolerance, setTolerance] = useState(asNumberString(answerKey?.tolerance));
-  const [acceptedAnswers, setAcceptedAnswers] = useState(() =>
-    Array.isArray(answerKey?.acceptedAnswers)
-      ? (answerKey.acceptedAnswers as unknown[]).filter((v): v is string => typeof v === "string").join(", ")
-      : "",
-  );
-  const [modelAnswer, setModelAnswer] = useState(asString(answerKey?.modelAnswer));
-  const [explanation, setExplanation] = useState(asString(revision?.explanationEn));
-  const [marks, setMarks] = useState(asNumberString(revision?.suggestedMarks) || "1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -166,6 +143,7 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
   function buildPayload(): Record<string, unknown> {
     const base: Record<string, unknown> = {
       type,
+      subjectId: subjectId || undefined,
       curriculumId,
       chapterId,
       topicId,
@@ -191,7 +169,8 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
       base.blocks = blocks.map((b) => {
         const clean: Record<string, unknown> = { type: b.type };
         if (b.type === "list") clean.items = (b.items ?? []).filter((s) => s.trim() !== "");
-        else if (b.type === "table") clean.rows = (b.rows ?? []).filter((r) => r.some((c) => c.trim() !== ""));
+        else if (b.type === "table")
+          clean.rows = (b.rows ?? []).filter((r) => r.some((c) => c.trim() !== ""));
         else if (b.type === "link") {
           if (b.text?.trim()) clean.text = b.text.trim();
           if (b.href?.trim()) clean.href = b.href.trim();
@@ -203,47 +182,29 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
       });
       if (assetId) base.imageAssetIds = [assetId];
     }
-    if (type === "question") {
-      base.questionType = questionType;
-      base.statementEn = statementEn.trim();
-      base.statementHi = statementHi.trim() || undefined;
-      base.suggestedMarks = Number(marks) || 1;
-      base.explanationEn = explanation.trim() || undefined;
-      if (questionType === "single_mcq" || questionType === "multiple_mcq") {
-        base.options = options.filter((o) => o.labelEn.trim());
-        base.correctOptionIds = correctIds;
-      }
-      if (questionType === "true_false") base.correctBoolean = correctBool === "true";
-      if (questionType === "numerical") {
-        base.acceptedNumeric = Number(acceptedNumeric);
-        if (tolerance) base.tolerance = Number(tolerance);
-      }
-      if (questionType === "fill_blank") {
-        base.acceptedAnswers = acceptedAnswers
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
-      if (questionType === "short_answer" || questionType === "long_answer") {
-        base.modelAnswer = modelAnswer.trim();
-      }
-    }
     return base;
   }
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
+    if (ownership.trim().length < 10) {
+      setError(t("ownershipHint"));
+      formRef.current?.querySelector<HTMLTextAreaElement>("textarea[name=ownership]")?.focus();
+      return;
+    }
+
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
       const payload = buildPayload();
-      if (isEdit && revision) {
-        await updateContentRevision({ ...payload, revisionId: revision.id });
+      if (savedRevisionId) {
+        await updateContentRevision({ ...payload, revisionId: savedRevisionId });
         setNotice(tc("saved"));
-        onSaved?.(revision.id);
+        onSaved?.(savedRevisionId);
       } else {
-        const created = await createContentRevision(payload);
+        const created = await createContentRevision({ ...payload, requestId });
         setSavedRevisionId(created.revisionId);
         setNotice(tc("saved"));
         onSaved?.(created.revisionId);
@@ -251,29 +212,22 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
       setDirty(false);
       setLastSavedAt(new Date().toLocaleTimeString());
     } catch (caught) {
-      const code = accountErrorCode(caught);
-      const message = caught instanceof Error ? caught.message : "";
-      setError(
-        message && message.length < 240 && !message.startsWith("FirebaseError")
-          ? message
-          : code === "invalid-argument" || code === "failed-precondition"
-            ? t("serverValidation")
-            : te("unknown"),
-      );
+      setError(errorText(caught));
+      formRef.current?.scrollIntoView();
     } finally {
       setBusy(false);
     }
   }
 
   async function handleSubmitForReview() {
-    if (!savedRevisionId) return;
+    if (!savedRevisionId || dirty || busy || !window.confirm(t("submitForReview") + "?")) return;
     setBusy(true);
     setError(null);
     try {
       await submitContentForReview(savedRevisionId);
       setNotice(t("submitted"));
-    } catch {
-      setError(te("unknown"));
+    } catch (caught) {
+      setError(errorText(caught));
     } finally {
       setBusy(false);
     }
@@ -283,12 +237,21 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
     "min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-ink";
 
   return (
-    <form onSubmit={handleSave} onChange={markDirty} className="space-y-5" aria-busy={busy}>
+    <form
+      ref={formRef}
+      onSubmit={handleSave}
+      onChange={markDirty}
+      className="space-y-5"
+      aria-busy={busy}
+    >
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
 
       {hideCascade ? null : (
         <CurriculumCascade
+          onSubject={setSubjectId}
+          subjectId={subjectId}
+          locked={isEdit || !!savedRevisionId}
           curriculumId={curriculumId}
           chapterId={chapterId}
           topicId={topicId}
@@ -302,7 +265,8 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
       <div className="grid gap-4 sm:grid-cols-2">
         <AuthTextInput
           id="cms-title-en"
-          label={t("titleEn")}
+          maxLength={300}
+          label={t("titleEn") + " *"}
           value={titleEn}
           onChange={(e) => setTitleEn(e.target.value)}
           required
@@ -331,7 +295,9 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
       ) : null}
 
       <details>
-        <summary className="cursor-pointer text-sm font-bold text-ink">{t("advancedSettings")}</summary>
+        <summary className="cursor-pointer text-sm font-bold text-ink">
+          {t("advancedSettings")}
+        </summary>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <AuthTextInput
             id="cms-title-hi"
@@ -376,7 +342,9 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
               {storageAvailable ? <option value="upload">{t("videoUpload")}</option> : null}
             </select>
             {!storageAvailable ? (
-              <span className="mt-1 block text-xs font-normal text-muted">{tc("uploadSparkNote")}</span>
+              <span className="mt-1 block text-xs font-normal text-muted">
+                {tc("uploadSparkNote")}
+              </span>
             ) : null}
           </label>
           {videoSource === "external" ? (
@@ -450,11 +418,13 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
                     )
                   }
                 >
-                  {["heading", "paragraph", "list", "quote", "code", "math", "table", "link"].map((kind) => (
-                    <option key={kind} value={kind}>
-                      {kind}
-                    </option>
-                  ))}
+                  {["heading", "paragraph", "list", "quote", "code", "math", "table", "link"].map(
+                    (kind) => (
+                      <option key={kind} value={kind}>
+                        {kind}
+                      </option>
+                    ),
+                  )}
                 </select>
                 {block.type === "heading" ? (
                   <select
@@ -492,7 +462,10 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
                       setBlocks((prev) =>
                         prev.map((b, j) =>
                           j === i
-                            ? { ...b, items: e.target.value.split(/\r?\n/).filter((s) => s.trim() !== "") }
+                            ? {
+                                ...b,
+                                items: e.target.value.split(/\r?\n/).filter((s) => s.trim() !== ""),
+                              }
                             : b,
                         ),
                       )
@@ -580,7 +553,9 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
             {t("addBlock")}
           </Button>
           <details className="rounded-xl border border-border bg-surface-muted/40 p-3">
-            <summary className="cursor-pointer text-sm font-bold text-ink">{t("previewTitle")}</summary>
+            <summary className="cursor-pointer text-sm font-bold text-ink">
+              {t("previewTitle")}
+            </summary>
             <div className="mt-3">
               <LessonBlocks blocks={blocks} />
             </div>
@@ -594,159 +569,12 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
         </div>
       ) : null}
 
-      {type === "question" ? (
-        <div className="space-y-3">
-          <label className="block text-sm font-semibold text-ink-soft">
-            {t("questionType")}
-            <select
-              className={`${selectClass} mt-1`}
-              value={questionType}
-              onChange={(e) => setQuestionType(e.target.value)}
-            >
-              {QUESTION_TYPES.map((qt) => (
-                <option key={qt} value={qt}>
-                  {qt.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
-          </label>
-          <AuthTextInput
-            id="cms-q-en"
-            label={t("statementEn")}
-            value={statementEn}
-            onChange={(e) => setStatementEn(e.target.value)}
-            required
-          />
-          <AuthTextInput
-            id="cms-q-hi"
-            label={t("statementHi")}
-            value={statementHi}
-            onChange={(e) => setStatementHi(e.target.value)}
-          />
-          {questionType === "single_mcq" || questionType === "multiple_mcq" ? (
-            <div className="space-y-2">
-              <p className="text-sm font-bold text-ink">{t("options")}</p>
-              {options.map((option, i) => (
-                <div key={option.id} className="flex items-center gap-2">
-                  <input
-                    type={questionType === "single_mcq" ? "radio" : "checkbox"}
-                    name="correct-option"
-                    checked={correctIds.includes(option.id)}
-                    onChange={(e) => {
-                      if (questionType === "single_mcq") {
-                        setCorrectIds(e.target.checked ? [option.id] : []);
-                      } else {
-                        setCorrectIds((prev) =>
-                          e.target.checked
-                            ? [...prev, option.id]
-                            : prev.filter((id) => id !== option.id),
-                        );
-                      }
-                    }}
-                    aria-label={t("markCorrect")}
-                  />
-                  <input
-                    aria-label={`${t("option")} ${i + 1}`}
-                    className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-3 text-sm text-ink"
-                    value={option.labelEn}
-                    onChange={(e) =>
-                      setOptions((prev) =>
-                        prev.map((o, j) => (j === i ? { ...o, labelEn: e.target.value } : o)),
-                      )
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setOptions((prev) => prev.filter((_, j) => j !== i))}
-                  >
-                    {t("removeBlock")}
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  setOptions((prev) => [
-                    ...prev,
-                    { id: String.fromCharCode(97 + prev.length), labelEn: "" },
-                  ])
-                }
-              >
-                {t("addOption")}
-              </Button>
-            </div>
-          ) : null}
-          {questionType === "true_false" ? (
-            <label className="block text-sm font-semibold text-ink-soft">
-              {t("correctAnswer")}
-              <select
-                className={`${selectClass} mt-1`}
-                value={correctBool}
-                onChange={(e) => setCorrectBool(e.target.value)}
-              >
-                <option value="true">True</option>
-                <option value="false">False</option>
-              </select>
-            </label>
-          ) : null}
-          {questionType === "numerical" ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <AuthTextInput
-                id="cms-q-num"
-                label={t("acceptedNumeric")}
-                type="number"
-                value={acceptedNumeric}
-                onChange={(e) => setAcceptedNumeric(e.target.value)}
-              />
-              <AuthTextInput
-                id="cms-q-tol"
-                label={t("tolerance")}
-                type="number"
-                value={tolerance}
-                onChange={(e) => setTolerance(e.target.value)}
-              />
-            </div>
-          ) : null}
-          {questionType === "fill_blank" ? (
-            <AuthTextInput
-              id="cms-q-fill"
-              label={t("acceptedAnswers")}
-              value={acceptedAnswers}
-              onChange={(e) => setAcceptedAnswers(e.target.value)}
-              hint={t("acceptedAnswersHint")}
-            />
-          ) : null}
-          {questionType === "short_answer" || questionType === "long_answer" ? (
-            <AuthTextInput
-              id="cms-q-model"
-              label={t("modelAnswer")}
-              value={modelAnswer}
-              onChange={(e) => setModelAnswer(e.target.value)}
-            />
-          ) : null}
-          <AuthTextInput
-            id="cms-q-expl"
-            label={t("explanation")}
-            value={explanation}
-            onChange={(e) => setExplanation(e.target.value)}
-          />
-          <AuthTextInput
-            id="cms-q-marks"
-            label={t("marks")}
-            type="number"
-            value={marks}
-            onChange={(e) => setMarks(e.target.value)}
-          />
-        </div>
-      ) : null}
-
       <label className="block text-sm font-semibold text-ink-soft">
-        {t("ownershipDeclaration")}
+        {t("ownershipDeclaration")} *
         <textarea
+          name="ownership"
+          minLength={10}
+          maxLength={1000}
           required
           rows={3}
           className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
@@ -756,38 +584,25 @@ export function ContentForm({ type, revision: revisionProp, answerKey, initialCu
         />
       </label>
 
-      {type === "question" ? (
-        <details className="rounded-xl border border-border bg-surface-muted/40 p-3">
-          <summary className="cursor-pointer text-sm font-bold text-ink">{t("questionPreview")}</summary>
-          <div className="mt-3 space-y-2 text-sm leading-6 text-ink-soft">
-            <p className="font-semibold text-ink">{statementEn || "—"}</p>
-            {statementHi ? <p>{statementHi}</p> : null}
-            {(questionType === "single_mcq" || questionType === "multiple_mcq") && options.length > 0 ? (
-              <ul className="list-disc pl-5">
-                {options.filter((o) => o.labelEn.trim()).map((o) => (
-                  <li key={o.id}>{o.labelEn}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="lg" disabled={busy}>
           {busy ? tc("loading") : tc("saveDraft")}
         </Button>
         {dirty ? (
-          <span role="status" className="text-xs font-semibold text-warning">{t("unsavedChanges")}</span>
+          <span role="status" className="text-xs font-semibold text-warning">
+            {t("unsavedChanges")}
+          </span>
         ) : lastSavedAt ? (
-          <span role="status" className="text-xs font-semibold text-success">{t("lastSaved", { time: lastSavedAt })}</span>
+          <span role="status" className="text-xs font-semibold text-success">
+            {t("lastSaved", { time: lastSavedAt })}
+          </span>
         ) : null}
         {savedRevisionId ? (
           <Button
             type="button"
             variant="secondary"
             size="lg"
-            disabled={busy}
+            disabled={busy || dirty}
             onClick={() => void handleSubmitForReview()}
           >
             {t("submitForReview")}

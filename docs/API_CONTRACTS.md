@@ -1,5 +1,22 @@
 # API Contracts
 
+## Phase 7.3 · CMS operations
+
+The same callable handlers are available through the authenticated Next backend. The allowlist now includes manageContentDraft (114 operations). Existing permissions still apply.
+
+| Operation | Contract |
+| --- | --- |
+| manageContentDraft | revisionId and operation (withdraw, restore, revise). Returns revisionId and draft status. The source state and academic scope are checked server-side. |
+| createContentRevision | Optional subjectId and requestId (UUID). New creations bind caller and request to a deterministic ID. Identical retries return that ID. Changed payloads with a consumed ID conflict. |
+| updateContentRevision | Editable revisions only. Type and curriculum stay fixed. A change returns the record to draft and clears stale review state. |
+| listContentRevisions | Adds canAuthor, canReview and canPublish for menu presentation. Mutations reauthorize. |
+| listReviewQueue | isOwnSubmission plus actionable identifies permitted Super Admin self-review. |
+| approveRevision | revisionId, optional comment and qualityConfirmed. Both comment and true confirmation required for self-approval. |
+| getOnboardingCatalogue | Configured active classes, independent of learning content. See [board setup](ACADEMIC_ONBOARDING.md). |
+
+Unexpected internal API errors include error.reference for correlation. No backend trace should be shown. See [transition matrix](CMS_CONTENT_LIFECYCLE.md).
+
+
 **Status:** Proposed contract design for future business endpoints. Phase 2 implements exactly two
 foundational callables — `healthCheck` and `getAuthenticatedContext` — described in section 9. No
 business callable, route handler, webhook or live Firebase integration exists. These contracts guide

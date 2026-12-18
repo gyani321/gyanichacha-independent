@@ -197,7 +197,7 @@ export function RowActionsMenu({ label, items }: { label: string; items: readonl
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape"){setOpen(false);rootRef.current?.querySelector("button")?.focus();}
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKey);
@@ -225,7 +225,7 @@ export function RowActionsMenu({ label, items }: { label: string; items: readonl
         <div
           role="menu"
           aria-label={label}
-          className="absolute right-0 z-30 mt-1 min-w-44 rounded-lg border border-border bg-surface p-1 shadow-raised"
+          className="relative z-30 mt-1 min-w-44 rounded-lg border border-border bg-surface p-1 shadow-raised"
         >
           {items.map((item) => (
             <button

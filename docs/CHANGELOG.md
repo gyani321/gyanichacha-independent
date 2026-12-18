@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 7.3 · local changes
+
+Added a class configuration preview, paged academic catalogue, restore and withdrawal operations, revision-safe row actions, multi-question authoring, bilingual validation and audited Super Admin self-approval. [Verification and limitations](PHASE_07_3_REPORT.md).
+
+
 ## Phase 7.2 · 2026-12-18
 
 Applied the owner-approved academic identity to shared shells and redesigned the English and Hindi public site with locally hosted typography, a photographic hero and a labelled dashboard demonstration. See the [verification report](PHASE_07_2_REPORT.md).

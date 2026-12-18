@@ -183,7 +183,7 @@ function projectGradeConfig(id: string, d: Record<string, unknown>): Record<stri
     labelEn: d.labelEn ?? null,
     labelHi: d.labelHi ?? null,
     streamIds: Array.isArray(d.streamIds) ? d.streamIds : [],
-    status: d.status ?? null,
+    status: d.status!=="archived"&&(d.active===false||d.isActive===false)?"inactive":d.status??null,
     createdAt: isoOf(d.createdAt),
     updatedAt: isoOf(d.updatedAt),
   };
@@ -673,6 +673,9 @@ export const createGradeConfig = onCall({ enforceAppCheck: false, cors: true }, 
   await store.runTransaction(async (tx) => {
     const boardSnap = await tx.get(store.doc(`boards/${input.boardId}`));
     if (!boardSnap.exists) throw invalidArgument(`Unknown board: ${input.boardId}`);
+    if(["inactive","archived","disabled"].includes(boardSnap.get("status")) || boardSnap.get("active")===false||boardSnap.get("isActive")===false) throw failedPrecondition("Board is inactive.");
+    const matching=await tx.get(store.collection("gradeConfigs").where("boardId","==",input.boardId).where("grade","==",input.grade).limit(1));
+    if(!matching.empty)throw alreadyExists("Board class configuration");
     await assertStreamsExist(tx, input.streamIds);
     const snap = await tx.get(ref);
     if (snap.exists) throw alreadyExists(`Grade configuration ${id}`);
@@ -696,7 +699,9 @@ export const updateGradeConfig = onCall({ enforceAppCheck: false, cors: true }, 
   const caller = await requireAdmin(request, "content.write");
   const input = parseInput(gradeConfigUpdateSchema, request.data);
   const store = db();
-  const id = gradeConfigId(input.boardId, input.grade);
+  const matches=await store.collection("gradeConfigs").where("boardId","==",input.boardId).where("grade","==",input.grade).limit(2).get();
+  if(matches.size>1) throw failedPrecondition("Resolve duplicate class records before editing.");
+  const id=matches.docs[0]?.id??gradeConfigId(input.boardId,input.grade);
   const ref = store.doc(`gradeConfigs/${id}`);
   await store.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -1275,7 +1280,9 @@ export const associateStreamToClass = onCall(
           }
         }
       }
-      const configId = gradeConfigId(input.boardId, input.grade);
+      const existingConfigs=await tx.get(store.collection("gradeConfigs").where("boardId","==",input.boardId).where("grade","==",input.grade).limit(2));
+      if(existingConfigs.size>1)throw failedPrecondition("Duplicate class configurations need review.");
+      const configId = existingConfigs.docs[0]?.id??gradeConfigId(input.boardId, input.grade);
       const configRef = store.doc(`gradeConfigs/${configId}`);
       const configSnap = await tx.get(configRef);
       let configCreated = false;

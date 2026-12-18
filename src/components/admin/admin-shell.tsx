@@ -362,12 +362,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
             >
               <Icon name="menu" size={18} />
             </button>
-            <nav aria-label="breadcrumb" className="min-w-0 flex-1">
+            <nav aria-label="breadcrumb" className="min-w-0 flex-1 overflow-hidden">
               <ol className="flex items-center gap-1.5 text-sm">
-                <li className="shrink-0 font-medium text-muted">{t("title")}</li>
+                <li className="hidden shrink-0 font-medium text-muted md:block">{t("title")}</li>
                 {currentNavItem && currentNavItem.href !== "/admin" ? (
                   <>
-                    <li aria-hidden="true" className="text-muted">/</li>
+                    <li aria-hidden="true" className="hidden text-muted md:block">/</li>
                     <li aria-current="page" className="truncate font-semibold text-ink">
                       {t(`nav.${currentNavItem.key}` as never)}
                     </li>

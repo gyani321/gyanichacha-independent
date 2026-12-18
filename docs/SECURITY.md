@@ -1,5 +1,12 @@
 # Security and Child Privacy
 
+## Phase 7.3 · review authorization
+
+[CMS lifecycle](CMS_CONTENT_LIFECYCLE.md) supersedes earlier blanket prohibitions for Super Admin alone. Backend account access, verified email, active user and stored Super Admin role are checked on each call. Submission, review, approval and publishing are distinct operations. Self-approval needs qualityConfirmed equal to true and a nonblank reason. The audit includes selfReviewOverride, actorUid, revisionId, reason and createdAt from the server. Existing authors are recognized by contributorUid. Subsequent editors are tracked privately as well. Other reviewers cannot approve their own revisions. Author scope is checked again on edits, restoration, withdrawal and submission. Approval never grants publish permission.
+
+Revision writes compare Firestore versions inside transactions. Historical question keys are copied only by the service. Untrusted inputs cannot set workflow status or reviewer identity. Unexpected API failures return an opaque reference. Never attach a key, request body, token or private learner details to a support ticket.
+
+
 **Phase 6.1 note (2026-12-16, B1 closed):** the hosted Spark project runs
 intentional deny-all Firestore rules (`firestore.hosted.rules`, owner-verified
 in Console). Compatibility was proven, not assumed: no hosted workflow uses

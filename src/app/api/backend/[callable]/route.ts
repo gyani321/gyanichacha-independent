@@ -42,8 +42,10 @@ import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 const limiter = new FixedWindowRateLimiter();
 
 function errorResponse(status: string, message: string): NextResponse {
+  const reference=status==="internal"?crypto.randomUUID():undefined;
+  if(reference)console.error("[backend] internal failure",{reference});
   return NextResponse.json(
-    { error: { status, message } },
+    { error: { status, message, reference } },
     {
       status: httpStatusForCallableStatus(status),
       headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" },

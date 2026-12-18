@@ -181,7 +181,8 @@ function toHandlerError(error: unknown): BackendHandlerError {
     const message =
       error instanceof Error && error.message ? error.message : "Backend operation failed.";
     // HttpsError codes are bare statuses ("permission-denied", ...).
-    return new BackendHandlerError(code.replace(/^functions\//, ""), message);
+    if(error instanceof Error && "httpErrorCode" in error && !["unknown","internal","data-loss"].includes(code))return new BackendHandlerError(code.replace(/^functions\//, ""), message);
+    return new BackendHandlerError(["14","4"].includes(code)?"unavailable":"internal","Backend operation failed.");
   }
   console.error("[backend] Unhandled handler error", error instanceof Error ? error.name : "unknown");
   return new BackendHandlerError("internal", "Backend operation failed.");

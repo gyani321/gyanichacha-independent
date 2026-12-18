@@ -831,6 +831,7 @@ export function CurriculumExplorer({
           <h2 className="font-display text-xl font-extrabold text-ink">{t("title")}</h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">{t("intro")}</p>
         </div>
+        <Link href="/admin/classes" className={buttonStyles({variant:"secondary",size:"sm"})}>{ta("nav.classesPage")}</Link>
         <Link href="/admin/boards" className={buttonStyles({ variant: "secondary", size: "sm" })}>
           {ta("nav.boardsPage")}
         </Link>

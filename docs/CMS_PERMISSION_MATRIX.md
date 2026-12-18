@@ -20,4 +20,4 @@ Navigation filtering mirrors this matrix for UX only.
 
 Notes: `content.publish` permission exists only on super-admin (all-permissions role).
 Suspended accounts (`accountStatus != active`, incl. suspended contributors) fail every
-callable check regardless of token age. Self-review denial applies to all roles incl. super-admin.
+callable check regardless of token age. Only a verified active Super Admin can self-review under the [audited exception](CMS_CONTENT_LIFECYCLE.md).

@@ -1,5 +1,12 @@
 # Phase 7 Tracker — Assessments, Gamification & Rewards
 
+## Phase 7.3 · CMS and configuration
+
+Implemented locally. [Report](PHASE_07_3_REPORT.md) · [verification](PHASE_07_3_TEST_MATRIX.md) · [owner setup](ACADEMIC_ONBOARDING.md). Cloud changes and release remain pending owner action.
+
+
+## Earlier Phase 7 baseline
+
 **Severity/scope:** consolidated implementation, presentation + new backend callables on existing architecture. No Blaze, no schema destruction, no self-review policy change.
 
 | Checkpoint | Scope | Status |

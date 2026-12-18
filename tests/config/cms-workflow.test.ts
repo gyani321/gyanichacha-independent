@@ -24,7 +24,11 @@ describe("content workflow transitions", () => {
     expect(canTransition("draft", "published")).toBe(false);
     expect(canTransition("submitted", "approved")).toBe(false);
     expect(canTransition("approved", "submitted")).toBe(false);
-    expect(canTransition("archived", "draft")).toBe(false);
+    expect(canTransition("archived", "published")).toBe(false);
+    expect(canTransition("archived","draft")).toBe(true);
+    expect(canTransition("changes_requested","submitted")).toBe(true);
+    expect(canTransition("submitted","draft")).toBe(true);
+    expect(canTransition("under_review","draft")).toBe(true);
     expect(canTransition("changes_requested", "approved")).toBe(false);
   });
 

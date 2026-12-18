@@ -469,7 +469,7 @@ describe("content revisions, assets, questions", () => {
 });
 
 describe("review, publishing, suspension, import", () => {
-  test("submit → review → approve → publish → unpublish; editor cannot publish; self-review denied", async () => {
+  test("submit → review → approve → publish → unpublish; editor cannot publish; self-approval requires confirmation", async () => {
     const submitted = await call(applicant, "submitContentForReview", {
       revisionId: contributorVideoRevisionId,
     });
@@ -491,7 +491,6 @@ describe("review, publishing, suspension, import", () => {
     });
     expect(errorStatus(editorPublish)).toMatch(/PERMISSION_DENIED/);
 
-    // Self-review: super-admin authored revision cannot be approved by super-admin.
     const own = await call(superAdmin, "createContentRevision", {
       type: "note",
       curriculumId: CURRICULUM_ID,
@@ -504,20 +503,16 @@ describe("review, publishing, suspension, import", () => {
     const ownId = String(resultData(own).revisionId);
     await call(superAdmin, "submitContentForReview", { revisionId: ownId });
     const selfReview = await call(superAdmin, "startReview", { revisionId: ownId });
-    expect(errorStatus(selfReview)).toMatch(/PERMISSION_DENIED/);
-
-    // Phase 6.1: own submissions stay VISIBLE in the queue for monitoring,
-    // flagged non-actionable; self-approve stays denied; another reviewer
-    // sees the same item as actionable.
+    expect(selfReview.status).toBe(200);
     const queueSuper = await call(superAdmin, "listReviewQueue", { limit: 50 });
     expect(queueSuper.status).toBe(200);
     const superItems = (resultData(queueSuper).items ?? []) as Record<string, unknown>[];
     const ownRow = superItems.find((i) => i.id === ownId);
     expect(ownRow).toBeTruthy();
     expect(ownRow?.isOwnSubmission).toBe(true);
-    expect(ownRow?.actionable).toBe(false);
+    expect(ownRow?.actionable).toBe(true);
     const selfApprove = await call(superAdmin, "approveRevision", { revisionId: ownId });
-    expect(errorStatus(selfApprove)).toMatch(/PERMISSION_DENIED/);
+    expect(errorStatus(selfApprove)).toMatch(/FAILED_PRECONDITION/);
     const queueReviewer = await call(reviewerUser, "listReviewQueue", { limit: 50 });
     expect(queueReviewer.status).toBe(200);
     const reviewerItems = (resultData(queueReviewer).items ?? []) as Record<string, unknown>[];

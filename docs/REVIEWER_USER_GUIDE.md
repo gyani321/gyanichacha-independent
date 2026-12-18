@@ -17,6 +17,8 @@ Daily loop:
    age-appropriateness, media/file verification status, copyright/licensing declaration,
    question/answer correctness.
 
-Hard rules enforced by the server: you can never review your own submission (any role), never
+[Super Admin exception](CMS_CONTENT_LIFECYCLE.md) requires explicit quality confirmation and a reason for self-approval.
+
+Hard rules enforced by the server: ordinary reviewers cannot review their own submission, never
 decide unassigned items (except super-admin override), and never publish. Contributors are
 notified of every decision in-app.

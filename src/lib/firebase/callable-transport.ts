@@ -21,7 +21,7 @@ import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 export class BackendCallableError extends Error {
   readonly code: string;
   readonly status: string;
-  constructor(status: string, message: string) {
+  constructor(status: string, message: string, readonly reference?:string) {
     super(message);
     this.name = "BackendCallableError";
     this.status = status;
@@ -30,7 +30,7 @@ export class BackendCallableError extends Error {
 }
 
 interface BackendErrorBody {
-  readonly error?: { readonly status?: string; readonly message?: string };
+  readonly error?: { readonly status?: string; readonly reference?:string; readonly message?: string };
 }
 
 /** Pure mapper for Next-API error bodies (unit-tested). */
@@ -51,7 +51,7 @@ export function backendErrorFromBody(body: unknown, httpStatus: number): Backend
     typeof parsed.error?.message === "string" && parsed.error.message
       ? parsed.error.message
       : "Backend request failed.";
-  return new BackendCallableError(status, message);
+  return new BackendCallableError(status, message,parsed.error?.reference);
 }
 
 async function refreshIdToken(): Promise<string | null> {

@@ -85,8 +85,7 @@ export function validateDraftAgainstCatalogue(
   if (draft.boardId !== undefined && draft.grade !== undefined) {
     const configured = catalogueStreamsFor(catalogue, draft.boardId, draft.grade);
     if (configured === null) {
-      // Only enforce grade association when this board has catalogue rows.
-      if (catalogue.gradeConfigs.some((g) => g.boardId === draft.boardId)) {
+      if (!catalogueIsEmpty(catalogue)) {
         errors.push("grade is not available for the selected board");
       }
     } else if (
@@ -135,7 +134,7 @@ export function validateCompleteProfileCatalogue(
   if (draft.boardId !== undefined && draft.grade !== undefined) {
     const configured = catalogueStreamsFor(catalogue, draft.boardId, draft.grade);
     if (configured === null) {
-      if (catalogue.gradeConfigs.some((g) => g.boardId === draft.boardId)) {
+      if (!catalogueIsEmpty(catalogue)) {
         withoutLegacyStreamRule.push("grade is not available for the selected board");
       }
     } else if (configured.length > 0) {

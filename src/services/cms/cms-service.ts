@@ -241,7 +241,10 @@ export interface ContentRevision {
   readonly chapterId?: string | null;
   readonly topicId?: string | null;
   readonly contributorUid: string;
-  /** Queue visibility flags (Phase 6.1): own submissions are monitored read-only. */
+  readonly canAuthor?:boolean;
+readonly canReview?:boolean;
+readonly canPublish?:boolean;
+readonly selfReviewOverride?:boolean;
   readonly isOwnSubmission?: boolean;
   readonly actionable?: boolean;
   readonly language?: string;
@@ -327,9 +330,14 @@ export async function startReview(revisionId: string) {
   return call<{ revisionId: string }, { status: string }>("startReview", { revisionId });
 }
 
-export async function approveRevision(revisionId: string, comment?: string) {
-  return call<{ revisionId: string; comment?: string }, { status: string }>("approveRevision", {
-    revisionId,
+export async function manageContentDraft(revisionId:string,operation:"withdraw"|"revise"|"restore"){
+ const args={revisionId,operation};
+ return call<typeof args,{revisionId:string}>("manageContentDraft",args);
+}
+
+export async function approveRevision(revisionId: string, comment?: string, qualityConfirmed=false) {
+  return call<{ revisionId: string; comment?: string;qualityConfirmed:boolean }, { status: string }>("approveRevision", {
+    revisionId,qualityConfirmed,
     ...(comment ? { comment } : {}),
   });
 }

@@ -1,5 +1,10 @@
 # Known Issues and Limitations
 
+## Phase 7.3 · staging follow-up
+
+Live CBSE configuration has not been inspected or modified. Confirm missing versus inactive rows in [class setup](ACADEMIC_ONBOARDING.md). The original hosted generic save failure was not reproduced on clean local data. Firestore emulator tests do not verify production index availability. A successful local retry cannot establish the cause of a past hosted failure. See [report](PHASE_07_3_REPORT.md). Batch order is local authoring order. Use a question set to persist order. Save before navigating away.
+
+
 ## Phase 7.2 · 2026-12-18
 
 The supplied concept artwork has no separate redistribution licence or trademark clearance on file. No dedicated public terms, privacy or help-centre routes exist. Access remains limited to authorized staging participants. See the [verification report](PHASE_07_2_REPORT.md).

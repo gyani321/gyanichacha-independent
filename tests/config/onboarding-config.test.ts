@@ -123,6 +123,14 @@ describe("Phase 5J.5 catalogue validation", () => {
     contentLanguages: ["en"],
   };
 
+  test.each(Array.from({length:12},(_,i)=>i+1))("accepts configured class %i without lessons",grade=>{
+    const config={...catalogue,gradeConfigs:[{boardId:base.boardId,grade,streamIds:grade>=11?["science"]:[]}]};
+    const draft={...base,grade};
+    expect(validateCompleteProfileCatalogue(draft,config).valid).toBe(grade<11);
+    expect(validateCompleteProfileCatalogue({...draft,streamId:"science"},config).valid).toBe(grade>=11);
+    expect(validateCompleteProfileCatalogue(draft,{...config,gradeConfigs:[]}).valid).toBe(false);
+  });
+
   test("catalogue helpers resolve configured streams", () => {
     expect(catalogueIsEmpty({ boards: [], gradeConfigs: [], streams: [] })).toBe(true);
     expect(catalogueIsEmpty(catalogue)).toBe(false);

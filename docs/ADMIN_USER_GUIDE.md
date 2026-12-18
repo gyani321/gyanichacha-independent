@@ -69,7 +69,7 @@ question row, **Add to set** appends it to an existing draft set.
 One pipeline: **Review queue → Drafts / Changes requested → Approved →
 Published**. Open a preview to read the exact revision (including history
 and, for reviewers, the answer key). Actions offered depend on your role
-and the item's state; you can never review your own work. The Approved tab
+and the item's state; only a verified active Super Admin can [review their own work](CMS_CONTENT_LIFECYCLE.md). The Approved tab
 shows a short preflight (parent curriculum status, missing files) before
 you publish. Unpublishing requires a reason.
 

@@ -109,6 +109,7 @@ export {
 } from "./modules/cms/contributors";
 export { createUploadIntent, finalizeAsset, getAsset } from "./modules/cms/assets";
 export {
+  manageContentDraft,
   archiveContentRevision,
   createContentRevision,
   getContentRevision,

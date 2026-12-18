@@ -1,5 +1,10 @@
 # Architecture Decision Log
 
+## Phase 7.3 Â· owner-approved self-review and revision recovery
+
+Only verified active Super Admin accounts may use the audited self-review exception. Preserve separate review and publication. Recover historical revisions by copying them into numbered drafts. Withdraw pending work in place with a cleared assignment. Reuse the same key store and services for up to 20 serial questions. Manage classes through Firestore records and an owner-reviewed gap preview. [Lifecycle](CMS_CONTENT_LIFECYCLE.md).
+
+
 Format: lightweight ADRs. Status values: **Accepted**, **Proposed** (needs owner approval),
 **Superseded**. Dates use ISO format.
 
@@ -692,7 +697,7 @@ keep identical server authorization (contributors gain nothing). CSV (not XLSX) 
 import reuses the idempotent import job with strengthened dry-run validation. Legacy pages
 can be retired/redirected in a later approved cleanup.
 
-## ADR-040 — Simplified auth: one adult declaration, automatic provisioning, catalogue onboarding (Phase 5J.5)
+## ADR-040 ï¿½ Simplified auth: one adult declaration, automatic provisioning, catalogue onboarding (Phase 5J.5)
 
 **Date:** 2026-12-15
 **Status:** Accepted (owner-directed)
@@ -716,10 +721,10 @@ helpers, and the synthetic fixture stay intact for existing accounts.
 
 **Consequences:** No schema migration or rules change; new `users` fields are additive.
 Established accounts are untouched. Adult confirmation remains a declaration (not age
-proof) — Console/provider controls stay a launch requirement. Catalogue reads are bounded
+proof) ï¿½ Console/provider controls stay a launch requirement. Catalogue reads are bounded
 scans until indexed queries ship at deploy time.
 
-## ADR-041 — Student learning serves published revisions through one authorized backend module (Phase 6)
+## ADR-041 ï¿½ Student learning serves published revisions through one authorized backend module (Phase 6)
 
 **Date:** 2026-12-15
 **Status:** Accepted (owner-directed)

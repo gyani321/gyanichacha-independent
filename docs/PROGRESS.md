@@ -1,5 +1,10 @@
 # Project Progress
 
+## Phase 7.3 · local implementation
+
+The CMS supports scoped draft recovery, review withdrawal, self-review for verified active Super Admin accounts, serial question creation and a class gap preview. See [report](PHASE_07_3_REPORT.md) and [test matrix](PHASE_07_3_TEST_MATRIX.md). Hosted records remain unchanged.
+
+
 ## Phase 7.2 · 2026-12-18
 
 Applied the owner-approved academic identity to shared shells and redesigned the English and Hindi public site with locally hosted typography, a photographic hero and a labelled dashboard demonstration. See the [verification report](PHASE_07_2_REPORT.md).

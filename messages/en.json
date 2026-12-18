@@ -857,7 +857,8 @@
         "reviewPublish": "Review & Publish",
         "usersAccess": "Users & Access",
         "importExport": "Import & Export",
-        "boardsPage": "Educational Boards"
+        "boardsPage": "Educational Boards",
+        "classesPage": "Manage classes"
       },
       "navGroups": {
         "overview": "Overview",
@@ -1059,7 +1060,7 @@
       },
       "classes": {
         "title": "Classes & streams",
-        "intro": "Per-board grade configurations and their allowed streams. Themes still resolve from the saved grade — this does not change onboarding validation.",
+        "intro": "Active classes and streams determine the choices students see during onboarding. Lessons can be published later.",
         "boardFilter": "Board code filter",
         "boardId": "Board code",
         "grade": "Class (1–12)",
@@ -1072,7 +1073,14 @@
         "duplicate": "This board/class configuration already exists.",
         "archived": "Configuration archived.",
         "restored": "Configuration restored.",
-        "empty": "No grade configurations yet. Create one to link streams to a board and class."
+        "empty": "No grade configurations yet. Create one to link streams to a board and class.",
+        "dryRun": "Configuration preview · {board}",
+        "missing": "Missing classes · {grades}",
+        "inactive": "Inactive classes · {grades}",
+        "setup": "No changes made. Check which classes this board offers. Add only missing classes and check senior streams before saving.",
+        "confirmClass": "Save {board} class {grade} with streams {streams}?",
+        "row": "Class {grade}",
+        "details": "Order {order} · Streams {streams}"
       },
       "curricula": {
         "title": "Curriculum relationships",
@@ -1352,7 +1360,7 @@
       "loadError": "Your lessons could not be loaded. Please try again.",
       "retry": "Retry",
       "emptyTitle": "No subjects are available yet",
-      "emptyBody": "Subjects for your board and class will appear here once they are configured.",
+      "emptyBody": "Your class is set up. Learning materials will appear here when they are published for your selection.",
       "noContent": "Lessons not available yet for this subject.",
       "chaptersCount": "{count} chapters",
       "resourcesCount": "{count} lessons & resources",
@@ -1562,7 +1570,10 @@
         "uploadFailed": "Upload failed. Please retry.",
         "uploadRejected": "File was rejected by verification. Check type and size, then retry.",
         "uploadSparkNote": "File upload needs Cloud Storage (Blaze) and is off in Spark mode. You can still write lessons or link an external video.",
-        "loading": "Loading…"
+        "loading": "Loading…",
+        "subject": "Subject",
+        "fromChapter": "Use chapter or sole subject",
+        "classLabel": "Class {grade}"
       },
       "form": {
         "titleEn": "Title (English)",
@@ -1575,7 +1586,7 @@
         "diffIntermediate": "Intermediate",
         "diffAdvanced": "Advanced",
         "ownershipDeclaration": "Ownership / license declaration",
-        "ownershipHint": "e.g. Original work created by me for GyaniChacha; I have rights to share it.",
+        "ownershipHint": "Describe your authorship or licence in at least 10 characters.",
         "videoSource": "Video source",
         "videoExternal": "External (YouTube)",
         "videoUpload": "Direct upload (MP4/WebM, max 25 MiB)",
@@ -1630,7 +1641,8 @@
         "headingLevel": "Heading level",
         "duplicateQuestion": "Duplicate draft",
         "addToSet": "Add to question set",
-        "questionPreview": "Question preview"
+        "questionPreview": "Question preview",
+        "setRequired": "Select a curriculum and at least one approved question. Enter a title and ownership declaration of at least 10 characters."
       },
       "library": {
         "empty": "No content found for the current filters.",
@@ -1663,7 +1675,17 @@
         "colRevision": "Revision",
         "colUpdated": "Updated",
         "colActions": "Actions",
-        "rowActions": "Content actions"
+        "rowActions": "Content actions",
+        "restore": "Restore as draft",
+        "withdraw": "Withdraw and edit",
+        "revise": "Create draft revision",
+        "review": "Open review queue",
+        "publish": "Publish",
+        "published": "Published.",
+        "unpublish": "Unpublish",
+        "reason": "Why are you unpublishing this revision?",
+        "unpublished": "Unpublished.",
+        "resubmit": "Resubmit"
       },
       "studio": {
         "title": "Content Studio",
@@ -1684,11 +1706,12 @@
           "note": "Notes (file)",
           "resource": "Resource",
           "question": "Question"
-        }
+        },
+        "sets": "Build a set after approval"
       },
       "questionBank": {
         "title": "Question Bank",
-        "intro": "Practice questions and question sets in one place. Answers stay private — only authorized reviewers see answer keys.",
+        "intro": "Create individual questions or a batch. After approval, combine questions into sets.",
         "tabQuestions": "Questions",
         "tabSets": "Question sets",
         "addToSetTitle": "Add question to a set",
@@ -1712,9 +1735,9 @@
         "emptyApproved": "No approved content waiting to be published.",
         "emptyPublished": "Nothing published yet.",
         "preview": "Preview",
-        "ownWorkNote": "This is your own work — another reviewer must review it (self-review is blocked).",
+        "ownWorkNote": "Your role requires another reviewer for your own work.",
         "queueActionable": "Ready for your review",
-        "queueOwn": "Submitted by you — awaiting another reviewer",
+        "queueOwn": "Your submissions awaiting another reviewer",
         "colTitle": "Title",
         "colType": "Type",
         "colStatus": "Status",
@@ -1731,7 +1754,11 @@
         "preflightCurriculumUnpublished": "Parents won't see this until the curriculum itself is published.",
         "preflightMissingAsset": "A required file is missing — publishing was blocked by the server check.",
         "preflightApproved": "Reviewed and approved ✓",
-        "history": "Revision history"
+        "history": "Revision history",
+        "override": "Super Admin self-review",
+        "quality": "I have checked the accuracy, quality and rights for this revision.",
+        "reason": "Reason for self-approval (required)",
+        "keyStored": "An answer key is stored separately."
       },
       "chapters": {
         "createTitle": "Create chapter",
@@ -1883,6 +1910,59 @@
         "addScope": "Add scope",
         "scopeRequired": "Add at least one scope before approving.",
         "removeScope": "Remove scope"
+      },
+      "feedback": {
+        "invalid": "Check the required fields, answer format and academic selections.",
+        "state": "Check the latest revision status, approved references and academic links before retrying.",
+        "duplicate": "A matching record already exists. Check existing drafts and question text.",
+        "denied": "Your role or assigned academic scope does not allow this action.",
+        "login": "Sign in again to continue.",
+        "missing": "The revision or academic selection could not be found.",
+        "limit": "Too many requests. Please wait before retrying.",
+        "network": "Connection interrupted. Check your connection and retry.",
+        "server": "The server could not complete this request. Check the saved status before retrying.",
+        "openDraft": "A revision is already open. Check Drafts and the review queue.",
+        "context": "Select a subject and chapter that belong to this curriculum.",
+        "set": "Choose approved or published question revisions only.",
+        "stale": "Someone changed this revision. Reload its latest status before editing."
+      },
+      "builder": {
+        "title": "Question builder",
+        "add": "Add question",
+        "submit": "Submit selected for review",
+        "confirm": "Save and submit {count} selected questions for review?",
+        "selected": "Select for review",
+        "total": "Questions · {count}   /   Total marks · {marks}",
+        "remove": "Discard this unsaved work?",
+        "up": "Move up",
+        "down": "Move down",
+        "override": "Change academic details for this question",
+        "options": "Enter distinct, non-empty options.",
+        "correct": "Select a correct answer.",
+        "statement": "Enter at least 3 characters in English.",
+        "answers": "Enter 1–20 answers, up to 500 characters each.",
+        "model": "Enter a model answer of at least 10 characters.",
+        "single_mcq": "Single MCQ",
+        "multiple_mcq": "Multiple MCQ",
+        "true_false": "True / false",
+        "numerical": "Numerical",
+        "fill_blank": "Fill in the blank",
+        "short_answer": "Short answer",
+        "long_answer": "Long answer",
+        "yes": "True",
+        "no": "False",
+        "itemMarks": "Marks · {marks}"
+      },
+      "status": {
+        "draft": "Draft",
+        "submitted": "Submitted",
+        "under_review": "Under review",
+        "changes_requested": "Changes requested",
+        "approved": "Approved",
+        "published": "Published",
+        "unpublished": "Unpublished",
+        "archived": "Archived",
+        "rejected": "Rejected"
       }
     }
   }

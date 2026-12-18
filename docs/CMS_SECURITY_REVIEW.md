@@ -14,7 +14,7 @@
   declared MIME alone never suffices.
 - **Versioning integrity:** submitted/approved/published revisions immutable (tested);
   publish re-verifies approved state inside the transaction (stale-approval safe);
-  self-review denied for all roles (tested incl. super-admin).
+  self-review denied except for the audited [Super Admin workflow](CMS_CONTENT_LIFECYCLE.md).
 - **Answer keys:** separate `questionKeys` docs, deny-all rules, returned only to
   owner/editor/super/reviewer preview paths.
 - **Import:** dry-run zero writes, idempotent replay, duplicate skip (no silent overwrite),

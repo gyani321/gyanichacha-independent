@@ -73,7 +73,7 @@ npm run test
 - Reward redemption: insufficient balance, per-user limit, stock, idempotent replay.
 - Subscription state mapping from provider events.
 - Input schemas: grade, board, language, locale, file metadata, search pagination.
-- Content lifecycle: only approved content can publish; self-approval blocked.
+- Content lifecycle: only approved content can publish; self-approval requires the verified active Super Admin exception, quality confirmation and reason.
 - Mistake notebook grouping and revision recommendation rules.
 - AI moderation routing and rate-limit decisions (with mocked provider).
 

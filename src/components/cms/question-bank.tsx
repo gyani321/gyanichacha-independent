@@ -12,6 +12,7 @@ import {
   updateContentRevision,
   type ContentRevision,
 } from "@/services/cms/cms-service";
+import { useCmsError } from "./use-cms-error";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,7 +24,9 @@ import { cn } from "@/lib/utils";
  */
 export function QuestionBank({ initialTab }: { initialTab?: string }) {
   const t = useTranslations("auth.cms.questionBank");
-  const [tab, setTab] = useState<"questions" | "sets">(initialTab === "sets" ? "sets" : "questions");
+  const [tab, setTab] = useState<"questions" | "sets">(
+    initialTab === "sets" ? "sets" : "questions",
+  );
   const [addTarget, setAddTarget] = useState<ContentRevision | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -68,9 +71,9 @@ export function QuestionBank({ initialTab }: { initialTab?: string }) {
       ) : null}
 
       {tab === "questions" ? (
-        <ContentManager type="question" onAddToQuestionSet={setAddTarget} />
+        <ContentManager key="questions" type="question" onAddToQuestionSet={setAddTarget} />
       ) : (
-        <ContentManager type="question_set" />
+        <ContentManager key="sets" type="question_set" />
       )}
     </div>
   );
@@ -99,7 +102,15 @@ function AddToSetPanel({
           listContentRevisions({ type: "question_set", status: "draft", limit: 50 }),
           listContentRevisions({ type: "question_set", status: "changes_requested", limit: 50 }),
         ]);
-        if (!cancelled) setSets([...drafts.items, ...changes.items]);
+        if (!cancelled)
+          setSets(
+            [...drafts.items, ...changes.items].filter(
+              (s) =>
+                s.canAuthor &&
+                s.curriculumId === question.curriculumId &&
+                (!question.subjectId || !s.subjectId || s.subjectId === question.subjectId),
+            ),
+          );
       } catch {
         if (!cancelled) setError(tc("loadError"));
       }
@@ -107,15 +118,16 @@ function AddToSetPanel({
     return () => {
       cancelled = true;
     };
-  }, [tc]);
+  }, [tc, question.curriculumId, question.subjectId]);
 
+  const errorText = useCmsError();
   async function addTo(set: ContentRevision) {
     setBusyId(set.id);
     setError(null);
     try {
       const full = await getContentRevision(set.id);
       const existing = Array.isArray(full.revision.questionItems)
-        ? (full.revision.questionItems as { questionRevisionId?: unknown }[])
+        ? (full.revision.questionItems as { questionRevisionId?: unknown; marks?: number }[])
         : [];
       const items = existing
         .map((it) => it.questionRevisionId)
@@ -133,24 +145,34 @@ function AddToSetPanel({
         titleEn: full.revision.titleEn,
         language: typeof full.revision.language === "string" ? full.revision.language : "en",
         ownershipDeclaration: String(full.revision.ownershipDeclaration ?? ""),
-        questionItems: [...items, question.id].map((questionRevisionId) => ({ questionRevisionId })),
+        questionItems: [
+          ...existing.map(({ questionRevisionId, marks }) => ({
+            questionRevisionId,
+            ...(typeof marks === "number" ? { marksOverride: marks } : {}),
+          })),
+          { questionRevisionId: question.id },
+        ],
       });
       onAdded(full.revision.titleEn ?? set.id);
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "";
-      setError(message && message.length < 240 && !message.startsWith("FirebaseError") ? message : tc("loadError"));
+      setError(errorText(caught));
     } finally {
       setBusyId(null);
     }
   }
 
   return (
-    <section aria-label={t("addToSetTitle")} className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4">
+    <section
+      aria-label={t("addToSetTitle")}
+      className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-base font-extrabold text-ink">
           {t("addToSetTitle")}: {question.titleEn}
         </h3>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>{tc("cancel")}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          {tc("cancel")}
+        </Button>
       </div>
       <AuthErrorAlert message={error} />
       {sets.length === 0 ? (
@@ -159,7 +181,13 @@ function AddToSetPanel({
         <ul className="flex flex-wrap gap-2">
           {sets.map((set) => (
             <li key={set.id}>
-              <Button type="button" variant="secondary" size="sm" disabled={busyId === set.id} onClick={() => void addTo(set)}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!!busyId}
+                onClick={() => void addTo(set)}
+              >
                 + {set.titleEn} ({set.status})
               </Button>
             </li>

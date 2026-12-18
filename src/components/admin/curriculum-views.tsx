@@ -1,4 +1,5 @@
 "use client";
+import { GRADE_DEFINITIONS } from "@/config/grades";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -964,6 +965,7 @@ export function ClassesManager() {
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
+    if(!window.confirm(t("confirmClass",{board:form.boardId,grade:form.grade,streams:form.streamIds.join(", ")||"—"})))return;
     setBusyId("create");
     setError(null);
     try {
@@ -1026,11 +1028,17 @@ export function ClassesManager() {
         <input
           type="search"
           value={boardFilter}
-          onChange={(e) => setBoardFilter(e.target.value.trim().toLowerCase())}
+          onChange={(e) => {const next=e.target.value.trim().toLowerCase(); if(next!==boardFilter){setLoading(true);setBoardFilter(next);}}}
           className={cn(selectClass, "ml-1 font-normal")}
           placeholder="cbse"
         />
       </label>
+      {boardFilter && !loading && !error && <aside className="rounded-lg border border-border bg-brand-soft p-4">
+       <strong>{t("dryRun",{board:boardFilter})}</strong>
+       <p>{t("missing",{grades:GRADE_DEFINITIONS.filter(g=>!configs.some(c=>c.grade===g.id)).map(g=>g.id).join(", ")||"—"})}</p>
+       <p>{t("inactive",{grades:configs.filter(c=>["inactive","archived","disabled"].includes(c.status??"")).map(c=>c.grade).join(", ")||"—"})}</p>
+       <p className="text-sm">{t("setup")}</p>
+      </aside>}
       {loading ? (
         <div aria-busy="true" className="h-36 animate-pulse rounded-2xl bg-surface-muted" />
       ) : configs.length === 0 ? (
@@ -1041,10 +1049,10 @@ export function ClassesManager() {
             <li key={config.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold text-ink">
-                  {(config.boardId ?? "").toUpperCase()} · Class {config.grade ?? "—"}
+                  {(config.boardId ?? "").toUpperCase()} · {t("row",{grade:config.grade??"—"})}
                 </span>
                 <span className="block text-xs tabular-nums text-muted">
-                  order {config.displayOrder ?? "—"} · streams: {config.streamIds.join(", ") || "—"}
+                  {t("details",{order:config.displayOrder??"—",streams:config.streamIds.join(", ")||"—"})}
                 </span>
               </span>
               <Badge variant="neutral">{config.status ?? "—"}</Badge>
@@ -1055,6 +1063,7 @@ export function ClassesManager() {
                   size="sm"
                   onClick={() => {
                     setEditingId(config.id);
+                    requestAnimationFrame(()=>document.getElementById("gc-board")?.scrollIntoView({block:"center"}));
                     setForm({
                       boardId: config.boardId ?? "",
                       grade: String(config.grade ?? 6),
@@ -1097,14 +1106,14 @@ export function ClassesManager() {
           <h3 className="font-display text-base font-extrabold text-ink">{t("addTitle")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <AuthTextInput
-              id="gc-board"
+              id="gc-board" disabled={!!editingId}
               label={t("boardId")}
               required
               value={form.boardId}
               onChange={(e) => setForm({ ...form, boardId: e.target.value })}
             />
             <AuthTextInput
-              id="gc-grade"
+              id="gc-grade" min={1} max={12} disabled={!!editingId}
               label={t("grade")}
               type="number"
               required
