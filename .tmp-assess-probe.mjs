@@ -7,7 +7,7 @@ if (!getApps().length) initializeApp({ projectId: "demo-gyanichacha" });
 const adminAuth = getAuth();
 const db = getFirestore();
 const AUTH = "http://127.0.0.1:9099";
-const FN = "http://127.0.0.1:5001/demo-gyanichacha/asia-south1";
+const FN = process.env.TEST_NEXT_BACKEND === "true" ? "http://127.0.0.1:3001/api/backend" : "http://127.0.0.1:5001/demo-gyanichacha/asia-south1";
 const stamp = Date.now();
 const password = "correct-horse-9";
 const CURRICULUM_ID = `assess-curr-${stamp}`;
@@ -37,7 +37,7 @@ async function call(email, name, data) {
   const body = await r.json().catch(() => ({}));
   return { status: r.status, body };
 }
-const errOf = (r) => r.body?.error?.status ?? `http-${r.status}`;
+const errOf = (r) => r.body?.error?.status?.toUpperCase().replaceAll("-", "_") ?? `http-${r.status}`;
 const resOf = (r) => r.body?.result ?? {};
 async function seedUser(email, role, kind, name) {
   const user = await makeVerified(email);
@@ -54,8 +54,8 @@ const superEmail = `assess.super.${stamp}@example.test`;
 const studentEmail = `assess.student.${stamp}@example.test`;
 const student2Email = `assess.student2.${stamp}@example.test`;
 const sup = await seedUser(superEmail, "super-admin", "super-admin", "Assess Super");
-const stu = await seedUser(studentEmail, "student", "adult-learner", "Assess Learner");
-const stu2 = await seedUser(student2Email, "student", "adult-learner", "Other Learner");
+const stu = await makeVerified(studentEmail);
+const stu2 = await makeVerified(student2Email);
 void sup; void stu2;
 
 await db.doc(`curricula/${CURRICULUM_ID}`).set({
@@ -78,13 +78,13 @@ async function seedQuestion(slug, questionType, statementEn, options, keyData, s
     suggestedMarks, titleEn: statementEn, language: "en", curriculumId: CURRICULUM_ID,
     subjectId: "mathematics", chapterId: null, topicId: null, status: "published",
     ownershipDeclaration: "Seeded assessment fixture question written by the test team.",
-    contributorUid: sup.uid, revisionNumber: 1, createdAt: now, updatedAt: now, schemaVersion: 1,
+    contributorUid: `fixture-author-${stamp}`, revisionNumber: 1, createdAt: now, updatedAt: now, schemaVersion: 1,
   });
   await db.doc(`questionKeys/${revisionId}`).set({ revisionId, ...keyData, createdAt: now });
   await db.doc(`publishedContent/${contentId}`).set({
     contentId, revisionId, type: "question", curriculumId: CURRICULUM_ID, subjectId: "mathematics",
     chapterId: null, topicId: null, boardId: "cbse", grade: 6, titleEn: statementEn, titleHi: null,
-    language: "en", contributorUid: sup.uid, publishedBy: sup.uid, publishedAt: now, updatedAt: now, schemaVersion: 1,
+    language: "en", contributorUid: `fixture-author-${stamp}`, publishedBy: sup.uid, publishedAt: now, updatedAt: now, schemaVersion: 1,
   });
   return { contentId, revisionId };
 }
@@ -161,6 +161,7 @@ report("redeem debits atomically", redeemed.status === 200 && resOf(redeemed).ba
 const againRedeem = await call(studentEmail, "redeemReward", { rewardId: "profile-frame" });
 const balAfter = (await db.doc(`learnerState/${stu.uid}`).get()).data()?.coinBalance;
 report("double redeem denied, balance intact", /FAILED_PRECONDITION/.test(errOf(againRedeem)) && balAfter === 80, `balance=${balAfter}`);
+await db.doc(`studentProfiles/${stu.uid}`).update({ leaderboardOptIn: true });
 const board = await call(student2Email, "listLeaderboard", {});
 const boardJson = JSON.stringify(resOf(board));
 report("leaderboard scoped + private (no emails)", board.status === 200 && !boardJson.includes("@example.test") && (resOf(board).entries ?? []).length > 0, boardJson.slice(0, 160));

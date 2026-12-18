@@ -14,7 +14,9 @@ import type { User } from "firebase/auth";
  * Assertion semantics are unchanged: every test still receives the real
  * callable result/error produced by the server.
  */
-export const FUNCTIONS_BASE = "http://127.0.0.1:5001/demo-gyanichacha/asia-south1";
+export const FUNCTIONS_BASE = process.env.TEST_NEXT_BACKEND === "true"
+  ? "http://127.0.0.1:3001/api/backend"
+  : "http://127.0.0.1:5001/demo-gyanichacha/asia-south1";
 
 export interface CallableResult {
   status: number;

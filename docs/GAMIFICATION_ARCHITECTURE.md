@@ -19,7 +19,7 @@ Qualifying server events → `awardEvent()` transaction:
 
 ## Daily activity (Asia/Kolkata)
 
-`learnerDays/{profileId}_{YYYY-MM-DD}` (IST date from server clock): `qualifyingEvents`, `dayXp`, `quizXp`, `goalAwarded`. Streak = consecutive IST days with qualifying events, walked back ≤60 days in-transaction. Opening pages never counts; only completions/submits.
+`learnerDays/{profileId}_{YYYY-MM-DD}` (IST date from server clock): `qualifyingEvents`, `dayXp`, `quizXp`, `goalAwarded`. The first qualifying event of a new IST day increments learnerDaysCount, even if a bookmark already created the day document. The transaction compares lastLearningDay with yesterday to extend the streak or reset it to one. Day seven earns the bonus once per run. Same-day activity and continuation beyond 60 days cannot retrigger it. Opening a page does not qualify.
 
 ## Levels & badges
 

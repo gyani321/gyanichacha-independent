@@ -237,7 +237,8 @@ Future requirements when uploads are enabled:
 - Coins have no cash value, are non-transferable and non-withdrawable.
 - Repeated easy assessments have caps/diminishing returns.
 - Watching a third-party video does not directly award points; verified learning actions do.
-- Leaderboards use anonymous display names and exclude private data.
+- Phase 7.1 rankings require an authenticated eligible adult learner and exact server-resolved board, class and stream. Public and global queries, guardian-managed participation and Classes 1 through 3 are disabled. Opted-in entries use rank-based labels. See [reward security](REWARDS_SECURITY_MODEL.md).
+- Admin assessment listings require stored content.read permission. Review and publication use separate role checks. Students cannot read private question keys directly. Hosted Firestore rules deny client reads and writes. The [local matrix](PHASE_07_TEST_MATRIX.md) records the scope of verification.
 - Participation is age-appropriate and can be disabled by a parent.
 - Reward and entitlement changes are auditable and reconciled.
 

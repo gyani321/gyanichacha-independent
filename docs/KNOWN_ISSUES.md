@@ -2,7 +2,7 @@
 
 ## Phase 7 · 2026-12-18
 
-The Functions emulator can exhaust Windows memory on this workstation. Use isolated demo data and one test worker. Set FIREBASE_SKIP_WARMUP=true for a single-process host. The production CSP excludes emulator connections. See [verification limits](PHASE_07_REPORT.md). Leaderboard caller scope and first-name fallback still require privacy review before release.
+The Functions emulator can exhaust Windows memory on this workstation. Use isolated demo data and one test worker. Set FIREBASE_SKIP_WARMUP=true for a single-process host. The production CSP excludes emulator connections. See [verification limits](PHASE_07_REPORT.md). Phase 7.1 removed academic scope overrides and name fallbacks. Hosted verification remains local. The learner-state scan is bounded to 200 candidates and adult declarations do not establish age. See [test matrix](PHASE_07_TEST_MATRIX.md).
 
 This file records real limitations. It is not a wish list. Resolved items should be removed or marked
 resolved with a date.

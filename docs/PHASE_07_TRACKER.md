@@ -12,4 +12,10 @@
 | 5 | Admin assessments workspace + dashboard gamification widgets + student nav | Implemented |
 | 6 | Integration/browser tests, build, docs | See [verification report](PHASE_07_REPORT.md) |
 
-**Last updated:** 2026-12-18 (local verification)
+## Phase 7.1 | 2026-12-18
+
+- Implemented scope enforcement, adult eligibility, opt-in filtering and non-identifying rank labels.
+- Verified calendar boundaries, bonuses, duplicate protection, levels, badges and entitlement enforcement.
+- Verified editor draft, separate super-admin publication, student submission, manual grading and final result through local Next.js.
+- Added regression coverage for administrative access, late answers, changed replays and mismatched question revisions.
+- See [test matrix](PHASE_07_TEST_MATRIX.md), [owner guide](PHASE_07_OWNER_TESTING_GUIDE.md) and [report](PHASE_07_REPORT.md). No deployment or Phase 8 work.

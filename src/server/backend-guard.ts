@@ -27,10 +27,8 @@ export const SPARK_DENIED_CALLABLES = new Set([
 /**
  * Explicit server-side allowlist for the Next/Spark API (Phase 5J.1
  * hardening). Loading handlers into server memory is not exposure: only
- * names below may be invoked through the route. 83 canonical exports
- * exist; 95 are allowlisted here, 2 are storage-dependent (separate set
- * above), 6 are hard-denied (above). Adding a callable requires adding
- * it here deliberately.
+ * names below may be invoked through the route. Keep private operations disjoint
+ * from the storage-dependent and hard-denied sets above.
  */
 export const SPARK_ALLOWED_CALLABLES = new Set([
   // System & auth context

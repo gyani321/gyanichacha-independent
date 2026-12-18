@@ -74,7 +74,7 @@ function resultData(res: CallableResult): Record<string, unknown> {
 
 function errorStatus(res: CallableResult): string {
   const error = res.body.error as { status?: string } | undefined;
-  return error?.status ?? `http-${res.status}`;
+  return error?.status?.toUpperCase().replaceAll("-", "_") ?? `http-${res.status}`;
 }
 
 async function seedUserDoc(uid: string, role: string, accountKind: string, index: number, email: string, displayName: string) {
@@ -133,7 +133,7 @@ async function seedPublishedQuestion(input: {
     topicId: null,
     status: "published",
     ownershipDeclaration: "Seeded assessment fixture question written by the test team.",
-    contributorUid: superAdmin.uid,
+    contributorUid: `fixture-author-${stamp}`,
     revisionNumber: 1,
     createdAt: now,
     updatedAt: now,
@@ -157,7 +157,7 @@ async function seedPublishedQuestion(input: {
     titleEn: input.statementEn,
     titleHi: null,
     language: "en",
-    contributorUid: superAdmin.uid,
+    contributorUid: `fixture-author-${stamp}`,
     publishedBy: superAdmin.uid,
     publishedAt: now,
     updatedAt: now,
@@ -187,8 +187,6 @@ beforeAll(async () => {
   student = await registerAndVerify(`assess.student.${suffix}@example.test`);
   student2 = await registerAndVerify(`assess.student2.${suffix}@example.test`);
   await seedUserDoc(superAdmin.uid, "super-admin", "super-admin", 1, superAdmin.email ?? "", "Assess Super");
-  await seedUserDoc(student.uid, "student", "adult-learner", 2, student.email ?? "", "Assess Learner");
-  await seedUserDoc(student2.uid, "student", "adult-learner", 3, student2.email ?? "", "Other Learner");
 
   const db = getFirestore(getAdminApps()[0]!);
   await db.doc(`curricula/${CURRICULUM_ID}`).set({
@@ -323,7 +321,10 @@ describe("assessment lifecycle", () => {
     // Duplicate submission returns the same grading and awards nothing twice.
     const db = getFirestore(getAdminApps()[0]!);
     const xpBefore = (await db.doc(`learnerState/${student.uid}`).get()).data()?.xpTotal ?? 0;
-    const again = await call(student, "submitAssessment", { attemptId });
+    const again = await call(student, "submitAssessment", {
+      attemptId, answers: { [numerical.contentId]: 42 },
+    });
+    expect(resultData(again).grading).toEqual(grading);
     expect(again.status).toBe(200);
     const xpAfter = (await db.doc(`learnerState/${student.uid}`).get()).data()?.xpTotal ?? 0;
     expect(xpAfter).toBe(xpBefore);
@@ -383,13 +384,21 @@ describe("assessment lifecycle", () => {
     await new Promise((r) => setTimeout(r, 1600));
     const saved = await call(student, "saveAssessmentAnswers", { attemptId: timedAttempt, answers: {} });
     expect(errorStatus(saved)).toMatch(/FAILED_PRECONDITION/);
-    const submitted = await call(student, "submitAssessment", { attemptId: timedAttempt });
+    const submitted = await call(student, "submitAssessment", {
+      attemptId: timedAttempt, answers: { [q.contentId]: true },
+    });
     expect(submitted.status).toBe(200);
     expect(resultData(submitted).lateSubmission).toBe(true);
     // score_only policy: no correct answers exposed in results.
     const grading = resultData(submitted).grading as Record<string, unknown>;
     const perQuestion = grading.perQuestion as Record<string, unknown>[];
     expect(perQuestion[0]).not.toHaveProperty("correctAnswer");
+    expect(grading.scoreAwarded).toBe(0);
+    expect(perQuestion[0]?.status).toBe("unanswered");
+    const retry = await call(student, "submitAssessment", {
+      attemptId: timedAttempt, answers: { [q.contentId]: false },
+    });
+    expect(resultData(retry)).toEqual(resultData(submitted));
   }, 300_000);
 
   test("gamification summary, redemption dedupe, leaderboard privacy", async () => {
@@ -432,14 +441,77 @@ describe("assessment lifecycle", () => {
       expect((await db.doc(`coinTransactions/${uid}_redeem:${id}`).get()).exists).toBe(index === winner);
     }
 
+    await db.doc(`studentProfiles/${uid}`).update({leaderboardOptIn:true, displayName:"Private Name", anonymousName:"Unsafe Alias"});
     const board = await call(student2, "listLeaderboard", {});
     expect(board.status).toBe(200);
     const boardData = resultData(board);
     const serialized = JSON.stringify(boardData);
     expect(serialized).not.toContain("@example.test");
     const entries = boardData.entries as Record<string, unknown>[];
-    expect(entries.length).toBeGreaterThan(0);
+    expect(serialized).not.toContain(uid);
+    expect(serialized).not.toMatch(/Private|Unsafe/);
+    expect(entries.some(row=>row.displayName === "Learner 1")).toBe(true);
     expect(entries[0]).toHaveProperty("displayName");
     expect(entries[0]).not.toHaveProperty("email");
   }, 300_000);
+
+  test("rejects all foreign scopes including null stream and class override", async()=>{
+    const db=getFirestore(getAdminApps()[0]!);
+    const viewer=db.doc(`studentProfiles/${student2.uid}`);
+    for(const input of [{boardId:"icse"},{grade:7},{streamId:"commerce"},{learnerId:student.uid}]){
+      expect(errorStatus(await call(student2,"listLeaderboard",input))).toBe("PERMISSION_DENIED");
+    }
+    expect((await call(null,"listLeaderboard",{})).status).toBe(401);
+    expect((await call(student2,"listLeaderboard",{global:true})).status).toBe(400);
+    await viewer.update({grade:11,streamId:"science"});
+    expect((await call(student2,"listLeaderboard",{streamId:null})).status).toBe(403);
+    for(const grade of [1,2,3]){
+      await viewer.update({grade,streamId:null});
+      expect(resultData(await call(student2,"listLeaderboard",{}))).toMatchObject({entries:[],unavailable:"age-group"});
+      expect((await call(student2,"listLeaderboard",{grade:6})).status).toBe(403);
+    }
+    await viewer.update({grade:6});
+  });
+
+  test("stale leaderboard stamps cannot expose ineligible learners",async()=>{
+    const db=getFirestore(getAdminApps()[0]!);
+    const profile=db.doc(`studentProfiles/${student.uid}`);
+    const original=(await profile.get()).data()!;
+    const state=db.doc(`learnerState/${student.uid}`);
+    await state.update({xpTotal:987654});
+    for(const patch of [{boardId:"other"},{grade:2},{streamId:"commerce"},{accountKind:"guardian-managed-learner"},{status:"disabled"},{leaderboardOptIn:false}]){
+      await profile.set({...original,...patch});
+      const board=await call(student2,"listLeaderboard",{});
+      expect(board.status).toBe(200);
+      expect(JSON.stringify(resultData(board))).not.toContain("987654");
+    }
+    await profile.set(original);
+    await db.doc(`users/${student.uid}`).update({adultConfirmed:false});
+    expect((await call(student,"listLeaderboard",{})).status).toBe(403);
+    expect(JSON.stringify(resultData(await call(student2,"listLeaderboard",{})))).not.toContain("987654");
+  });
+
+  test("bonus access requires the requesting learner's own reward",async()=>{
+    const db=getFirestore(getAdminApps()[0]!);
+    const q=await seedPublishedQuestion({slug:"bonus",questionType:"numerical",statementEn:"One plus one?",keyData:{acceptedNumeric:2},suggestedMarks:1});
+    const input={titleEn:"Bonus practice",kind:"practice",curriculumId:CURRICULUM_ID,subjectId:SUBJECT_ID,questions:[{...q,marks:1}],bonusOnly:true,passPercent:50};
+    const unrelated = db.doc(`contentRevisions/${q.revisionId}`);
+    await unrelated.update({curriculumId: "other"});
+    expect(errorStatus(await call(superAdmin, "createAssessment", input))).toBe("FAILED_PRECONDITION");
+    await unrelated.update({curriculumId:CURRICULUM_ID});
+    const created=await call(superAdmin,"createAssessment",input);
+    expect(created.status).toBe(200);
+    const id={assessmentId:resultData(created).assessmentId};
+    expect((await call(superAdmin,"publishAssessment",id)).status).toBe(200);
+    expect((await call(student2,"startAssessment",id)).status).toBe(403);
+    await db.doc(`learnerState/${student2.uid}`).set({coinBalance:50},{merge:true});
+    expect((await call(student2,"redeemReward",{rewardId:"bonus-practice-set"})).status).toBe(200);
+    expect((await call(student2,"startAssessment",id)).status).toBe(200);
+  });
+
+  test("student tokens cannot invoke administrative operations",async()=>{
+    for(const name of ["listAdminAssessments","listAdminAttempts","getAdminAttemptDetail","getGamificationConfig","publishAssessment","gradeSubjectiveAnswer","archiveAssessment"]){
+      expect((await call(student2,name,{})).status,name).toBe(403);
+    }
+  });
 });

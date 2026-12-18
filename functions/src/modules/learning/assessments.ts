@@ -3,6 +3,9 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { z } from "zod";
 import { parseInput } from "../../utils/validation";
 import { notFound, permissionDenied } from "../../utils/errors";
+import { hasPermission } from "../admin/permissions";
+import { isSyntheticEmulatorEnvironment } from "../../config/env";
+import { isActiveCloudStagingAccess } from "../accounts/state-machine";
 import { db } from "../accounts/provisioning";
 import {
   assertCanAuthorInCurriculum,
@@ -26,6 +29,7 @@ import {
   BADGE_DEFINITIONS,
   COIN_RULES,
   LEVELS,
+  levelForXp,
   QUIZ_DAILY_XP_CAP,
   REWARD_CATALOGUE,
   XP_RULES,
@@ -81,7 +85,7 @@ async function loadAssessmentDoc(assessmentId: string): Promise<{ ref: FirebaseF
   return { ref, data: snap.data() as Doc };
 }
 
-async function assertPublishedQuestions(questions: readonly { contentId: string; revisionId: string; marks?: number }[]) {
+async function assertPublishedQuestions(questions: readonly { contentId: string; revisionId: string; marks?: number }[], scope: Doc) {
   const store = db();
   const resolved: { contentId: string; revisionId: string; marks: number; revision: Doc; key: Doc }[] = [];
   for (const refQ of questions) {
@@ -94,6 +98,10 @@ async function assertPublishedQuestions(questions: readonly { contentId: string;
       throw failedPrecondition(`Question revision ${refQ.revisionId} is not published.`);
     }
     const revision = revSnap.data() as Doc;
+    if (revision.contentId !== refQ.contentId || revision.type !== "question" ||
+        revision.curriculumId !== scope.curriculumId || revision.subjectId !== scope.subjectId) {
+      throw failedPrecondition("Question does not belong to the assessment curriculum and subject.");
+    }
     const keySnap = await store.doc(`questionKeys/${refQ.revisionId}`).get();
     resolved.push({
       contentId: refQ.contentId,
@@ -143,7 +151,7 @@ export const createAssessment = onCall({ enforceAppCheck: false, cors: true }, a
   if (!curriculum.subjectIds.includes(input.subjectId)) {
     throw failedPrecondition("Subject is not part of this curriculum.");
   }
-  const resolved = await assertPublishedQuestions(input.questions);
+  const resolved = await assertPublishedQuestions(input.questions, input);
   const ref = db().collection("assessments").doc();
   const now = FieldValue.serverTimestamp();
   await db().runTransaction(async (tx) => {
@@ -184,7 +192,7 @@ export const publishAssessment = onCall({ enforceAppCheck: false, cors: true }, 
   const input = parseInput(z.object({ assessmentId: z.string().trim().min(1).max(200) }).strict(), request.data ?? {});
   const { ref, data } = await loadAssessmentDoc(input.assessmentId);
   if (str(data.status) !== "draft") throw failedPrecondition("Only a draft assessment can be published.");
-  await assertPublishedQuestions(data.questions as { contentId: string; revisionId: string }[]);
+  await assertPublishedQuestions(data.questions as { contentId: string; revisionId: string }[], data);
   await db().runTransaction(async (tx) => {
     tx.update(ref, { status: "published", publishedBy: caller.uid, publishedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     await auditInTx(tx, caller.uid, "assessment_published", String(data.createdBy ?? caller.uid), `assessment:${input.assessmentId}`);
@@ -209,6 +217,9 @@ export const archiveAssessment = onCall({ enforceAppCheck: false, cors: true }, 
 
 export const listAdminAssessments = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
   const caller = await loadCmsCaller(request);
+  if (!hasPermission(caller.role, "content.read")) {
+    throw permissionDenied("Content access is required to list administrative assessments.");
+  }
   const input = parseInput(
     z.object({ status: z.enum(["draft", "published", "archived"]).optional(), limit: z.number().int().min(1).max(50).optional() }).strict(),
     request.data ?? {},
@@ -352,7 +363,7 @@ export const startAssessment = onCall({ enforceAppCheck: false, cors: true }, as
   }
 
   const refs = (Array.isArray(data.questions) ? data.questions : []) as { contentId: string; revisionId: string; marks: number }[];
-  const resolved = await assertPublishedQuestions(refs);
+  const resolved = await assertPublishedQuestions(refs, data);
   const questions = shuffle(resolved.map((r) => {
     const q = sanitizeQuestion(r.revision, r.marks);
     q.revisionId = r.revisionId;
@@ -429,13 +440,18 @@ export const saveAssessmentAnswers = onCall({ enforceAppCheck: false, cors: true
     throw failedPrecondition("The time for this assessment has expired. Submit to finish with your saved answers.");
   }
   const questions = (data.questions ?? []) as AttemptQuestion[];
-  if (Object.keys(input.answers).length > questions.length) {
+  const ids = new Set(questions.map((q) => q.contentId));
+  if (Object.keys(input.answers).some((id) => !ids.has(id)) ||
+      input.markedForReview?.some((id) => !ids.has(id))) {
     throw new HttpsError("invalid-argument", "Answers include unknown questions.");
   }
   await db().runTransaction(async (tx) => {
     const current = await tx.get(ref);
     const currentData = current.data() as Doc;
     if (str(currentData.status) !== "in_progress") throw failedPrecondition("This attempt is no longer in progress.");
+    if (expiresAtMs !== null && Date.now() > expiresAtMs) {
+      throw failedPrecondition("This assessment has expired.");
+    }
     tx.update(ref, {
       answers: { ...((currentData.answers as Doc) ?? {}), ...input.answers },
       ...(input.markedForReview ? { markedForReview: [...new Set(input.markedForReview)] } : {}),
@@ -588,8 +604,15 @@ async function awardAssessmentRewards(
 }
 
 export const submitAssessment = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
+  const receivedAtMs = Date.now();
   const input = parseInput(
-    z.object({ ...learnerIdField, attemptId: z.string().trim().min(1).max(300), answers: z.record(z.string().max(300), answerValueSchema).optional() }).strict(),
+    z
+      .object({
+        ...learnerIdField,
+        attemptId: z.string().trim().min(1).max(300),
+        answers: z.record(z.string().max(300), answerValueSchema).optional(),
+      })
+      .strict(),
     request.data ?? {},
   );
   const learner = await resolveLearner(request, input.learnerId);
@@ -608,41 +631,71 @@ export const submitAssessment = onCall({ enforceAppCheck: false, cors: true }, a
     keysByRevision.set(q.revisionId, keySnap.exists ? (keySnap.data() as Doc) : {});
     explanationsByRevision.set(q.revisionId, revSnap.exists ? (revSnap.data() as Doc) : {});
   }
-  const answers = { ...((data.answers as Record<string, AssessmentAnswer>) ?? {}), ...(input.answers ?? {}) };
-  const grading = computeGrading({
-    questions,
-    answers,
-    keysByRevision,
-    explanationsByRevision,
-    negativePerWrong: num(assessment.negativePerWrong) ?? 0,
-    passPercent: num(assessment.passPercent) ?? 60,
-    manualMarks: {},
-  });
-  const expiresAtMs = num(data.expiresAtMs);
-  const lateSubmission = expiresAtMs !== null && Date.now() > expiresAtMs;
-
-  let alreadySubmitted = false;
-  await db().runTransaction(async (tx) => {
+  const ids = new Set(questions.map((q) => q.contentId));
+  if (Object.keys(input.answers ?? {}).some((id) => !ids.has(id))) {
+    throw new HttpsError("invalid-argument", "Answers include unknown questions.");
+  }
+  const outcome = await db().runTransaction(async (tx) => {
     const current = await tx.get(ref);
-    const currentData = current.data() as Doc;
-    if (str(currentData.status) === "submitted" || str(currentData.status) === "pending_manual" || str(currentData.status) === "graded") {
-      alreadySubmitted = true;
-      return;
+    const saved = current.data();
+    if (!saved || saved.profileId !== learner.profileId) throw notFound("Attempt");
+    if (saved.status !== "in_progress") {
+      if (!saved.grading) throw failedPrecondition("Attempt is closed.");
+      return {
+        fresh: false,
+        grading: saved.grading as ReturnType<typeof computeGrading>,
+        status: String(saved.status),
+        lateSubmission: saved.lateSubmission === true,
+      };
     }
+    // Grade the latest committed autosave. The server receipt time determines
+    // whether the final request can contribute any new answers.
+    const expiresAtMs = num(saved.expiresAtMs);
+    const lateSubmission = expiresAtMs !== null && receivedAtMs > expiresAtMs;
+    const answers = {
+      ...((saved.answers as Record<string, AssessmentAnswer>) ?? {}),
+      ...(lateSubmission ? {} : input.answers),
+    };
+    const grading = computeGrading({
+      questions,
+      answers,
+      keysByRevision,
+      explanationsByRevision,
+      negativePerWrong: num(assessment.negativePerWrong) ?? 0,
+      passPercent: num(assessment.passPercent) ?? 60,
+      manualMarks: {},
+    });
+    const status = grading.pendingManual ? "pending_manual" : "submitted";
     tx.update(ref, {
-      status: grading.pendingManual ? "pending_manual" : "submitted",
+      status,
       answers,
       grading,
-      submittedAt: FieldValue.serverTimestamp(),
       lateSubmission,
+      submittedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    await auditInTx(tx, learner.uid, "assessment_submitted", learner.profileId, `attempt:${input.attemptId}`);
+    await auditInTx(
+      tx,
+      learner.uid,
+      "assessment_submitted",
+      learner.profileId,
+      `attempt:${input.attemptId}`,
+    );
+    return { fresh: true, grading, status, lateSubmission };
   });
-  if (!alreadySubmitted) {
-    await awardAssessmentRewards(learner, input.attemptId, { ...assessment, id: str(data.assessmentId) }, grading);
+  if (outcome.fresh) {
+    await awardAssessmentRewards(
+      learner,
+      input.attemptId,
+      { ...assessment, id: str(data.assessmentId) },
+      outcome.grading,
+    );
   }
-  return { status: grading.pendingManual ? "pending_manual" : "submitted", grading: publicGrading(grading, str(assessment.resultsMode) ?? "full"), lateSubmission };
+  return {
+    status: outcome.status,
+    grading: publicGrading(outcome.grading, str(assessment.resultsMode) ?? "score_only"),
+    lateSubmission: outcome.lateSubmission,
+  };
 });
 
 function publicGrading(
@@ -688,8 +741,8 @@ export const getAssessmentResult = onCall({ enforceAppCheck: false, cors: true }
     status: str(data.status),
     submittedAt: isoOf(data.submittedAt),
     lateSubmission: data.lateSubmission === true,
-    resultsMode: str(assessment?.resultsMode) ?? "full",
-    grading: publicGrading(grading, str(assessment?.resultsMode) ?? "full"),
+    resultsMode: str(assessment?.resultsMode) ?? "score_only",
+    grading: publicGrading(grading, str(assessment?.resultsMode) ?? "score_only"),
   };
 });
 
@@ -747,7 +800,7 @@ export const gradeSubjectiveAnswer = onCall({ enforceAppCheck: false, cors: true
     });
     await auditInTx(tx, caller.uid, "assessment_subjective_graded", String(data.profileId ?? caller.uid), `attempt:${input.attemptId}`);
   });
-  return { status: grading.pendingManual ? "pending_manual" : "graded", grading: publicGrading(grading, str(assessment.resultsMode) ?? "full") };
+  return { status: grading.pendingManual ? "pending_manual" : "graded", grading: publicGrading(grading, str(assessment.resultsMode) ?? "score_only") };
 });
 
 export const listMyAttempts = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
@@ -914,50 +967,93 @@ export const redeemReward = onCall({ enforceAppCheck: false, cors: true }, async
 
 export const listLeaderboard = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
   const input = parseInput(
-    z.object({
-      ...learnerIdField,
-      boardId: z.string().trim().max(100).optional(),
-      grade: z.number().int().min(1).max(12).optional(),
-      streamId: z.string().trim().max(100).nullable().optional(),
-      limit: z.number().int().min(1).max(50).optional(),
-    }).strict(),
+    z
+      .object({
+        ...learnerIdField,
+        boardId: z.string().trim().max(100).optional(),
+        grade: z.number().int().min(1).max(12).optional(),
+        streamId: z.string().trim().max(100).nullable().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      })
+      .strict(),
     request.data ?? {},
   );
   const learner = await resolveLearner(request, input.learnerId);
-  const grade = input.grade ?? learner.grade;
-  // Classes 1Ã¢â‚¬â€œ3 never participate in rankings (ADR-015 direction).
-  if (grade < 4) {
-    return { entries: [], myRank: null, scope: { boardId: learner.boardId, grade, streamId: learner.streamId }, unavailable: "age-group" as const };
+  const { boardId, grade, streamId } = learner;
+  const scope = { boardId, grade, streamId };
+  if (
+    (input.boardId !== undefined && input.boardId !== boardId) ||
+    (input.grade !== undefined && input.grade !== grade) ||
+    (input.streamId !== undefined && input.streamId !== streamId)
+  ) {
+    throw permissionDenied("Rankings are limited to your academic group.");
   }
-  const boardId = input.boardId ?? learner.boardId;
-  const streamId = input.streamId !== undefined ? input.streamId : learner.streamId;
-  let query = db().collection("learnerState").where("boardId", "==", boardId).where("grade", "==", grade);
-  if (streamId) query = query.where("streamId", "==", streamId);
-  const snap = await query.limit(200).get();
-  const rows = snap.docs
-    .map((d) => ({ profileId: d.id, data: d.data() as Doc }))
-    .filter((r) => num0(r.data.xpTotal) > 0)
-    .sort((a, b) => num0(b.data.xpTotal) - num0(a.data.xpTotal) || a.profileId.localeCompare(b.profileId));
+  if (!Number.isInteger(grade) || grade < 4 || grade > 12) {
+    return { entries: [], myRank: null, scope, unavailable: "age-group" as const };
+  }
+
+  const store = db();
+  const synthetic = isSyntheticEmulatorEnvironment();
+  const eligible = (id: string, profile?: Doc, account?: Doc) =>
+    account?.role === "student" &&
+    account.accountStatus === "active" &&
+    account.accountKind === "adult-learner" &&
+    account.adultConfirmed === true &&
+    profile?.uid === id &&
+    profile.accountKind === "adult-learner" &&
+    profile.status === "active" &&
+    (profile.onboarding as Doc | undefined)?.status === "complete" &&
+    profile.boardId === boardId &&
+    profile.grade === grade &&
+    profile.streamId === streamId;
+
+  if (
+    learner.kind !== "adult" ||
+    !eligible(learner.uid, learner.profile, (await store.doc(`users/${learner.uid}`).get()).data())
+  ) {
+    throw permissionDenied("Rankings require an eligible adult learner account.");
+  }
+
+  // Scope stamps narrow the scan only. Revalidate every participant before ranking.
+  const snap = await store
+    .collection("learnerState")
+    .where("boardId", "==", boardId)
+    .where("grade", "==", grade)
+    .where("streamId", "==", streamId)
+    .limit(200)
+    .get();
+  const candidates = snap.docs.filter((d) => num0(d.get("xpTotal")) > 0);
+  const records = new Map<string, Doc>();
+  if (candidates.length) {
+    const collections = ["studentProfiles", "users", ...(synthetic ? [] : ["stagingTesters"])];
+    const refs = candidates.flatMap((d) => collections.map((c) => store.doc(`${c}/${d.id}`)));
+    for (const record of await store.getAll(...refs)) {
+      if (record.exists) records.set(record.ref.path, record.data()!);
+    }
+  }
+  const rows = candidates
+    .filter(({ id }) => {
+      const profile = records.get(`studentProfiles/${id}`);
+      return (
+        profile?.leaderboardOptIn === true &&
+        eligible(id, profile, records.get(`users/${id}`)) &&
+        (synthetic ||
+          isActiveCloudStagingAccess(records.get(`stagingTesters/${id}`), id, Date.now()))
+      );
+    })
+    .map((d) => ({ profileId: d.id, data: d.data() }))
+    .sort(
+      (a, b) =>
+        num0(b.data.xpTotal) - num0(a.data.xpTotal) || a.profileId.localeCompare(b.profileId),
+    );
   const myIndex = rows.findIndex((r) => r.profileId === learner.profileId);
   const top = rows.slice(0, input.limit ?? 20);
-  const profileIds = top.map((r) => r.profileId);
-  const names = new Map<string, string>();
-  if (profileIds.length > 0) {
-    const snaps = await db().getAll(...profileIds.map((id) => db().doc(`studentProfiles/${id}`)));
-    snaps.forEach((snapDoc, i) => {
-      const pid = profileIds[i]!;
-      if (!snapDoc.exists) return;
-      const d = snapDoc.data() as Doc;
-      const display = str(d.anonymousName) ?? str(d.displayName)?.split(/\s+/)[0] ?? "Learner";
-      names.set(pid, display);
-    });
-  }
   return {
     entries: top.map((r, i) => ({
       rank: i + 1,
-      displayName: names.get(r.profileId) ?? "Learner",
+      displayName: `Learner ${i + 1}`,
       xpTotal: num(r.data.xpTotal),
-      levelName: str(r.data.levelName),
+      levelName: levelForXp(num0(r.data.xpTotal)).name,
       isMe: r.profileId === learner.profileId,
     })),
     myRank: myIndex >= 0 ? myIndex + 1 : null,

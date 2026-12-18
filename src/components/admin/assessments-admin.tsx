@@ -58,6 +58,7 @@ export function AssessmentsAdminView() {
   const [gradingDetail, setGradingDetail] = useState<Awaited<ReturnType<typeof getAdminAttemptDetail>> | null>(null);
   const [gradeMarks, setGradeMarks] = useState<Record<string, string>>({});
 
+  const eligibleQuestions = questions.filter((q) => q.curriculumId === curriculumId && q.subjectId === subjectId);
   const selectedCurriculum = curricula.find((c) => c.id === curriculumId);
   const subjectOptions = subjects.filter((s) => !selectedCurriculum || selectedCurriculum.subjectIds.includes(s.id));
 
@@ -179,7 +180,7 @@ export function AssessmentsAdminView() {
             </select>
           </FilterLabel>
           <FilterLabel label={t("colLocation")}>
-            <select className={adminSelectClass} value={curriculumId} onChange={(e) => { setCurriculumId(e.target.value); setSubjectId(""); }}>
+            <select className={adminSelectClass} value={curriculumId} onChange={(e) => { setCurriculumId(e.target.value); setSubjectId(""); setPicked({}); }}>
               <option value="">—</option>
               {curricula.map((c) => (
                 <option key={c.id} value={c.id}>{c.titleEn ?? c.id} (Class {c.grade ?? "—"})</option>
@@ -187,7 +188,7 @@ export function AssessmentsAdminView() {
             </select>
           </FilterLabel>
           <FilterLabel label={t("colTitle")}>
-            <select className={adminSelectClass} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+            <select className={adminSelectClass} value={subjectId} onChange={(e) => { setSubjectId(e.target.value); setPicked({}); }}>
               <option value="">—</option>
               {subjectOptions.map((s) => (
                 <option key={s.id} value={s.id}>{s.nameEn ?? s.id}</option>
@@ -217,11 +218,11 @@ export function AssessmentsAdminView() {
 
         <div className="space-y-2">
           <p className="text-sm font-bold text-ink">{t("adminQuestions")}</p>
-          {questions.length === 0 ? (
+          {eligibleQuestions.length === 0 ? (
             <p className="text-sm text-muted">{t("adminNoQuestions")}</p>
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border">
-              {questions.map((q) => {
+              {eligibleQuestions.map((q) => {
                 const checked = q.contentId in picked;
                 return (
                   <li key={q.id} className="flex flex-wrap items-center gap-2 px-3 py-2">

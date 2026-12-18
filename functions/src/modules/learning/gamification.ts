@@ -124,27 +124,17 @@ export async function awardEvent(input: AwardEventInput): Promise<AwardResult> {
     const newXpTotal = num(state.xpTotal) + addedXp;
     const newCoinBalance = num(state.coinBalance) + addedCoins;
 
-    // Streaks: consecutive IST days with qualifying activity, walk-back ≤60.
+    // Only qualifying events update lastLearningDay. A rolling scan would
+    // move the run start after 60 days and incorrectly repeat the bonus.
     let currentStreak = num(state.currentStreak);
     let learnerDaysCount = num(state.learnerDaysCount);
     let includesStreakBonus = false;
-    if (input.qualifying) {
-      if (!daySnap.exists) learnerDaysCount += 1;
-      let streak = 0;
-      for (let offset = 0; offset < 60; offset++) {
-        const key = addDaysToKey(dayKey, -offset);
-        if (offset === 0) {
-          streak += 1;
-          continue;
-        }
-        const past = await tx.get(store.doc(`learnerDays/${input.profileId}_${key}`));
-        const pastData = past.exists ? (past.data() as Doc) : null;
-        if (pastData && num(pastData.qualifyingEvents) > 0) streak += 1;
-        else break;
-      }
-      currentStreak = streak;
+    if (input.qualifying && state.lastLearningDay !== dayKey) {
+      learnerDaysCount += 1;
+      currentStreak = state.lastLearningDay === addDaysToKey(dayKey, -1)
+        ? currentStreak + 1 : 1;
       const runStart = addDaysToKey(dayKey, -(currentStreak - 1));
-      if (currentStreak >= 7 && str(state.lastStreakBonusRunStart) !== runStart) {
+      if (currentStreak === 7 && str(state.lastStreakBonusRunStart) !== runStart) {
         addedXp += XP_RULES.sevenDayStreak;
         addedCoins += COIN_RULES.sevenDayStreak;
         includesStreakBonus = true;

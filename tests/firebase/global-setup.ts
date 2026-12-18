@@ -81,6 +81,11 @@ function callableNames(): string[] {
 }
 
 export default async function setup(): Promise<void> {
+  if (process.env.TEST_NEXT_BACKEND === "true") {
+    const health = await fetch("http://127.0.0.1:3001/api/health");
+    if (!health.ok) throw new Error("Local Next.js server is unavailable");
+    return;
+  }
   await waitForHealthCheck();
 
   // Single-process test hosts need no worker warm-up.
