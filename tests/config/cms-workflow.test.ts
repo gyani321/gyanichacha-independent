@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import en from "../../messages/en.json";
+import hi from "../../messages/hi.json";
 import {
   canTransition,
   canTransitionApplication,
@@ -6,10 +8,44 @@ import {
   isImmutable,
 } from "../../functions/src/modules/cms/workflow";
 import {
+  matchesMaterialAsset,
   parseYouTubeVideoId,
   validateQuestion,
   normalizeStatementForHash,
 } from "../../functions/src/modules/cms/validate";
+
+test("English and Hindi editorial controls have the same keys and placeholders", () => {
+  for (const group of [
+    "direct",
+    "reportStatus",
+    "event",
+    "status",
+    "feedback",
+    "builder",
+    "form",
+  ] as const) {
+    const english: Record<string, string> = en.auth.cms[group];
+    const hindi: Record<string, string> = hi.auth.cms[group];
+    expect(Object.keys(hindi).sort()).toEqual(Object.keys(english).sort());
+    for (const [key, label] of Object.entries(english)) {
+      expect(hindi[key]?.trim(), key).toBeTruthy();
+      expect(hindi[key]?.match(/\{\w+\}/g)?.sort(), key).toEqual(label.match(/\{\w+\}/g)?.sort());
+    }
+  }
+});
+
+test("publishing checks the asset kind as well as verification", () => {
+  expect(matchesMaterialAsset("lesson", null, "image")).toBe(true);
+  expect(matchesMaterialAsset("lesson", null, "video")).toBe(false);
+  expect(matchesMaterialAsset("video", null, "pdf")).toBe(false);
+  expect(matchesMaterialAsset("video", null, "video")).toBe(true);
+  expect(matchesMaterialAsset("note", "pdf", "image")).toBe(false);
+  expect(matchesMaterialAsset("resource", "image", "pdf")).toBe(false);
+  expect(matchesMaterialAsset("resource", "worksheet", "pdf")).toBe(true);
+  expect(matchesMaterialAsset("resource", "diagram", "image")).toBe(true);
+  expect(matchesMaterialAsset("resource", "formula_sheet", "video")).toBe(false);
+  expect(matchesMaterialAsset("question", null, "image")).toBe(false);
+});
 
 describe("content workflow transitions", () => {
   test("happy path draft → submitted → under_review → approved → published", () => {
@@ -21,24 +57,43 @@ describe("content workflow transitions", () => {
   });
 
   test("invalid jumps are rejected", () => {
-    expect(canTransition("draft", "published")).toBe(false);
+    for (const from of [
+      "draft",
+      "submitted",
+      "under_review",
+      "changes_requested",
+      "approved",
+    ] as const)
+      expect(canTransition(from, "published")).toBe(true);
     expect(canTransition("submitted", "approved")).toBe(false);
     expect(canTransition("approved", "submitted")).toBe(false);
     expect(canTransition("archived", "published")).toBe(false);
-    expect(canTransition("archived","draft")).toBe(true);
-    expect(canTransition("changes_requested","submitted")).toBe(true);
-    expect(canTransition("submitted","draft")).toBe(true);
-    expect(canTransition("under_review","draft")).toBe(true);
+    expect(canTransition("archived", "draft")).toBe(true);
+    expect(canTransition("changes_requested", "submitted")).toBe(true);
+    expect(canTransition("submitted", "draft")).toBe(true);
+    expect(canTransition("under_review", "draft")).toBe(true);
     expect(canTransition("changes_requested", "approved")).toBe(false);
   });
 
-  test("submitted/approved/published revisions are immutable; draft/changes-requested editable", () => {
+  test("authors edit through a draft while published material stays immutable", () => {
     expect(isImmutable("submitted")).toBe(true);
     expect(isImmutable("approved")).toBe(true);
     expect(isImmutable("published")).toBe(true);
     expect(isEditable("draft")).toBe(true);
     expect(isEditable("changes_requested")).toBe(true);
-    expect(isEditable("approved")).toBe(false);
+    for (const from of [
+      "submitted",
+      "under_review",
+      "approved",
+      "published",
+      "unpublished",
+      "changes_requested",
+    ] as const) {
+      expect(isEditable(from)).toBe(true);
+      expect(isImmutable(from)).toBe(true);
+    }
+    expect(isEditable("archived")).toBe(false);
+    expect(isImmutable("draft")).toBe(false);
   });
 
   test("application lifecycle transitions", () => {

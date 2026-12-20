@@ -50,6 +50,7 @@ const COLLECTIONS = [
   "learnerState",
   "stagingTesters",
   "questionKeys",
+  "contentReports", "reportLimits", "contentControls", "assessmentRevisions", "assessments", "contributorProfiles",
 ] as const;
 
 beforeAll(async () => {

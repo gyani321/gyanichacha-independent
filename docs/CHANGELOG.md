@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-20 · Phase 8.3 local changes
+
+- Added Super Admin-managed direct publication grants, private draft successors, validation, conflict detection, revision history and restoration across the CMS and assessments.
+- Repurposed Review & Publish as Content Moderation. Kept the route and optional review queue, made decisions visible after Start review and enabled direct recovery of legacy submissions.
+- Added authenticated reports, reasoned moderation, administrative holds and actor-specific history. Preserved previous grading inputs and membership policies across updates.
+- Moved assessment reporting out of the narrow question navigator and distinguished earlier releases from the current status in both languages.
+- Updated English and Hindi editors, contributor and admin workflows, recovery records, regression coverage and [screenshots](PHASE_08_3_TEST_MATRIX.md). No live release or data migration.
+
+## Phase 8.2 · Local payment infrastructure
+
+Added an isolated billing provider, verified notifications, versioned pricing, coupons, transaction and refund records, student checkout simulation and a Super Admin billing tab. No gateway or real charges.
+
+## Phase 8.1 · Membership and entitlements
+
+Added bilingual membership and public premium pages, a Super Admin workspace, plan history, configurable multi-method locks, educational redemptions in the existing wallet and server enforcement on student delivery and attempts. No migration, provider or deployment.
+
 ## Phase 7.3 · local changes
 
 Added a class configuration preview, paged academic catalogue, restore and withdrawal operations, revision-safe row actions, multi-question authoring, bilingual validation and audited Super Admin self-approval. [Verification and limitations](PHASE_07_3_REPORT.md).

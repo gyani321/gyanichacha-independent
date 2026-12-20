@@ -44,6 +44,7 @@ export function QuestionBank({ initialTab }: { initialTab?: string }) {
           <button
             key={id}
             type="button"
+            data-leave-editor=""
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
@@ -137,6 +138,10 @@ function AddToSetPanel({
         return;
       }
       await updateContentRevision({
+        ...full.revision,
+        expectedVersion: full.revision.version,
+        mutationId: crypto.randomUUID(),
+        draftOnly: true,
         revisionId: set.id,
         type: "question_set",
         curriculumId: full.revision.curriculumId,

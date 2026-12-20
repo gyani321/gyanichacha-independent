@@ -1,5 +1,19 @@
 # Architecture
 
+## Phase 8.3 · Authoring and moderation
+
+Content Studio, Question Bank, Contributor Studio and the compatible Content Moderation route share the scoped library and form components. The server modules `cms/publishing.ts`, `content.ts`, `review.ts` and `moderation.ts` enforce actor, version, scope, publication, delivery and case handling. `learning/assessment-editor.ts` resolves current question references for new assessment revisions. `assessments.ts` uses pinned references for existing attempts.
+
+The student service reads active projections and checks academic and membership access. It never selects the highest revision number for delivery. Private work, staff comments, answer keys and report identities stay outside student projections. See the [schema](DATABASE_SCHEMA.md), [contract](API_CONTRACTS.md) and [decisions](DECISIONS.md).
+
+## Phase 8.2 · Local payment infrastructure
+
+[Provider-independent billing](PAYMENT_ARCHITECTURE.md) extends the trusted backend. The only provider implementation is an isolated emulator mock. No hosted webhook, payment provider SDK or new cloud dependency.
+
+## Phase 8.1 · Membership and entitlements
+
+[Membership](MEMBERSHIP_ARCHITECTURE.md) and [entitlement enforcement](ENTITLEMENT_SECURITY_MODEL.md) extend the trusted Next transport, CMS publications and Phase 7 reward ledger. Historical foundation status below predates these modules.
+
 **Status:** Foundation architecture. The repository structure, configuration/theme layer and the
 emulator-first Firebase foundation (client/Admin SDK boundaries, rules, two callables and tests) are
 implemented. Authentication, content, assessments, gamification business logic, payments and AI remain

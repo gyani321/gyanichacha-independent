@@ -1,5 +1,9 @@
 # Question Bank Architecture (Phase 5F)
 
+## Phase 8.3 · Editable questions and sets
+
+[Publishing and revision rules](CMS_CONTENT_LIFECYCLE.md) cover all seven question types and ordered question sets. Editors hydrate the permitted question key separately. The server validates matching keys, academic association and marks. Assessment and set publishing require current published question revisions. Correcting a key produces a new version. Existing assessment attempts retain the originals. [Editing guide](CONTENT_EDITING_AND_REVISION_GUIDE.md).
+
 Types: `single_mcq`, `multiple_mcq`, `true_false`, `numerical`, `fill_blank`, `short_answer`,
 `long_answer` — validated by the shared pure validator (`functions/src/modules/cms/validate.ts`,
 unit-tested): option counts, duplicate labels/ids, correct-option references, finite numeric +

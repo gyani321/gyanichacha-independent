@@ -13,9 +13,22 @@ import {
 } from "../../functions/src/modules/learning/gamification-config";
 
 test("every Phase 7 handler is private, Spark allowed and storage independent", () => {
-  const source = readFileSync("functions/src/modules/learning/assessments.ts", "utf8");
-  const names = [...source.matchAll(/export const (\w+) = onCall\(/g)].map((match) => match[1]!);
-  expect(names).toHaveLength(18);
+  const source = ["assessments", "assessment-editor"]
+    .map((file) => readFileSync("functions/src/modules/learning/" + file + ".ts", "utf8"))
+    .join("\n");
+  const names = [...source.matchAll(/export const (\w+)\s*=\s*onCall\(/g)].map(
+    (match) => match[1]!,
+  );
+  expect(new Set(names).size).toBe(19);
+  expect(names).toEqual(
+    expect.arrayContaining([
+      "createAssessment",
+      "publishAssessment",
+      "archiveAssessment",
+      "listAdminAssessments",
+      "manageAssessment",
+    ]),
+  );
   for (const name of names) {
     expect(isSparkAllowedCallable(name), name).toBe(true);
     expect(PUBLIC_CALLABLES.has(name), name).toBe(false);

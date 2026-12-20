@@ -1,5 +1,7 @@
 "use client";
 
+import { callBackend } from "@/lib/firebase/callable-transport";
+import { getReason, publishLabel } from "./editor-tools";
 import { ContentForm } from "./content-form";
 import { QuestionSetForm } from "./question-set-form";
 import { useCmsError } from "./use-cms-error";
@@ -11,17 +13,7 @@ import { getFirebaseStorage } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { AuthErrorAlert, AuthSuccessAlert } from "@/components/auth/auth-ui";
 import { LessonBlocks, StatusBadge, SetPreview } from "./shared";
-import {
-  AdminTable,
-  ConfirmInline,
-  FilterLabel,
-  RowActionsMenu,
-  adminInputClass,
-  adminSelectClass,
-  adminTableCellClass,
-  adminTableCellMutedClass,
-  type RowAction,
-} from "@/components/admin/admin-ui";
+import { FilterLabel, adminInputClass, adminSelectClass } from "@/components/admin/admin-ui";
 import { collectPages } from "@/components/admin/curriculum-explorer-utils";
 import { listCurricula, type CurriculumRecord } from "@/services/accounts/curriculum-service";
 import {
@@ -58,13 +50,15 @@ interface Props {
   initialChapterId?: string | null;
   initialTopicId?: string | null;
   initialStatus?: string;
-  /** Hide the filter bar when the host workspace owns filtering. */
-  hideFilters?: boolean;
+  initialSearch?: string;
+  onInteract?: () => void;
 }
 
 const STATUS_FILTERS = [
   "",
   "draft",
+  "changes",
+  "legacy",
   "submitted",
   "under_review",
   "changes_requested",
@@ -92,9 +86,18 @@ export function ContentLibrary({
   initialChapterId,
   initialTopicId,
   initialStatus,
+  initialSearch,
+  onInteract,
 }: Props) {
   const t = useTranslations("auth.cms.library");
+  const d = useTranslations("auth.cms.direct"),
+    studio = useTranslations("auth.cms.studio");
+  const [events, setEvents] = useState<Awaited<ReturnType<typeof getContentRevision>>["events"]>(
+    [],
+  );
+  const [typeFilter, setTypeFilter] = useState("");
   const ts = useTranslations("auth.cms.status");
+  const eventLabel = useTranslations("auth.cms.event");
   const errorText = useCmsError();
   const router = useRouter();
   const [editor, setEditor] = useState<{
@@ -104,13 +107,16 @@ export function ContentLibrary({
   } | null>(null);
   const [acting, setActing] = useState(false);
   async function edit(id: string, duplicate = false) {
+    onInteract?.();
+    setNotice(null);
+    setPreview(null);
     const result = await getContentRevision(id);
     setEditor({ item: result.revision, key: result.answerKey, duplicate });
     requestAnimationFrame(() => document.getElementById("revision-editor-" + id)?.scrollIntoView());
   }
-  function saved() {
+  function saved(_id?: string, published?: boolean) {
     setEditor(null);
-    setNotice(tc("saved"));
+    setNotice(published ? t("published") : tc("saved"));
     setReloadKey((k) => k + 1);
   }
   const tc = useTranslations("auth.cms.common");
@@ -120,7 +126,12 @@ export function ContentLibrary({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [status, setStatus] = useState(initialStatus ?? "");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch ?? "");
+  const [query, setQuery] = useState(initialSearch ?? "");
+  useEffect(() => {
+    const id = window.setTimeout(() => setQuery(search.trim()), 250);
+    return () => window.clearTimeout(id);
+  }, [search]);
   const [language, setLanguage] = useState("");
   const [contributorUid, setContributorUid] = useState("");
   const [kind, setKind] = useState("");
@@ -129,7 +140,7 @@ export function ContentLibrary({
   const [topicId, setTopicId] = useState<string | null>(initialTopicId ?? null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
   const [preview, setPreview] = useState<ContentRevision | null>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -140,7 +151,7 @@ export function ContentLibrary({
   const [topics, setTopics] = useState<readonly TopicRecord[]>([]);
   const [authorNames, setAuthorNames] = useState<Map<string, string>>(new Map());
   const typesKey: string = Array.isArray(type) ? type.join(",") : (type as string);
-  const types = useMemo(() => typesKey.split(","), [typesKey]);
+  const types = useMemo(() => (typesKey || typeFilter).split(","), [typesKey, typeFilter]);
 
   // Reference maps for breadcrumbs/authors (best-effort, bounded).
   useEffect(() => {
@@ -165,21 +176,31 @@ export function ContentLibrary({
       } catch {
         // Breadcrumbs degrade to curriculum ids; library itself still works.
       }
-      try {
-        const apps = await listContributorApplications({ limit: 50 });
-        if (!cancelled) {
-          setAuthorNames(
-            new Map(apps.applications.map((a) => [a.uid, a.displayName ?? a.email ?? a.uid])),
-          );
-        }
-      } catch {
-        // Non-super-admins cannot list applications; uids shown short.
-      }
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // The directory is restricted to Super Admin. Other actors see scoped rows only.
+  const showDirectory = items.some((item) => item.canModerate);
+  useEffect(() => {
+    if (!showDirectory) return;
+    let active = true;
+    listContributorApplications({ limit: 50 })
+      .then(({ applications }) => {
+        if (active)
+          setAuthorNames(
+            new Map(applications.map((a) => [a.uid, a.displayName ?? a.uid.slice(0, 8)])),
+          );
+      })
+      .catch(() => {
+        /* Short author references remain usable. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [showDirectory]);
 
   const curriculaById = useMemo(() => new Map(curricula.map((c) => [c.id, c])), [curricula]);
   const chaptersById = useMemo(() => new Map(chapters.map((c) => [c.id, c])), [chapters]);
@@ -188,8 +209,9 @@ export function ContentLibrary({
   const fetchPage = useCallback(
     async (cursorIn?: string) => {
       const base = {
+        workspace: true,
         ...(status ? { status } : {}),
-        ...(search ? { search } : {}),
+        ...(query ? { search: query } : {}),
         ...(language ? { language } : {}),
         ...(contributorUid ? { contributorUid } : {}),
         ...(curriculumId ? { curriculumId } : {}),
@@ -198,16 +220,16 @@ export function ContentLibrary({
         ...(cursorIn ? { cursor: cursorIn } : {}),
         limit: 50,
       };
-      const results = await Promise.all(
-        types.map((tp) => listContentRevisions({ ...base, ...(tp ? { type: tp } : {}) })),
+      const { items: rows, nextCursor } = await listContentRevisions({
+        ...base,
+        ...(types.length > 1 ? { types } : types[0] ? { type: types[0] } : {}),
+      });
+      const merged = [...rows].sort((a, b) =>
+        String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")),
       );
-      const merged = results
-        .flatMap((r) => r.items)
-        .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
-      const nextCursor = results.map((r) => r.nextCursor ?? null).find(Boolean) ?? null;
-      return { merged, nextCursor };
+      return { merged, nextCursor: nextCursor ?? null };
     },
-    [types, status, search, language, contributorUid, curriculumId, chapterId, topicId],
+    [types, status, query, language, contributorUid, curriculumId, chapterId, topicId],
   );
 
   useEffect(() => {
@@ -250,19 +272,23 @@ export function ContentLibrary({
   }
 
   async function openPreview(revision: ContentRevision) {
+    onInteract?.();
     setError(null);
     try {
       const result = await getContentRevision(revision.id);
       setPreview(result.revision);
       requestAnimationFrame(() => document.getElementById("cms-preview-title")?.scrollIntoView());
       setHistory(result.history);
+      setEvents(result.events);
       setPreviewUrl(null);
       const assetId = typeof result.revision.assetId === "string" ? result.revision.assetId : null;
       if (assetId) {
         const asset = await getAsset(assetId).catch(() => null);
         const path = asset?.asset.path;
         if (typeof path === "string") {
-          const url = await getDownloadURL(ref(getFirebaseStorage(), path)).catch(() => null);
+          const url = await Promise.resolve()
+            .then(() => getDownloadURL(ref(getFirebaseStorage(), path)))
+            .catch(() => null);
           setPreviewUrl(url);
         }
       }
@@ -274,13 +300,14 @@ export function ContentLibrary({
   async function act(revisionId: string, fn: () => Promise<unknown>, done: string) {
     setError(null);
     if (acting) return;
+    onInteract?.();
     setActing(true);
     setNotice(null);
     try {
       await fn();
       if (preview?.id === revisionId) setPreview(null);
       setNotice(done);
-      setConfirmingId(null);
+
       setReloadKey((k) => k + 1);
     } catch (caught) {
       setError(errorText(caught));
@@ -289,8 +316,20 @@ export function ContentLibrary({
     }
   }
 
+  function restore(item: ContentRevision, operation: "history" | "restore") {
+    if (!window.confirm(d("previous") + " · " + item.titleEn + "?")) return;
+    void act(
+      item.id,
+      async () => {
+        const draft = await manageContentDraft(item.id, operation, item.version);
+        setPreview(null);
+        await edit(draft.revisionId);
+      },
+      tc("saved"),
+    );
+  }
   const contributorOptions = useMemo(() => {
-    const seen = new Map<string, string>();
+    const seen = new Map<string, string>(authorNames);
     for (const item of items) {
       if (item.contributorUid && !seen.has(item.contributorUid)) {
         seen.set(
@@ -316,39 +355,65 @@ export function ContentLibrary({
     return parts.join(" · ");
   }
 
+  if (editor)
+    return (
+      <section
+        id={"revision-editor-" + editor.item.id}
+        key={editor.item.id + editor.duplicate}
+        className="scroll-mt-16 space-y-4 rounded-lg border border-border bg-surface p-4"
+      >
+        <AuthErrorAlert message={error} />
+        <AuthSuccessAlert message={notice} />
+        <div className="flex justify-between gap-2">
+          <h3 className="font-bold">
+            {t(editor.duplicate ? "duplicate" : "edit")} · {editor.item.titleEn}
+          </h3>
+          <Button
+            variant="ghost"
+            data-leave-editor=""
+            onClick={() => {
+              setEditor(null);
+              setReloadKey((k) => k + 1);
+            }}
+          >
+            {tc("cancel")}
+          </Button>
+        </div>
+        {editor.item.type === "question_set" ? (
+          <QuestionSetForm revision={editor.item} duplicate={editor.duplicate} onSaved={saved} />
+        ) : (
+          <ContentForm
+            type={editor.item.type}
+            revision={editor.duplicate ? null : editor.item}
+            duplicateOf={editor.duplicate ? editor.item : null}
+            answerKey={editor.key}
+            onSaved={saved}
+          />
+        )}
+      </section>
+    );
+
   return (
     <div className="space-y-4">
       <AuthErrorAlert message={error} />
       <AuthSuccessAlert message={notice} />
-      {editor && (
-        <section
-          id={"revision-editor-" + editor.item.id}
-          key={editor.item.id + editor.duplicate}
-          className="space-y-4 rounded-lg border border-border bg-surface p-4"
-        >
-          <div className="flex justify-between">
-            <h3 className="font-bold">
-              {t(editor.duplicate ? "duplicate" : "edit")} · {editor.item.titleEn}
-            </h3>
-            <Button variant="ghost" onClick={() => setEditor(null)}>
-              {tc("cancel")}
-            </Button>
-          </div>
-          {editor.item.type === "question_set" ? (
-            <QuestionSetForm revision={editor.item} duplicate={editor.duplicate} onSaved={saved} />
-          ) : (
-            <ContentForm
-              type={editor.item.type}
-              revision={editor.duplicate ? null : editor.item}
-              duplicateOf={editor.duplicate ? editor.item : null}
-              answerKey={editor.key}
-              onSaved={saved}
-            />
-          )}
-        </section>
-      )}
-
-      <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface p-3 shadow-card [&>label]:w-44 [&>label]:shrink-0">
+      <div className="grid grid-cols-2 items-end gap-3 rounded-lg border border-border bg-surface p-3 shadow-card sm:grid-cols-3 xl:grid-cols-5 [&>label]:min-w-0 [&_select]:truncate">
+        {!typesKey && (
+          <FilterLabel label={t("colType")}>
+            <select
+              className={adminSelectClass}
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="">{d("all")}</option>
+              {["lesson", "video", "note", "resource", "question", "question_set"].map((key) => (
+                <option key={key} value={key}>
+                  {key === "question_set" ? d("set") : studio("type." + key)}
+                </option>
+              ))}
+            </select>
+          </FilterLabel>
+        )}
         <FilterLabel label={tc("curriculum")}>
           <select
             className={adminSelectClass}
@@ -362,7 +427,7 @@ export function ContentLibrary({
             <option value="">{tc("selectCurriculum")}</option>
             {curricula.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.titleEn ?? c.id} (Class {c.grade ?? "—"})
+                {c.titleEn ?? c.id} ({tc("classLabel", { grade: c.grade ?? "—" })})
               </option>
             ))}
           </select>
@@ -413,7 +478,13 @@ export function ContentLibrary({
             <option value="">{tc("allStatuses")}</option>
             {STATUS_FILTERS.filter(Boolean).map((s) => (
               <option key={s} value={s}>
-                {ts.has(s) ? ts(s) : s}
+                {s === "legacy"
+                  ? d("legacy")
+                  : s === "changes"
+                    ? d("changesFilter")
+                    : ts.has(s)
+                      ? ts(s)
+                      : s}
               </option>
             ))}
           </select>
@@ -432,7 +503,7 @@ export function ContentLibrary({
             ))}
           </select>
         </FilterLabel>
-        <FilterLabel label={t("allLanguages")}>
+        <FilterLabel label={t("colLanguage")}>
           <select
             className={adminSelectClass}
             value={language}
@@ -461,6 +532,7 @@ export function ContentLibrary({
         </FilterLabel>
         <FilterLabel label={tc("search")}>
           <input
+            maxLength={200}
             className={adminInputClass}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -470,9 +542,23 @@ export function ContentLibrary({
           type="button"
           variant="secondary"
           size="md"
-          onClick={() => setReloadKey((k) => k + 1)}
+          onClick={() => {
+            if (error) {
+              setReloadKey((k) => k + 1);
+              return;
+            }
+            setStatus(initialStatus ?? "");
+            setSearch(initialSearch ?? "");
+            setLanguage("");
+            setContributorUid("");
+            setKind("");
+            setTypeFilter("");
+            setCurriculumId(initialCurriculumId ?? "");
+            setChapterId(initialChapterId ?? null);
+            setTopicId(initialTopicId ?? null);
+          }}
         >
-          {tc("retry")}
+          {error ? tc("retry") : d("clear")}
         </Button>
       </div>
 
@@ -483,156 +569,280 @@ export function ContentLibrary({
           className="h-36 animate-pulse rounded-2xl bg-surface-muted"
         />
       ) : visibleItems.length === 0 ? (
-        <p className="text-sm text-muted">{t("empty")}</p>
+        <div>
+          <p className="text-sm text-muted">{t("empty")}</p>
+          {cursor && (
+            <Button disabled={loadingMore} onClick={() => void loadMore()}>
+              {t("loadMore")}
+            </Button>
+          )}
+        </div>
       ) : (
         <>
-          <AdminTable
-            caption={t("colTitle")}
-            columns={[
-              { key: "title", label: t("colTitle") },
-              { key: "type", label: t("colType") },
-              { key: "location", label: t("colLocation") },
-              { key: "author", label: t("colAuthor") },
-              { key: "language", label: t("colLanguage") },
-              { key: "status", label: t("colStatus") },
-              { key: "revision", label: t("colRevision") },
-              { key: "updated", label: t("colUpdated") },
-              { key: "actions", label: t("colActions"), className: "text-right" },
-            ]}
-          >
+          <ul className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
             {visibleItems.map((item) => {
-              const menuItems: RowAction[] = [];
-              const editable =
-                item.canAuthor && ["draft", "changes_requested"].includes(item.status);
-              function action(key: string, onSelect: () => void) {
-                menuItems.push({ key, label: t(key), disabled: acting, onSelect });
+              const editable = item.canAuthor && item.status !== "archived";
+              const canPublish =
+                item.canPublish && editable && !["published", "rejected"].includes(item.status);
+              const hasDraft = !!item.hasChanges;
+              const live = item.liveRevisionId;
+              function open(duplicate = false) {
+                void edit(item.id, duplicate).catch((e) => setError(errorText(e)));
               }
-              function begin(operation: "restore" | "withdraw" | "revise") {
-                action(operation, () => {
-                  if (window.confirm(t(operation) + " · " + item.titleEn + "?"))
-                    void act(
-                      item.id,
-                      async () => {
-                        const draft = await manageContentDraft(item.id, operation);
-                        await edit(draft.revisionId);
-                      },
-                      tc("saved"),
-                    );
-                });
-              }
-              if (editable)
-                action("edit", () => void edit(item.id).catch((e) => setError(errorText(e))));
-              if (item.canAuthor && ["archived", "draft"].includes(item.status))
-                action(
-                  "duplicate",
-                  () => void edit(item.id, true).catch((e) => setError(errorText(e))),
+              function publish() {
+                if (!window.confirm(d("confirm") + "\n" + item.titleEn)) return;
+                void act(
+                  item.id,
+                  async () => {
+                    let id = item.id,
+                      version = item.version;
+                    if (item.status === "unpublished") {
+                      const draft = await manageContentDraft(id, "revise", version);
+                      id = draft.revisionId;
+                      version = (await getContentRevision(id)).revision.version;
+                    }
+                    await publishRevision(id, version);
+                  },
+                  t("published"),
                 );
-              if (item.canAuthor && ["submitted", "under_review"].includes(item.status))
-                begin("withdraw");
-              if (item.canAuthor && item.status === "archived") begin("restore");
-              if (item.canAuthor && ["approved", "published", "unpublished"].includes(item.status))
-                begin("revise");
-              if (item.canReview && ["submitted", "under_review"].includes(item.status))
-                action("review", () => router.push("/admin/review-publish?section=queue"));
-              if (item.canPublish && item.status === "approved")
-                action("publish", () => {
-                  if (window.confirm(t("publish") + " · " + item.titleEn + "?"))
-                    void act(item.id, () => publishRevision(item.id), t("published"));
-                });
-              if (item.canPublish && item.status === "published")
-                action("unpublish", () => {
-                  const reason = window.prompt(t("reason"));
-                  if (reason?.trim())
-                    void act(
-                      item.id,
-                      () => unpublishContent(item.id, reason.trim()),
-                      t("unpublished"),
-                    );
-                });
-              if (
-                onAddToQuestionSet &&
-                item.type === "question" &&
-                ["approved", "published"].includes(item.status)
-              )
-                action("addToSet", () => onAddToQuestionSet(item));
-              if (editable)
-                action(item.status === "draft" ? "submit" : "resubmit", () => {
-                  if (window.confirm(t("submit") + "?"))
-                    void act(item.id, () => submitContentForReview(item.id), t("submitted"));
-                });
-              if (item.canAuthor && !["published", "archived"].includes(item.status))
-                action("archive", () => setConfirmingId(item.id));
+              }
+              function unpublish(andEdit: boolean) {
+                if (!live) return;
+                const reason = getReason(d("reason"), d("reasonError"));
+                if (reason && window.confirm(d("remove") + "\n" + item.titleEn))
+                  void act(
+                    item.id,
+                    async () => {
+                      await unpublishContent(live, reason);
+                      if (andEdit) await edit(item.id);
+                    },
+                    t("unpublished"),
+                  );
+              }
+              function archive() {
+                const reason = getReason(d("reason"), d("reasonError"));
+                if (
+                  !reason ||
+                  !window.confirm((live ? d("remove") + "\n" : "") + t("confirmArchive"))
+                )
+                  return;
+                void act(
+                  item.id,
+                  async () => {
+                    if (live) await unpublishContent(live, reason);
+                    await archiveContentRevision(item.id, {
+                      expectedVersion: item.version,
+                      reason,
+                    });
+                  },
+                  t("archived"),
+                );
+              }
+              function release() {
+                const reason = getReason(d("reason"), d("reasonError"));
+                if (reason)
+                  void act(
+                    item.id,
+                    () =>
+                      callBackend("contentModeration", {
+                        operation: "release",
+                        revisionId: item.id,
+                        reason,
+                      }),
+                    d("released"),
+                  );
+              }
               return (
-                <tr key={item.id} className="transition-colors hover:bg-surface-muted/50">
-                  <td className={adminTableCellClass}>
-                    <span className="block max-w-56 truncate text-[13px] font-semibold text-ink">
-                      {item.titleEn}
-                    </span>
-                    {typeof item.reviewComment === "string" && item.reviewComment ? (
-                      <span className="mt-0.5 block max-w-56 truncate text-xs text-warning">
-                        {item.reviewComment}
+                <li
+                  key={item.id}
+                  className="grid min-w-0 items-start gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto]"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                      <StatusBadge status={hasDraft ? "published" : item.status} />
+                      {hasDraft && item.status !== "draft" && <StatusBadge status={item.status} />}
+                      <span>
+                        {item.type === "question_set" ? d("set") : studio("type." + item.type)} · r
+                        {item.revisionNumber} · {item.language}
                       </span>
-                    ) : null}
-                  </td>
-                  <td className={adminTableCellMutedClass}>
-                    {item.type}
-                    {typeof item.resourceKind === "string" ? ` · ${item.resourceKind}` : ""}
-                  </td>
-                  <td className={`${adminTableCellMutedClass} max-w-64 truncate`}>
-                    {breadcrumb(item) || "—"}
-                  </td>
-                  <td className={adminTableCellMutedClass}>
-                    {authorNames.get(item.contributorUid) ??
-                      item.contributorUid?.slice(0, 8) ??
-                      "—"}
-                  </td>
-                  <td className={adminTableCellMutedClass}>{item.language ?? "—"}</td>
-                  <td className={adminTableCellClass}>
-                    <StatusBadge status={item.status} />
-                  </td>
-                  <td className={`${adminTableCellMutedClass} tabular-nums`}>
-                    r{item.revisionNumber}
-                  </td>
-                  <td className={`${adminTableCellMutedClass} tabular-nums`}>
-                    {typeof item.updatedAt === "string" ? item.updatedAt.slice(0, 10) : "—"}
-                  </td>
-                  <td className={adminTableCellClass + " sticky right-0 bg-surface"}>
-                    {confirmingId === item.id ? (
-                      <ConfirmInline
-                        prompt={t("confirmArchive")}
-                        confirmLabel={t("archive")}
-                        onConfirm={() =>
-                          void act(item.id, () => archiveContentRevision(item.id), t("archived"))
-                        }
-                        onCancel={() => setConfirmingId(null)}
-                      />
-                    ) : (
-                      <span className="flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => void openPreview(item)}
-                        >
-                          {t("preview")}
-                        </Button>
+                      {item.held && <strong className="text-danger">{d("hold")}</strong>}
+                    </div>
+                    <h3 className="break-words text-base font-bold text-ink">{item.titleEn}</h3>
+                    {hasDraft && <p className="text-sm font-semibold text-brand">{d("changes")}</p>}
+                    <p className="break-words text-xs leading-5 text-ink-soft">
+                      {breadcrumb(item)}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {t("author")} ·{" "}
+                      {authorNames.get(item.contributorUid) ?? item.contributorUid?.slice(0, 8)} ·{" "}
+                      {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "—"}
+                    </p>
+                    {item.reviewComment && (
+                      <p className="break-words text-sm text-warning">{item.reviewComment}</p>
+                    )}
+                  </div>
+                  <div className="flex max-w-full flex-wrap items-start gap-1.5 md:max-w-96 md:justify-end">
+                    <Button variant="ghost" size="sm" onClick={() => void openPreview(item)}>
+                      {hasDraft ? d("draft") : t("preview")}
+                    </Button>
+                    {editable && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-leave-editor=""
+                        disabled={acting}
+                        onClick={() => open()}
+                      >
+                        {hasDraft ? d("continue") : tc("edit")}
+                      </Button>
+                    )}
+                    {canPublish && (
+                      <Button size="sm" disabled={acting} onClick={publish}>
+                        {d(publishLabel(item))}
+                      </Button>
+                    )}
+                    {item.canAuthor && item.status === "archived" && (
+                      <Button size="sm" disabled={acting} onClick={() => restore(item, "restore")}>
+                        {t("restore")}
+                      </Button>
+                    )}
+                    <details className="group relative text-sm">
+                      <summary
+                        className="flex min-h-9 cursor-pointer list-none items-center justify-center rounded-lg border border-border px-3 font-bold text-ink hover:bg-brand-soft"
+                        aria-label={t("rowActions")}
+                      >
+                        •••
+                      </summary>
+                      <fieldset
+                        disabled={acting}
+                        className="mt-1 flex max-w-64 flex-col items-stretch rounded-lg border border-border bg-surface p-1 shadow-card [&>button]:justify-start [&>button]:text-left"
+                      >
+                        {hasDraft && live && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void openPreview({ ...item, id: live })}
+                          >
+                            {d("live")}
+                          </Button>
+                        )}
                         {editable && (
                           <Button
                             size="sm"
-                            variant="secondary"
-                            onClick={() => void edit(item.id).catch((e) => setError(errorText(e)))}
+                            variant="ghost"
+                            data-leave-editor=""
+                            onClick={() => open()}
                           >
-                            {tc("edit")}
+                            {hasDraft ? tc("edit") : d("continue")}
                           </Button>
                         )}
-                        <RowActionsMenu label={t("rowActions")} items={menuItems} />
-                      </span>
-                    )}
-                  </td>
-                </tr>
+                        {item.canAuthor && !item.held && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            data-leave-editor=""
+                            onClick={() => open(true)}
+                          >
+                            {t("duplicate")}
+                          </Button>
+                        )}
+                        {onAddToQuestionSet && item.canAuthor && item.status === "published" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onAddToQuestionSet(item)}
+                          >
+                            {t("addToSet")}
+                          </Button>
+                        )}
+                        {editable && item.status === "draft" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              void act(
+                                item.id,
+                                () => submitContentForReview(item.id),
+                                t("submitted"),
+                              )
+                            }
+                          >
+                            {t("submit")}
+                          </Button>
+                        )}
+                        {item.canReview && ["submitted", "under_review"].includes(item.status) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => router.push("/admin/review-publish?section=queue")}
+                          >
+                            {t("review")}
+                          </Button>
+                        )}
+                        {hasDraft && editable && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              if (window.confirm(d("discardConfirm")))
+                                void act(
+                                  item.id,
+                                  () =>
+                                    archiveContentRevision(item.id, {
+                                      discard: true,
+                                      expectedVersion: item.version,
+                                    }),
+                                  d("discarded"),
+                                );
+                            }}
+                          >
+                            {d("discard")}
+                          </Button>
+                        )}
+                        {live && item.canPublish && (
+                          <>
+                            <Button size="sm" variant="ghost" onClick={() => unpublish(true)}>
+                              {d("unpublishEdit")}
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => unpublish(false)}>
+                              {t("unpublish")}
+                            </Button>
+                          </>
+                        )}
+                        {editable && (!live || item.canPublish) && (
+                          <Button size="sm" variant="ghost" onClick={archive}>
+                            {t("archive")}
+                          </Button>
+                        )}
+                        {item.canModerate && item.held && (
+                          <Button size="sm" variant="ghost" onClick={release}>
+                            {d("release")}
+                          </Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => void openPreview(item)}>
+                          {d("history")}
+                        </Button>
+                        {item.canModerate && (
+                          <Button size="sm" variant="ghost" onClick={() => void openPreview(item)}>
+                            {d("events")}
+                          </Button>
+                        )}
+                        {item.canModerate && !item.type.startsWith("question") && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => router.push("/admin/membership")}
+                          >
+                            {d("access")}
+                          </Button>
+                        )}
+                      </fieldset>
+                    </details>
+                  </div>
+                </li>
               );
             })}
-          </AdminTable>
+          </ul>
           {cursor ? (
             <Button
               type="button"
@@ -653,14 +863,29 @@ export function ContentLibrary({
           className="space-y-3 rounded-2xl border border-border bg-surface px-4 py-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="cms-preview-title" className="font-display text-base font-extrabold text-ink">
+            <h3
+              id="cms-preview-title"
+              className="scroll-mt-20 font-display text-base font-extrabold text-ink"
+            >
               {preview.titleEn}
             </h3>
             <StatusBadge status={preview.status} />
           </div>
           <p className="text-xs font-semibold text-muted">
-            {breadcrumb(preview)} · {preview.type} · revision {preview.revisionNumber}
+            {breadcrumb(preview)} ·{" "}
+            {preview.type === "question_set" ? d("set") : studio("type." + preview.type)} ·{" "}
+            {t("colRevision")} {preview.revisionNumber}
           </p>
+          {preview.titleHi && (
+            <p lang="hi" className="font-bold">
+              {preview.titleHi}
+            </p>
+          )}
+          {typeof preview.descriptionHi === "string" && (
+            <p lang="hi" className="whitespace-pre-wrap text-sm">
+              {preview.descriptionHi}
+            </p>
+          )}
           {typeof preview.descriptionEn === "string" && preview.descriptionEn ? (
             <p className="text-sm leading-6 text-ink-soft">{preview.descriptionEn}</p>
           ) : null}
@@ -700,11 +925,17 @@ export function ContentLibrary({
           {preview.type === "question" ? (
             <div className="space-y-2 text-sm leading-6 text-ink-soft">
               <p className="font-semibold text-ink">{String(preview.statementEn ?? "")}</p>
+              {typeof preview.statementHi === "string" && <p lang="hi">{preview.statementHi}</p>}
               {Array.isArray(preview.options) && preview.options.length > 0 ? (
                 <ul className="list-disc pl-5">
-                  {(preview.options as { id?: unknown; labelEn?: unknown }[]).map((o, i) => (
-                    <li key={i}>{String(o.labelEn ?? "")}</li>
-                  ))}
+                  {(preview.options as { id?: unknown; labelEn?: unknown; labelHi?: string }[]).map(
+                    (o, i) => (
+                      <li key={i}>
+                        {String(o.labelEn ?? "")}
+                        {o.labelHi && <span lang="hi"> · {o.labelHi}</span>}
+                      </li>
+                    ),
+                  )}
                 </ul>
               ) : null}
             </div>
@@ -712,14 +943,52 @@ export function ContentLibrary({
           <LessonBlocks blocks={preview.blocks} />
           {preview.type === "question_set" && <SetPreview items={preview.questionItems} />}
 
-          {history.length > 1 ? (
-            <p className="text-xs text-muted">
-              {t("history")}:{" "}
-              {history
-                .map((h) => `r${h.revisionNumber} (${ts.has(h.status) ? ts(h.status) : h.status})`)
-                .join(" · ")}
-            </p>
-          ) : null}
+          <h4 className="font-bold text-brand">{d("history")}</h4>
+          <ol className="divide-y divide-border text-sm">
+            {history.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center gap-2 py-2">
+                <strong>r{h.revisionNumber}</strong>
+                <StatusBadge status={h.status} />
+                <span className="break-words">
+                  {h.titleEn} · {h.editedBy?.slice(0, 8)} ·{" "}
+                  {h.createdAt && new Date(h.createdAt).toLocaleString()}
+                </span>
+                {h.publishedAt && (
+                  <span>
+                    {h.publicationMethod === "direct" ? d("directMethod") : ts("published")} ·{" "}
+                    {new Date(h.publishedAt).toLocaleString()} · {h.publishedBy?.slice(0, 8)}
+                  </span>
+                )}
+                {h.changeSummary && <p className="break-words">{h.changeSummary}</p>}
+                <Button variant="ghost" size="sm" onClick={() => void openPreview(h)}>
+                  {t("preview")}
+                </Button>
+                {preview.canAuthor &&
+                  ["published", "unpublished", "archived"].includes(history[0]?.status) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={acting}
+                      onClick={() => restore(h, "history")}
+                    >
+                      {d("previous")}
+                    </Button>
+                  )}
+              </li>
+            ))}
+          </ol>
+          {preview.canModerate && (
+            <section className="space-y-2 text-sm">
+              <h4 className="font-bold text-brand">{d("events")}</h4>
+              {events.map((event, i) => (
+                <p key={i} className="break-all">
+                  {event.at && new Date(event.at).toLocaleString()} ·{" "}
+                  {eventLabel.has(event.action) ? eventLabel(event.action) : event.action} ·{" "}
+                  {event.actorUid} · {event.revisionId} {event.reason && " · " + event.reason}
+                </p>
+              ))}
+            </section>
+          )}
           <Button type="button" variant="secondary" size="sm" onClick={() => setPreview(null)}>
             {t("closePreview")}
           </Button>

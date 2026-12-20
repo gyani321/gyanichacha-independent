@@ -1,5 +1,9 @@
 # CMS Architecture — GyaniChacha Content Management (Phase 5C–5I)
 
+## Phase 8.3 · Current CMS
+
+Use the [shared lifecycle](CMS_CONTENT_LIFECYCLE.md) and [authorization matrix](CMS_PERMISSION_MATRIX.md) in place of mandatory review below. Workspace results group versions by stable ID, page on that ID and expose action capabilities. The editor opens scoped detail, including private keys only when permitted. Saving a published item forks once. A transaction validates the working revision and replaces the live projection. Administrative removal and release are separate audited operations. Older phase notes follow.
+
 **Status:** Implemented progressively in the Phase 5 sprint (v0.12.0 target). Emulator-first;
 cloud accounts domain remains emulator-gated until the reviewed 5B.1F split (see inventory).
 

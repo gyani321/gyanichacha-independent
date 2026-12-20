@@ -29,10 +29,10 @@ export const REVISION_STATUSES = [
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
 
 const TRANSITIONS: Readonly<Record<RevisionStatus, readonly RevisionStatus[]>> = {
-  draft: ["submitted", "archived"],
-  submitted: ["under_review", "archived", "draft"],
-  under_review: ["draft", "approved", "changes_requested", "rejected", "archived"],
-  changes_requested: ["submitted", "archived"],
+  draft: ["submitted", "archived", "published"],
+  submitted: ["under_review", "archived", "draft", "published"],
+  under_review: ["published", "draft", "approved", "changes_requested", "rejected", "archived"],
+  changes_requested: ["submitted", "archived", "published"],
   rejected: ["archived"],
   approved: ["published", "archived"],
   published: ["unpublished"],
@@ -44,19 +44,13 @@ export function canTransition(from: RevisionStatus, to: RevisionStatus): boolean
   return TRANSITIONS[from].includes(to);
 }
 
-/** Revisions in these states may be edited (by owner-contributor or editor/super-admin). */
+/** Authors can open any current resource after restoration. Only the draft is mutable. */
 export function isEditable(status: RevisionStatus): boolean {
-  return status === "draft" || status === "changes_requested";
+  return status !== "archived";
 }
 
-/** Approved and published revisions are immutable for everyone, including staff. */
 export function isImmutable(status: RevisionStatus): boolean {
-  return (
-    status === "submitted" ||
-    status === "under_review" ||
-    status === "approved" ||
-    status === "published"
-  );
+  return status !== "draft";
 }
 
 export const APPLICATION_STATUSES = [

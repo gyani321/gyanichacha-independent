@@ -17,7 +17,15 @@ test("compiled handlers and route staging membership checks", async () => {
   const ref = store.collection("stagingTesters").doc();
   const uid = ref.id;
   const auth = { uid, token: { email_verified: true } };
-  for (const name of _assessmentCallableNames) {
+  for (const name of [
+    ..._assessmentCallableNames,
+    "reportContent","contentModeration","getPublishingAccess","setPublishingAccess",
+    "studentBilling",
+    "billingAdmin",
+    "getMembership",
+    "membershipAdmin",
+    "configureMembership",
+  ]) {
     expect(hasBackendHandler(name), name).toBe(true);
     await expect(assertRouteCloudAccess(name, auth)).rejects.toMatchObject({
       status: "permission-denied",

@@ -1,5 +1,21 @@
 # Known Issues and Limitations
 
+## Phase 8.3 · Local results and release limits
+
+- The pre-change queue hid approval controls after Start review until a preview was reopened. Optional decisions and authorized direct publication now work on isolated fixtures. The owner still needs to inspect the four reported live records. See the [diagnosis and live checks](PHASE_08_3_REPORT.md).
+- Saving a draft protects material after a successful server response. Unsaved text after a network error stays in the open tab. Offline persistence and automatic conflict merging are unavailable. Autosave is opt-in on material forms. Questions, sets and assessment definitions use explicit saves.
+- Changing or withdrawing a referenced question pauses new delivery of the affected assessment until a valid assessment revision is published. Active attempts retain original inputs. Treat a prior backend that ignores holds or snapshots as incompatible after new writes.
+- The assessment category now fits in the full-width report form at the tested desktop size. Reports retain the delivered revision. History preserves the publication details of older releases even when their badge indicates that they are no longer current.
+- Browser coverage uses synthetic Chrome sessions with a loopback transport bridge. Hosted CSP, live data, indexes, load, quotas and Storage uploads remain unverified. Catalogue and reference queries are bounded. Use Load more where offered. No live gateway, AI retrieval, paid service or production rollout was exercised.
+
+## Phase 8.2 · Local payment infrastructure
+
+No real provider, auto-debit, hosted webhook, background reconciliation, private billing export or tax invoice exists. Mock checkout expiry and reconciliation are demand-driven. Views are bounded. Prepaid renewal refund semantics are provisional. See [remaining decisions](BILLING_CONFIGURATION_REQUIREMENTS.md).
+
+## Phase 8.1 · Membership and entitlements
+
+Owner live acceptance is pending. No paid activation, private premium video hosting or scheduled lifecycle processing exists. The membership and admin lists have [read limits](MEMBERSHIP_ARCHITECTURE.md) and can omit items in larger catalogues. Review scale and pagination before expansion. Locked attempts retain their original deadlines. Public video IDs may be shared once viewed. The local browser test bridges emulator calls to Next, so hosted CSP, deployment and production indexes remain untested.
+
 ## Phase 7.3 · staging follow-up
 
 Live CBSE configuration has not been inspected or modified. Confirm missing versus inactive rows in [class setup](ACADEMIC_ONBOARDING.md). The original hosted generic save failure was not reproduced on clean local data. Firestore emulator tests do not verify production index availability. A successful local retry cannot establish the cause of a past hosted failure. See [report](PHASE_07_3_REPORT.md). Batch order is local authoring order. Use a question set to persist order. Save before navigating away.

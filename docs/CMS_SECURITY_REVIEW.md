@@ -1,5 +1,9 @@
 # CMS Security Review (Phase 5I)
 
+## Phase 8.3 · Current controls
+
+The [permission matrix](CMS_PERMISSION_MATRIX.md) replaces older publication prerequisites. Private working copies, the publication grant and independent administrative hold are verified server-side. New attempts use only eligible current revisions. The reporting path checks delivery, conceals the reporter and enforces duplicate and hourly controls. Refer to the [8.3 matrix](PHASE_08_3_TEST_MATRIX.md) for local coverage and excluded live or Storage checks. Historical results below apply to their named phase.
+
 ## What was verified (integration + browser evidence in QA docs)
 
 - **Authorization:** every CMS callable re-reads `users/{uid}` (verified email + active status +

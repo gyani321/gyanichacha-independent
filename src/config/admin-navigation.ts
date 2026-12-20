@@ -86,6 +86,12 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
         requiredPermission: "content.write",
       },
       {
+        key: "membership",
+        href: "/admin/membership",
+        icon: "star",
+        requiredPermission: "admin.bootstrap",
+      },
+      {
         key: "auditLogs",
         href: "/admin/audit-logs",
         icon: "clock",

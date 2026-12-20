@@ -507,11 +507,23 @@ describe("student learning delivery", () => {
     const v1Blocks = resultData(stillV1).blocks as Record<string, unknown>[];
     expect(v1Blocks[0]).toMatchObject({ text: "Counting" });
 
+    const policyChange = {
+      kind: "resource", id: v2Id, version: 0,
+      policy: { premium: true, coins: null, badgeId: null },
+    };
+    expect((await call(editorUser, "configureMembership", policyChange)).status).toBe(403);
+    expect((await call(superAdmin, "configureMembership", policyChange)).status).toBe(200);
+    const fetchLesson = () => call(studentA, "getLearningResource", { contentId: lessonContentId });
+    expect((await fetchLesson()).status).toBe(403);
     await call(editorUser, "submitContentForReview", { revisionId: v2Id });
     await call(reviewerUser, "startReview", { revisionId: v2Id });
     await call(reviewerUser, "approveRevision", { revisionId: v2Id });
     const published2 = await call(superAdmin, "publishRevision", { revisionId: v2Id });
     expect(published2.status).toBe(200);
+    expect((await fetchLesson()).status).toBe(403);
+    expect((await call(superAdmin, "configureMembership", {
+      ...policyChange, version: 1, policy: { ...policyChange.policy, premium: false },
+    })).status).toBe(200);
 
     const nowV2 = await call(studentA, "getLearningResource", { contentId: lessonContentId });
     expect(nowV2.status).toBe(200);

@@ -1,5 +1,17 @@
 # Roadmap
 
+## Phase 8.3 · Direct publishing, editing and moderation
+
+The approved local scope covers contributor publication grants, direct publication, editing in place, private updates, version history, student reports and administrative holds. See [tracker](PHASE_08_TRACKER.md) and [release instructions](PHASE_08_3_REPORT.md). Hosted acceptance is an owner step. Phase 9 remains planned and unstarted. No AI, provider activation or deployment is included here.
+
+## Phase 8.2 · Local payment infrastructure
+
+Local checkout, verified event handling, membership periods, coupon controls and billing history are in scope. Provider onboarding, Razorpay integration and live payments remain separate. Phase 9 has not started.
+
+## Phase 8.1 · Membership and entitlements
+
+Phase 8.1 covers configurable plans, educational unlocks, entitlements and membership screens. See the [Phase 8 tracker](PHASE_08_TRACKER.md). Payments, live changes and Phase 9 remain outside this approval.
+
 ## Phase 7.3 · approved administration work
 
 Local scope includes board/class setup, CMS revision recovery, question authoring and audited Super Admin self-review. See [Phase 7.3](PHASE_07_3_REPORT.md). No Phase 8 work or deployment.
@@ -232,13 +244,13 @@ Exit gate: scoring and reward ledgers are correct under replay, failure and conc
 
 ## Phase 8 — Premium membership, rewards and payments
 
-**Status:** Not started
+**Status:** Phases 8.1 and 8.2 implemented locally. Razorpay remains proposed and requires separate owner approval.
 
 Goals:
 
 - Entitlement model and feature gates.
 - Reward catalogue and coin redemption.
-- Razorpay integration in test mode.
+- Future Razorpay test-mode integration after separate approval.
 - Subscription management and webhook verification.
 - Parent-controlled purchase flow.
 - Pricing/reward configuration.

@@ -163,7 +163,7 @@ export function StatusBadge({ status }: { status: string | null | undefined }) {
 }
 
 interface CascadeProps {
-  locked?: boolean;
+  locked?: boolean;lockSubject?:boolean;
   subjectId?: string;
   onSubject?: (id: string) => void;
   curriculumId: string;
@@ -294,7 +294,7 @@ export function CurriculumCascade(props: CascadeProps) {
           {t("subject")}
           <select
             className={cn(selectClass, "mt-1")}
-            disabled={!props.curriculumId}
+            disabled={!props.curriculumId||props.lockSubject}
             value={props.subjectId ?? ""}
             onChange={(e) => {
               props.onSubject?.(e.target.value);

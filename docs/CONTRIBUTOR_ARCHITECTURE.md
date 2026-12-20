@@ -1,5 +1,9 @@
 # Contributor Architecture (Phase 5I foundation)
 
+## Phase 8.3 · Contributor publishing
+
+Approval and scope continue to gate participation. An optional `directPublishing` boolean on the approved contributor profile controls direct publication and removal of that contributor's eligible work. Only Super Admin changes grants. The server checks the stored user and profile in write transactions. Contributors receive no administrative permissions, application directory or moderation inbox. See the [current policy](DIRECT_PUBLISHING_POLICY.md).
+
 ## Model decision (ADR-035 pattern)
 
 Contributor is a **dedicated role** (`users.role = "contributor"`, `accountKind = "contributor"`,

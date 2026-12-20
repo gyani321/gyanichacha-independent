@@ -128,3 +128,56 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## 9. Permanent checkpoint and recovery protocol
+
+Applies to every current and future GyaniChacha development session and phase.
+Keep these concise working records current alongside the phase tracker and handover.
+
+### Resume in order
+
+1. Read `AGENTS.md`.
+2. Read [ACTIVE_TASK.md](docs/ACTIVE_TASK.md) for the approved requirements, acceptance criteria, restrictions and status.
+3. Read [CHECKPOINT.md](docs/CHECKPOINT.md) for phase, Git HEAD, completed, in-progress and pending modules, changed files, architectural decisions, known defects, last successful validation, working-tree state and running services.
+4. Read [RESUME.md](docs/RESUME.md) for the exact next step, source paths, commands, outstanding errors, pending verification and work to skip.
+5. Read [TEST_PROGRESS.md](docs/TEST_PROGRESS.md) for actual PASS, FAIL, BLOCKED and NOT TESTED results. Include scope, evidence, blockers and rerun outcomes.
+6. Inspect `git rev-parse HEAD`, `git status --short --branch --untracked-files=all`, relevant staged and unstaged diffs and untracked files.
+7. Follow section 1 before changes. Verify recorded state against actual source and test evidence. Resolve discrepancies before relying on a checkpoint.
+8. Continue at the first incomplete approved step. Never infer completion from partial work, restart completed modules unnecessarily or repeat expensive successful tests unless subsequent changes invalidate them.
+
+### Save incrementally
+
+Initialize the active task from owner approval before major implementation.
+Refresh the recovery files before each major task, after each logical module,
+before resource-intensive tests, after important results or significant fixes,
+whenever blocked, before context compaction where possible and before voluntarily
+ending a session. Update changed facts immediately. Never defer all records to phase end.
+
+When remaining usage is visible, apply these thresholds cumulatively.
+
+- Below 25%, prioritize finishing the current small module.
+- Below 15%, avoid starting large modules.
+- Below 10%, save the checkpoint and pending work, safely clean up task test processes and pause substantive implementation.
+
+Exact usage may be unavailable. Use frequent incremental saves in that case.
+Never wait for exhaustion to save progress.
+
+### Protect the workstation and repository
+
+Follow the applicable phase's memory-efficient strategy. Run suites sequentially
+with bounded workers and JVM memory as in the [8.2 matrix](docs/PHASE_08_2_TEST_MATRIX.md).
+Record running development and test services before interruption, including
+ownership, ports and PIDs when known. Prevent emulator leaks. When appropriate,
+verify ownership, gracefully stop only processes started by this task and check
+shutdown. Preserve persistent emulator data and isolate disposable tests.
+
+Preserve all existing uncommitted work. Never run `git reset --hard`, `git clean`,
+stash, commit, push or deploy without explicit owner approval. Keep temporary
+archives, credentials and private data out of Git and recovery notes.
+
+### Close a phase
+
+Only on genuine completion, finalize the phase report, record actual verification,
+update the phase documents required by section 2 and mark the active task complete.
+Preserve the next planned phase in the handoff and wait for separate owner approval
+before starting it.

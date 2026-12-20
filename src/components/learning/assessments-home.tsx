@@ -192,10 +192,10 @@ export function AssessmentsHome() {
                     </span>
                   </span>
                   <Link
-                    href={withLearnerQuery(`/assessments/${encodeURIComponent(a.id)}`, learnerId)}
+                    href={withLearnerQuery(a.locked?"/membership":`/assessments/${encodeURIComponent(a.id)}`, learnerId)}
                     className={buttonStyles({ size: "sm" })}
                   >
-                    {resume ? t("resume") : t("start")}
+                    {a.locked?(locale==="hi"?"बंद":"Locked"):resume ? t("resume") : t("start")}
                   </Link>
                 </li>
               );

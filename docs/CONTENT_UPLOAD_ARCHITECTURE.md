@@ -1,5 +1,9 @@
 # Content Upload Architecture (Phase 5D/5E/5I.5)
 
+## Phase 8.3 · Existing attachments
+
+Editors hydrate existing asset IDs. Detaching a resource file changes the draft only. Publication validates ownership or permitted staff access, verification status and a matching file kind. The hosted Spark interface retains the Storage capability gate. External video links and text lessons, notes and resources remain available without enabling uploads.
+
 Pipeline (identical for video files, PDFs, images):
 
 1. **Intent** — `createUploadIntent` (callable): caller must be editor/super-admin or approved

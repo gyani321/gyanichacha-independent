@@ -55,6 +55,7 @@ export interface LearningTopicSummary {
 }
 
 export interface LearningResourceSummary {
+  readonly locked?: boolean;
   readonly contentId: string;
   readonly revisionId: string;
   readonly type: string;

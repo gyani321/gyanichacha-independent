@@ -1,3 +1,4 @@
+import { accessFor } from "./access";
 import { FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
@@ -328,6 +329,8 @@ async function loadTopics(
 // ---------------------------------------------------------------------------
 
 interface PublishedDoc {
+  readonly accessPolicy?: unknown;
+  locked?: boolean;
   readonly contentId: string;
   readonly revisionId: string;
   readonly type: string;
@@ -352,6 +355,7 @@ interface PublishedDoc {
 
 function projectPublished(id: string, d: Doc): PublishedDoc {
   return {
+    accessPolicy: d.accessPolicy,
     contentId: str(d.contentId) ?? id,
     revisionId: str(d.revisionId) ?? "",
     type: str(d.type) ?? "",
@@ -397,6 +401,8 @@ async function loadPublishedByTopic(
         languageAllowed(learner, p.language),
     )
     .sort((a, b) => a.publishedAtMs - b.publishedAtMs || a.contentId.localeCompare(b.contentId));
+  const access = accessFor(learner);
+  await Promise.all(items.map(async (p) => { p.locked = !(await access.allows(p)); }));
   return { items, truncated: snap.docs.length >= 101 };
 }
 
@@ -417,6 +423,8 @@ async function loadPublishedByCurriculum(
         languageAllowed(learner, p.language),
     )
     .sort((a, b) => a.publishedAtMs - b.publishedAtMs || a.contentId.localeCompare(b.contentId));
+  const access = accessFor(learner);
+  await Promise.all(items.map(async (p) => { p.locked = !(await access.allows(p)); }));
   return { items, truncated: snap.docs.length >= 501 };
 }
 
@@ -428,7 +436,8 @@ async function loadPublishedRevision(
   const snap = await db().doc(`contentRevisions/${published.revisionId}`).get();
   if (!snap.exists) throw notFound("Learning resource");
   const data = snap.data() as Doc;
-  if (str(data.status) !== "published" || str(data.contentId) !== published.contentId) {
+  if (str(data.status) !== "published" || str(data.contentId) !== published.contentId ||
+      data.curriculumId !== published.curriculumId || data.type !== published.type) {
     throw notFound("Learning resource");
   }
   return data;
@@ -529,10 +538,12 @@ async function loadLearnerState(profileId: string): Promise<Doc | null> {
 // ---------------------------------------------------------------------------
 
 async function assertPublishedEligible(
-  _learner: ResolvedLearner,
+  learner: ResolvedLearner,
   published: PublishedDoc,
   curricula: readonly CurriculumDoc[],
 ): Promise<void> {
+  if (!languageAllowed(learner, published.language)) throw notFound("Learning resource");
+  await accessFor(learner).requireAccess(published);
   const curriculum = curricula.find((c) => c.id === published.curriculumId);
   if (!curriculum) throw permissionDenied("This learning resource is not available for you.");
   if (
@@ -609,7 +620,7 @@ async function subjectsSummary(learner: ResolvedLearner) {
           chapterBelongsToSubject(ch, curriculum, subjectId),
         );
         const subjectPublished = bySubject.get(subjectId) ?? [];
-        const required = subjectPublished.filter((p) => isRequiredResourceType(p.type));
+        const required = subjectPublished.filter((p) => !p.locked && isRequiredResourceType(p.type));
         const agg = aggregateProgress(
           required.length > 0
             ? [
@@ -688,7 +699,7 @@ export const getSubjectChapters = onCall(
       if (!chapterBelongsToSubject(chapter, curriculum, input.subjectId)) continue;
       const { topics } = await loadTopics(chapter.id);
       const chapterPublished = byChapter.get(chapter.id) ?? [];
-      const required = chapterPublished.filter((p) => isRequiredResourceType(p.type));
+      const required = chapterPublished.filter((p) => !p.locked && isRequiredResourceType(p.type));
       // Topic-level aggregation needs per-topic required sets.
       const perTopic = topics.map((topic) => {
         const topicRequired = required
@@ -762,7 +773,7 @@ export const getChapterTopics = onCall(
     const topicOut = topics.map((topic) => {
       const topicPublished = byTopic.get(topic.id) ?? [];
       const required = topicPublished
-        .filter((p) => isRequiredResourceType(p.type))
+        .filter((p) => !p.locked && isRequiredResourceType(p.type))
         .map((p) => ({ contentId: p.contentId, revisionId: p.revisionId }));
       const agg = topicProgress({ requiredResources: required, progressByContentId: progress });
       return {
@@ -808,11 +819,12 @@ function resourceSummary(p: PublishedDoc, record?: ProgressDoc) {
     contentId: p.contentId,
     revisionId: p.revisionId,
     type: p.type,
-    required: isRequiredResourceType(p.type),
+    required: !p.locked && isRequiredResourceType(p.type),
     titleEn: p.titleEn,
     titleHi: p.titleHi,
-    descriptionEn: p.descriptionEn,
-    descriptionHi: p.descriptionHi,
+    locked: !!p.locked,
+    descriptionEn: p.locked ? null : p.descriptionEn,
+    descriptionHi: p.locked ? null : p.descriptionHi,
     language: p.language,
     difficulty: p.difficulty,
     videoSourceType: p.videoSourceType,
@@ -867,7 +879,10 @@ export const getTopicResources = onCall(
         curriculumId: curriculum.id,
         subjectId,
       },
-      resources: items.map((p) => resourceSummary(p, progress.get(p.contentId))),
+      resources: items
+        .filter((p) => p.curriculumId === curriculumId && p.chapterId === chapterId &&
+          (!p.subjectId || !curriculum.subjectIds.length || curriculum.subjectIds.includes(p.subjectId)))
+        .map((p) => resourceSummary(p, progress.get(p.contentId))),
       truncated,
     };
   },
@@ -914,6 +929,7 @@ function sanitizeBlocks(raw: unknown): Record<string, unknown>[] {
     }
     if (Array.isArray(b.rows)) {
       clean.rows = (b.rows as unknown[])
+        .map(r=>Array.isArray(r)?r:(r as Doc|null)?.cells)
         .filter((r): r is unknown[] => Array.isArray(r))
         .slice(0, 20)
         .map((r) =>
@@ -930,6 +946,16 @@ function sanitizeBlocks(raw: unknown): Record<string, unknown>[] {
     out.push(clean);
   }
   return out;
+}
+
+export async function reportableResource(learner:ResolvedLearner,contentId:string,revisionId:string){
+ const snap=await db().doc("publishedContent/"+contentId).get();
+ if(!snap.exists)throw notFound("Learning resource");
+ const published=projectPublished(contentId,snap.data()!);
+ if(!isStudentResourceType(published.type)||published.revisionId!==revisionId)throw notFound("Learning resource");
+ await assertPublishedEligible(learner,published,(await loadEligibleCurricula(learner)).curricula);
+ await loadPublishedRevision(published);
+ return snap;
 }
 
 export const getLearningResource = onCall(
@@ -955,7 +981,7 @@ export const getLearningResource = onCall(
     let siblings: PublishedDoc[] = [];
     if (published.topicId) {
       const loaded = await loadPublishedByTopic(learner, published.topicId);
-      siblings = loaded.items;
+      siblings = loaded.items.filter((p) => !p.locked);
     }
     const index = siblings.findIndex((s) => s.contentId === published.contentId);
 
@@ -991,7 +1017,7 @@ export const getLearningResource = onCall(
       topicId: published.topicId,
       publishedAt: published.publishedAtMs ? new Date(published.publishedAtMs).toISOString() : null,
       // Type-specific (from the published revision only)
-      blocks: published.type === "lesson" ? sanitizeBlocks(revision.blocks) : [],
+      blocks: published.type === "video" ? [] : sanitizeBlocks(revision.blocks),
       video:
         published.type === "video"
           ? {
@@ -1207,7 +1233,7 @@ export const getLearningProgress = onCall(
       if (!topicSnap.exists) throw notFound("Topic");
       const { items } = await loadPublishedByTopic(learner, input.topicId);
       const required = items
-        .filter((p) => isRequiredResourceType(p.type))
+        .filter((p) => !p.locked && isRequiredResourceType(p.type))
         .map((p) => ({ contentId: p.contentId, revisionId: p.revisionId }));
       const agg = topicProgress({ requiredResources: required, progressByContentId: progress });
       return { topicId: input.topicId, ...agg, truncated };

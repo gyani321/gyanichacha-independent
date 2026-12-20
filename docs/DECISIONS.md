@@ -1,5 +1,19 @@
 # Architecture Decision Log
 
+## Phase 8.3 · Accepted direct publishing and recovery
+
+The owner superseded mandatory independent and Super Admin self-review for educational publishing. Retain review as an optional feedback path. Default the individual grant to false, require contributor ownership and current academic scope, and reserve grant management, report decisions and hold release for Super Admin.
+
+Separate immutable publications from mutable drafts and availability. Use one delivery pointer per content ID, keep policy attached to that identity and change visibility in transactions. Preserve prior publications, authors and reviews. Keep assessment snapshots and attempt-specific rules to protect past results. Prevent repeat learning rewards for the same identity across revisions. Enforce stale version rejection and idempotent retries. Read older records in place with explicit, audited user actions only. [Current policy](DIRECT_PUBLISHING_POLICY.md).
+
+## Phase 8.2 · Local payment infrastructure
+
+Store checkout prices separately by interval and bind them to membership plan versions. Reserve coupon capacity at confirmation and finalize on verified capture. Keep signed provider events internal. Reconcile cumulative provider snapshots and update membership and receipts transactionally. Require isolated demo signals for all mock operations. See [payment architecture](PAYMENT_ARCHITECTURE.md).
+
+## Phase 8.1 · Membership and entitlements
+
+Use a versioned policy per stable educational item. Mirror it transactionally into the live projection and copy it on republish. This preserves editorial revisions and avoids a temporary free window on replacement. Apply any configured unlock method, keep prior earned rights scoped to the learner and curriculum, and recheck access throughout attempts. Time-based expiry runs on read to keep Spark compatibility.
+
 ## Phase 7.3 · owner-approved self-review and revision recovery
 
 Only verified active Super Admin accounts may use the audited self-review exception. Preserve separate review and publication. Recover historical revisions by copying them into numbered drafts. Withdraw pending work in place with a cleared assignment. Reuse the same key store and services for up to 20 serial questions. Manage classes through Firestore records and an owner-reviewed gap preview. [Lifecycle](CMS_CONTENT_LIFECYCLE.md).

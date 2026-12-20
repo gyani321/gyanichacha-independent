@@ -1,5 +1,6 @@
 "use client";
 
+import { usePublishingAccess } from "./editor-tools";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -35,29 +36,46 @@ export function ContentManager({
   onSaved,
   onAddToQuestionSet,
 }: ContentManagerProps) {
-  const t = useTranslations("auth.cms.form");
+  const studio = useTranslations("auth.cms.studio");
+  const access = usePublishingAccess(),
+    d = useTranslations("auth.cms.direct"),
+    lib = useTranslations("auth.cms.library");
   const tc = useTranslations("auth.cms.common");
   const [showForm, setShowForm] = useState(false);
   const [libraryKey, setLibraryKey] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
-  function saved(id: string) {
+  function saved(id: string, published?: boolean) {
     setShowForm(false);
     setLibraryKey((k) => k + 1);
     onSaved?.(id);
-    setNotice(tc("saved"));
+    setNotice(published ? lib("published") : tc("saved"));
   }
   return (
     <div className="space-y-5">
       <AuthSuccessAlert message={notice} />
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setShowForm(!showForm)}>
-          {showForm ? t("hideForm") : t("newItem")}
-        </Button>
+        {access.canAuthor && (
+          <Button
+            data-leave-editor=""
+            onClick={() => {
+              setNotice(null);
+              setShowForm(!showForm);
+            }}
+          >
+            {showForm
+              ? tc("cancel")
+              : type === "question"
+                ? d("multi")
+                : d("createType", {
+                    type: type === "question_set" ? d("set") : studio("type." + type),
+                  })}
+          </Button>
+        )}
       </div>
       {showForm &&
         (type === "question_set" ? (
-          <QuestionSetForm onSaved={() => saved("")} />
+          <QuestionSetForm onSaved={saved} />
         ) : type === "question" ? (
           <QuestionBuilder
             initialCurriculumId={initialCurriculumId}
@@ -75,14 +93,17 @@ export function ContentManager({
             onSaved={saved}
           />
         ))}
-      <ContentLibrary
-        key={libraryKey}
-        type={type}
-        onAddToQuestionSet={onAddToQuestionSet}
-        initialCurriculumId={initialCurriculumId}
-        initialChapterId={initialChapterId}
-        initialTopicId={initialTopicId}
-      />
+      {!showForm && (
+        <ContentLibrary
+          onInteract={() => setNotice(null)}
+          key={libraryKey}
+          type={type}
+          onAddToQuestionSet={onAddToQuestionSet}
+          initialCurriculumId={initialCurriculumId}
+          initialChapterId={initialChapterId}
+          initialTopicId={initialTopicId}
+        />
+      )}
     </div>
   );
 }

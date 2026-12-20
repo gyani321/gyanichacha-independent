@@ -1,5 +1,9 @@
 # Gamification Architecture (Phase 7)
 
+## Phase 8.3 · Revision changes
+
+Completion still compares the learner's completed revision to the active one. A correction may require another completion. The XP and GyaniCoin event identity for a completion or correct question remains tied to the stable resource or question. Existing ledger entries are checked for earlier awards. Publishing, restoration and moderation never award points. Other caps, achievements and leaderboard privacy continue under the existing rules.
+
 One engine (`functions/src/modules/learning/gamification.ts`) used by learning progress, bookmarks, and assessments. No client ever supplies balances.
 
 ## Event flow

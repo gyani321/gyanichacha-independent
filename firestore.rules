@@ -340,6 +340,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Phase 8.3. Only trusted handlers can manage access and private reports.
+    match /contentControls/{id} { allow read, write: if false; }
+    match /contentReports/{id} { allow read, write: if false; }
+    match /reportLimits/{id} { allow read, write: if false; }
+    match /assessmentRevisions/{id} { allow read, write: if false; }
+
     match /assets/{assetId} {
       allow read, write: if false;
     }

@@ -4,6 +4,15 @@
  * direct API paths enforce identical rules.
  */
 
+/** Verified files still have to match their educational use. */
+export function matchesMaterialAsset(type: unknown, resourceKind: unknown, kind: unknown) {
+  if (type === "video") return kind === "video";
+  if (type === "lesson") return kind === "image";
+  if (type !== "note" && type !== "resource") return false;
+  if (resourceKind === "pdf" || resourceKind === "image") return kind === resourceKind;
+  return kind === "pdf" || kind === "image";
+}
+
 export const QUESTION_TYPES = [
   "single_mcq",
   "multiple_mcq",

@@ -1,4 +1,5 @@
 "use client";
+import { ReportContent } from "./report-content";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Assessment attempt workspace (Phase 7). One question at a time with a
- * navigator palette, debounced autosave (bounded â€” never per keystroke or
+ * navigator palette, debounced autosave (bounded — never per keystroke or
  * timer tick), server-enforced deadline (the countdown is display-only),
  * and a results panel honouring the server's per-assessment results policy.
  */
@@ -34,6 +35,7 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
   const searchParams = useSearchParams();
   const attemptParam = searchParams.get("attemptId")?.trim() || undefined;
 
+  const [revision,setRevision]=useState("");
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<readonly AssessmentQuestionView[]>([]);
   const [answers, setAnswers] = useState<Record<string, string | number | boolean | string[]>>({});
@@ -59,6 +61,7 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
     try {
       if (attemptParam) {
         const attempt = await getAssessmentAttempt(attemptParam, learnerId);
+        setRevision(attempt.assessmentRevisionId);
         setAttemptId(attempt.attemptId);
         setQuestions(attempt.questions);
         setAnswers(attempt.answers);
@@ -72,6 +75,7 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
         }
       } else {
         const started = await startAssessment(assessmentId, learnerId);
+        setRevision(started.assessmentRevisionId);
         setAttemptId(started.attemptId);
         setQuestions(started.questions);
         setExpiresAtMs(started.expiresAtMs);
@@ -183,7 +187,7 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
           <h2 id="assess-result-title" className="font-display text-lg font-bold text-ink">{t("results")}</h2>
           <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
             {t("score", { score: result.scoreAwarded, max: result.pendingManual ? result.objectiveMax : result.maxMarks })}
-            {result.percent !== null ? ` Â· ${t("percent", { percent: result.percent })}` : ""}
+            {result.percent !== null ? ` · ${t("percent", { percent: result.percent })}` : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {result.pendingManual ? (
@@ -195,6 +199,15 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
             )}
             {lateSubmission ? <Badge variant="warning">{t("lateSubmission")}</Badge> : null}
           </div>
+          {attemptId && revision && (
+            <ReportContent
+              kind="assessment"
+              contentId={assessmentId}
+              revisionId={revision}
+              learnerId={learnerId}
+              attemptId={attemptId}
+            />
+          )}
           {result.pendingManual ? <p className="mt-2 text-sm leading-6 text-muted">{t("pendingManual")}</p> : null}
         </section>
 
@@ -216,8 +229,17 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
                   </Badge>
                 </div>
                 <p className="mt-1 text-xs tabular-nums text-muted">
-                  {t("yourAnswer")}: {answerText} Â· {q.marksAwarded ?? "â€”"}/{q.maxMarks}
+                  {t("yourAnswer")}: {answerText} · {q.marksAwarded ?? "—"}/{q.maxMarks}
                 </p>
+                {attemptId && (
+                  <ReportContent
+                    kind="question"
+                    contentId={q.contentId}
+                    revisionId={q.revisionId}
+                    learnerId={learnerId}
+                    attemptId={attemptId}
+                  />
+                )}
                 {"correctAnswer" in q && q.correctAnswer !== undefined && q.correctAnswer !== null ? (
                   <p className="mt-1 text-xs font-semibold text-ink-soft">
                     {t("correctAnswer")}: {Array.isArray(q.correctAnswer) ? q.correctAnswer.join(", ") : String(q.correctAnswer)}
@@ -262,6 +284,16 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
         <section className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-5" aria-labelledby="assess-question-title">
+          {attemptId && (
+            <ReportContent
+              key={current.revisionId}
+              kind="question"
+              contentId={current.contentId}
+              revisionId={current.revisionId}
+              learnerId={learnerId}
+              attemptId={attemptId}
+            />
+          )}
           <h2 id="assess-question-title" className="font-display text-lg font-bold text-ink">
             {pick(current.statementEn, current.statementHi)}
           </h2>
@@ -410,7 +442,7 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
                 <button
                   key={q.contentId}
                   type="button"
-                  aria-label={`${i + 1}: ${isAnswered ? t("answered") : t("notAnswered")}${isMarked ? ` Â· ${t("marked")}` : ""}`}
+                  aria-label={`${i + 1}: ${isAnswered ? t("answered") : t("notAnswered")}${isMarked ? ` · ${t("marked")}` : ""}`}
                   aria-current={i === index ? "true" : undefined}
                   onClick={() => setIndex(i)}
                   className={cn(
@@ -430,6 +462,16 @@ export function AssessmentTaker({ assessmentId }: { assessmentId: string }) {
           </div>
         </aside>
       </div>
+      {attemptId && revision && (
+        <ReportContent
+          key={revision}
+          kind="assessment"
+          contentId={assessmentId}
+          revisionId={revision}
+          learnerId={learnerId}
+          attemptId={attemptId}
+        />
+      )}
     </div>
   );
 }

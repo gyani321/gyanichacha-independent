@@ -1,10 +1,17 @@
 "use client";
+import {
+  EditionStatus,
+  initialDraft,
+  publishLabel,
+  saveContent,
+  useDraftWarning,
+  usePublishingAccess,
+} from "./editor-tools";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
-  createContentRevision,
-  updateContentRevision,
+  publishRevision,
   submitContentForReview,
   type ContentRevision,
 } from "@/services/cms/cms-service";
@@ -26,7 +33,7 @@ interface Props {
   initialCurriculumId?: string;
   initialChapterId?: string | null;
   initialTopicId?: string | null;
-  onSaved?: (id: string) => void;
+  onSaved?: (id: string, published?: boolean) => void;
 }
 const field =
   "mt-1 block w-full min-w-0 rounded-md border border-border bg-surface px-3 py-2 text-ink";
@@ -34,9 +41,20 @@ const limit = 20;
 function fresh(id: number, r?: ContentRevision | null, k?: Props["answerKey"]) {
   return {
     id,
-    revisionId: "",
-    dirty: true,
+    ...initialDraft(r),
+    savedAt: "",
+    dirty: !r,
+    titleHi: String(r?.titleHi ?? ""),
+    descriptionEn: String(r?.descriptionEn ?? ""),
+    descriptionHi: String(r?.descriptionHi ?? ""),
+    explanationHi: String(r?.explanationHi ?? ""),
+    steps: Array.isArray(r?.solutionStepsEn) ? r.solutionStepsEn.join("\n") : "",
+    tags: Array.isArray(r?.tags) ? r.tags.join(", ") : "",
+    difficulty: String(r?.difficulty ?? ""),
+    suggestedMinutes: String(r?.suggestedMinutes ?? ""),
+    summary: r?.status === "draft" ? String(r.changeSummary ?? "") : "",
     selected: true,
+    published: false,
     submitted: false,
     override: null as Context | null,
     error: "",
@@ -48,12 +66,12 @@ function fresh(id: number, r?: ContentRevision | null, k?: Props["answerKey"]) {
     options:
       Array.isArray(r?.options) && r.options.length
         ? (r.options as QuestionOption[])
-        : ["a", "b"].map((id) => ({ id, labelEn: "" })),
+        : ["a", "b"].map((id): QuestionOption => ({ id, labelEn: "" })),
     correct: Array.isArray(k?.correctOptionIds) ? k.correctOptionIds.map(String) : [],
     boolean: String(k?.correctBoolean ?? ""),
     numeric: String(k?.acceptedNumeric ?? ""),
     tolerance: String(k?.tolerance ?? ""),
-    accepted: Array.isArray(k?.acceptedAnswers) ? k.acceptedAnswers.join(", ") : "",
+    accepted: Array.isArray(k?.acceptedAnswers) ? k.acceptedAnswers.join("\n") : "",
     model: String(k?.modelAnswer ?? ""),
     marks: String(r?.suggestedMarks ?? 1),
     explanationEn: String(r?.explanationEn ?? ""),
@@ -66,13 +84,16 @@ function answer(q: Row) {
     case "multiple_mcq":
       return { options: q.options, correctOptionIds: q.correct };
     case "true_false":
-      return { correctBoolean: q.boolean === "true" };
+      return { correctBoolean: q.boolean ? q.boolean === "true" : undefined };
     case "numerical":
-      return { acceptedNumeric: Number(q.numeric), tolerance: Number(q.tolerance) };
+      return {
+        acceptedNumeric: q.numeric ? Number(q.numeric) : undefined,
+        tolerance: q.tolerance ? Number(q.tolerance) : undefined,
+      };
     case "fill_blank":
       return {
         acceptedAnswers: q.accepted
-          .split(",")
+          .split(/\r?\n/)
           .map((a) => a.trim())
           .filter(Boolean),
       };
@@ -133,6 +154,9 @@ export function QuestionBuilder({
     c = useTranslations("auth.cms.common"),
     errorText = useCmsError();
   const source = revision ?? duplicateOf;
+  const d = useTranslations("auth.cms.direct"),
+    access = usePublishingAccess();
+  const mayPublish = revision ? revision.canPublish : access.canPublish;
   const [context, setContext] = useState<Context>({
     curriculumId: source?.curriculumId ?? initialCurriculumId ?? "",
     subjectId: String(source?.subjectId ?? ""),
@@ -142,7 +166,7 @@ export function QuestionBuilder({
   });
   const [ownership, setOwnership] = useState(String(source?.ownershipDeclaration ?? ""));
   const [rows, setRows] = useState<Row[]>(() => [
-    { ...fresh(1, source, answerKey), revisionId: revision?.id ?? "" },
+    { ...fresh(1, source, answerKey), ...initialDraft(revision), dirty: !!duplicateOf },
   ]);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -150,6 +174,8 @@ export function QuestionBuilder({
     requests = useRef(new Map<number, string>()),
     saving = useRef(false),
     root = useRef<HTMLFieldSetElement>(null);
+  const dirty = rows.some((q) => q.dirty && !q.submitted);
+  useDraftWarning(dirty);
   function patch(id: number, data: Partial<Row>, dirty = true) {
     setRows((prev) =>
       prev.map((q) =>
@@ -172,8 +198,11 @@ export function QuestionBuilder({
         ? {
             ...copy,
             id: clean.id,
-            revisionId: "",
+            ...initialDraft(null),
+            savedAt: "",
+            selected: true,
             dirty: true,
+            published: false,
             submitted: false,
             error: "",
             invalid: "",
@@ -206,7 +235,8 @@ export function QuestionBuilder({
     if (!q.marks || +q.marks < 0 || +q.marks > 1000) return ["marks", f("marks") + " (0–1000)"];
     return null;
   }
-  async function save(submit: boolean) {
+  async function save(action: "draft" | "review" | "publish") {
+    const submit = action !== "draft";
     if (saving.current) return;
     setMessage("");
     const missingShared =
@@ -217,13 +247,19 @@ export function QuestionBuilder({
       root.current?.querySelector("select")?.focus();
       return;
     }
-    if (ownership.trim().length < 10) {
+    if (submit && ownership.trim().length < 10) {
       setMessage(f("ownershipHint"));
       root.current?.querySelector<HTMLTextAreaElement>("[name=ownership]")?.focus();
       return;
     }
     const chosen = rows.filter((q) => !q.submitted && (!submit || q.selected));
-    if (!chosen.length || (submit && !window.confirm(t("confirm", { count: chosen.length }))))
+    if (
+      !chosen.length ||
+      (submit &&
+        !window.confirm(
+          action === "publish" ? d("confirm") : t("confirm", { count: chosen.length }),
+        ))
+    )
       return;
     saving.current = true;
     setBusy(true);
@@ -232,7 +268,7 @@ export function QuestionBuilder({
     try {
       for (const q of chosen) {
         let id = q.revisionId;
-        const issue = validate(q);
+        const issue = submit ? validate(q) : !q.titleEn.trim() ? ["titleEn", f("titleEn")] : null;
         if (issue) patch(q.id, { invalid: issue[0], error: issue[1] }, false);
         else
           try {
@@ -244,6 +280,18 @@ export function QuestionBuilder({
               titleEn: q.titleEn,
               ownershipDeclaration: ownership,
               statementEn: q.statementEn,
+              titleHi: q.titleHi,
+              descriptionEn: q.descriptionEn,
+              descriptionHi: q.descriptionHi,
+              explanationHi: q.explanationHi,
+              difficulty: q.difficulty || undefined,
+              suggestedMinutes: q.suggestedMinutes ? Number(q.suggestedMinutes) : undefined,
+              solutionStepsEn: q.steps.split("\n").filter((x) => x.trim()),
+              tags: q.tags
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean),
+              changeSummary: q.summary,
               statementHi: q.statementHi,
               questionType: q.questionType,
               explanationEn: q.explanationEn,
@@ -251,17 +299,37 @@ export function QuestionBuilder({
               options: [],
               ...answer(q),
             };
-            if (!id) {
+            let version = q.version;
+            if (!id || q.dirty || (!q.savedAt && revision && revision.status !== "draft")) {
               const requestId = requests.current.get(q.id) ?? crypto.randomUUID();
               requests.current.set(q.id, requestId);
-              id = (await createContentRevision({ ...payload, requestId })).revisionId;
-            } else if (q.dirty) await updateContentRevision({ ...payload, revisionId: id });
-            patch(q.id, { revisionId: id, dirty: false, error: "", invalid: "" }, false);
-            last = id;
-            if (submit) {
-              await submitContentForReview(id);
-              patch(q.id, { submitted: true, selected: false }, false);
+              const result = await saveContent(q, payload, requestId);
+              requests.current.delete(q.id);
+              id = result.revisionId;
+              version = result.version;
             }
+            patch(
+              q.id,
+              {
+                revisionId: id,
+                version,
+                dirty: false,
+                savedAt: new Date().toISOString(),
+                error: "",
+                invalid: "",
+              },
+              false,
+            );
+            if (submit) {
+              if (action === "publish") await publishRevision(id, version);
+              else await submitContentForReview(id);
+              patch(
+                q.id,
+                { submitted: true, selected: false, published: action === "publish" },
+                false,
+              );
+            }
+            last = id;
             continue;
           } catch (error) {
             patch(q.id, { error: errorText(error), invalid: "" }, false);
@@ -289,7 +357,7 @@ export function QuestionBuilder({
         first?.focus();
         first?.scrollIntoView({ block: "center" });
       });
-    if (last && (!source || !first)) onSaved?.(last);
+    if (last && (!source || !first)) onSaved?.(last, action === "publish");
   }
   return (
     <fieldset
@@ -299,6 +367,12 @@ export function QuestionBuilder({
       className="min-w-0 space-y-4 rounded-lg border border-border bg-surface p-4 text-sm [&_input]:accent-brand"
     >
       <h2 className="font-display text-xl text-brand">{t("title")}</h2>
+      <EditionStatus
+        revision={revision}
+        dirty={dirty}
+        savedAt={rows[0]?.submitted ? null : rows[0]?.savedAt || null}
+      />
+      {access.error && <p role="alert">{access.error}</p>}
       <ContextFields
         value={context}
         locked={rows.some((q) => q.revisionId && !q.override)}
@@ -346,6 +420,14 @@ export function QuestionBuilder({
             | "tolerance"
             | "model"
             | "accepted"
+            | "titleHi"
+            | "descriptionEn"
+            | "descriptionHi"
+            | "explanationHi"
+            | "steps"
+            | "tags"
+            | "suggestedMinutes"
+            | "summary"
             | "explanationEn",
           label: string,
           max: number,
@@ -384,7 +466,13 @@ export function QuestionBuilder({
               {i + 1}. {q.titleEn || t(q.questionType)} ·{" "}
               <span aria-live="polite">
                 {q.error ||
-                  (q.submitted ? f("submitted") : q.dirty ? f("unsavedChanges") : c("saved"))}
+                  (q.published
+                    ? "✓ " + d("publish")
+                    : q.submitted
+                      ? f("submitted")
+                      : q.dirty
+                        ? f("unsavedChanges")
+                        : c("saved"))}
               </span>
             </summary>
             <div className="my-3 flex flex-wrap items-center gap-2">
@@ -525,6 +613,21 @@ export function QuestionBuilder({
                         />
                         {hint("option-" + o.id)}
                       </label>
+                      <label className="min-w-24 flex-1">
+                        {f("option")} {o.id} (हिन्दी)
+                        <input
+                          className={field}
+                          maxLength={500}
+                          value={o.labelHi ?? ""}
+                          onChange={(e) =>
+                            change({
+                              options: q.options.map((x) =>
+                                x.id === o.id ? { ...x, labelHi: e.target.value } : x,
+                              ),
+                            })
+                          }
+                        />
+                      </label>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -584,12 +687,36 @@ export function QuestionBuilder({
                   {input("tolerance", f("tolerance"), 50, false, true)}
                 </>
               ) : q.questionType === "fill_blank" ? (
-                input("accepted", f("acceptedAnswers"), 10019)
+                input("accepted", d("answers"), 10019, true)
               ) : (
                 input("model", f("modelAnswer"), 10000, true)
               )}
               {input("explanationEn", f("explanation"), 5000, true, true)}
               {input("marks", f("marks"), 10)}
+              <details className="space-y-2">
+                <summary className="cursor-pointer font-semibold">{f("advancedSettings")}</summary>
+                {input("titleHi", f("titleHi"), 300, false, true)}
+                {input("descriptionEn", f("descriptionEn"), 2000, true, true)}
+                {input("descriptionHi", d("descHi"), 2000, true, true)}
+                {input("explanationHi", d("explanationHi"), 5000, true, true)}
+                {input("steps", d("steps"), 60029, true, true)}
+                {input("tags", d("tags"), 1219, false, true)}
+                {input("suggestedMinutes", d("suggested"), 5, false, true)}
+                <label>
+                  {f("difficulty")}
+                  <select
+                    value={q.difficulty}
+                    className={field}
+                    onChange={(e) => change({ difficulty: e.target.value })}
+                  >
+                    <option value="">{f("difficultyNone")}</option>
+                    <option value="foundation">{f("diffFoundation")}</option>
+                    <option value="intermediate">{f("diffIntermediate")}</option>
+                    <option value="advanced">{f("diffAdvanced")}</option>
+                  </select>
+                </label>
+                {input("summary", d("summary"), 500, false, true)}
+              </details>
             </fieldset>
             <details className="mt-3 bg-surface-muted p-3">
               <summary className="cursor-pointer">{f("questionPreview")}</summary>
@@ -612,13 +739,24 @@ export function QuestionBuilder({
             {t("add")}
           </Button>
         )}
-        <Button disabled={busy || rows.every((q) => q.submitted)} onClick={() => void save(false)}>
+        <Button
+          disabled={busy || rows.every((q) => q.submitted)}
+          onClick={() => void save("draft")}
+        >
           {busy ? c("loading") : c("saveDraft")}
         </Button>
+        {mayPublish && (
+          <Button
+            disabled={busy || !rows.some((q) => q.selected)}
+            onClick={() => void save("publish")}
+          >
+            {rows.length > 1 ? d("batch") : d(publishLabel(revision))}
+          </Button>
+        )}
         <Button
           variant="secondary"
           disabled={busy || !rows.some((q) => q.selected)}
-          onClick={() => void save(true)}
+          onClick={() => void save("review")}
         >
           {t("submit")}
         </Button>

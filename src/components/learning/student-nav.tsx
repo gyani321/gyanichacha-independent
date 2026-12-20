@@ -18,6 +18,7 @@ export const STUDENT_NAV_ITEMS: readonly { href: string; key: string; icon: Icon
   { href: "/assessments", key: "navAssessments", icon: "quiz" },
   { href: "/bookmarks", key: "navBookmarks", icon: "star" },
   { href: "/activity", key: "navActivity", icon: "chart" },
+  { href: "/membership", key:"navMembership",icon:"star" },
   { href: "/profile", key: "navProfile", icon: "user" },
   { href: "/account", key: "navAccount", icon: "settings" },
 ];

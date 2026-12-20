@@ -25,13 +25,13 @@ export function PageHeader({
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 basis-full sm:flex-1">
         <h2 className="font-display text-lg font-bold tracking-tight text-ink">{title}</h2>
         {description ? (
           <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">{description}</p>
         ) : null}
       </div>
-      {action ? <div className="flex shrink-0 flex-wrap gap-2">{action}</div> : null}
+      {action ? <div className="flex max-w-full shrink-0 flex-wrap gap-2">{action}</div> : null}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import {callBackend} from "@/lib/firebase/callable-transport";
+import {getContributorProfile} from "@/services/cms/cms-service";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
@@ -328,6 +330,7 @@ export function AdminContributorsView() {
                 </Button>
                 {app.status === "approved" ? (
                   <>
+                    <PublishingGrant uid={app.uid}/>
                     <Button
                       type="button"
                       variant="secondary"
@@ -380,4 +383,29 @@ export function AdminContributorsView() {
       )}
     </div>
   );
+}
+
+function PublishingGrant({uid}:{uid:string}){
+ const t=useTranslations("auth.cms.direct"),c=useTranslations("auth.cms.common");
+ const [granted,setGranted]=useState<boolean|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [retry,setRetry]=useState(0);
+ useEffect(()=>{
+  let active=true;
+  getContributorProfile(uid).then(r=>{if(active)setGranted(!!r.profile?.directPublishing)}).catch(()=>{if(active)setNotice(c("loadError"))});
+  return ()=>{active=false};
+ },[uid,c,retry]);
+ async function change(){
+  if(granted===null){setRetry(v=>v+1);return}
+  if(!window.confirm(t(granted?"revoke":"grant")+"? "+t("scope")))return;
+  setBusy(true);
+  try{
+    await callBackend("setPublishingAccess",{uid,enabled:!granted});
+    setGranted(!granted);setNotice(t("accessSaved"));
+  }catch{setNotice(c("loadError"))}finally{setBusy(false)}
+ }
+ return <section className="w-full space-y-2 rounded-lg border border-border bg-surface-muted p-3 text-sm">
+  <h3 className="font-bold text-brand">{t("direct")}</h3><p>{t("scope")}</p>
+  {granted===null&&!notice?<span>{c("loading")}</span>:<Button size="sm" disabled={busy} onClick={()=>void change()}>{granted===null?c("retry"):t(granted?"revoke":"grant")}</Button>}
+  {notice&&<p role="status">{notice}</p>}
+ </section>
 }

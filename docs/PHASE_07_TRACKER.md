@@ -1,5 +1,9 @@
 # Phase 7 Tracker — Assessments, Gamification & Rewards
 
+## Phase 8.3 policy update
+
+The [current publication and editing lifecycle](CMS_CONTENT_LIFECYCLE.md) replaces mandatory review and self-review instructions in Phase 7.3. The original tracker and verification remain historical evidence. See [Phase 8 status](PHASE_08_TRACKER.md).
+
 ## Phase 7.3 · CMS and configuration
 
 Implemented locally. [Report](PHASE_07_3_REPORT.md) · [verification](PHASE_07_3_TEST_MATRIX.md) · [owner setup](ACADEMIC_ONBOARDING.md). Cloud changes and release remain pending owner action.

@@ -1,5 +1,54 @@
 # API Contracts
 
+## Phase 8.3 · Direct publishing and moderation
+
+Authenticated POST `/api/backend/{callable}` uses the existing bearer token, `{data}` request and `{result}` or safe error response. Use the [permission matrix](CMS_PERMISSION_MATRIX.md). None of these methods is public.
+
+| Handler | Request and behavior |
+| --- | --- |
+| `getPublishingAccess`, `setPublishingAccess` | Empty input returns the caller's capabilities. Only Super Admin can set `{uid, enabled}` on an eligible editor or contributor. |
+| `listContentRevisions`, `getContentRevision` | Use `workspace: true` to group by identity. Supports `type` or `types`, `status` including `changes` and `legacy`, academic, author, language and search filters. Pass back `nextCursor` until null. Open detail with `revisionId` for authorized fields, opaque version, history and permitted events or private key. |
+| `createContentRevision`, `updateContentRevision` | Send the full form, `draftOnly: true` and a UUID `requestId` for creation. Update with `revisionId`, `expectedVersion` and a UUID `mutationId`. Retain the identity on retry. Use the returned draft ID and version for subsequent actions. |
+| `publishRevision`, `unpublishContent` | Publish the exact validated revision with `expectedVersion`. A legacy approved revision remains compatible. Remove the live `revisionId` with a reason. A hold blocks republication. |
+| `archiveContentRevision`, `manageContentDraft` | Archive a non-live version with a reason, or explicitly discard private changes with `discard` and a version. Draft operations include `restore`, `history`, `withdraw` and `revise`. |
+| `manageAssessment` | Send `assessmentId`, `operation`, `expectedVersion` and applicable draft, UUID, revision number or reason. See [assessment API](ASSESSMENT_API.md). |
+| `reportContent` | Send kind, content ID, revision ID, category, optional description, applicable learner and attempt IDs. Returns a receipt. See [student API](STUDENT_LEARNING_API.md). |
+| `contentModeration` | Super Admin only. Use `list` with optional cursor, `decide` with report ID, expected version, reason and decision, or `release` with CMS revision ID and reason. Decisions are `investigating`, `dismissed`, `corrections` or `resolved`. |
+
+A changed version is a failed precondition. Preserve the open form, fetch the current version and reconcile the changes. Never retry a stale edit with a fresh version automatically. Old queue endpoints remain available for optional review.
+
+## Phase 8.2 · Local payment infrastructure
+
+Two private handlers bring the Spark allowlist to 119 entries. Both accept a strict data object with an op discriminator and use the existing authenticated Next POST route. No provider webhook is allowlisted.
+
+| Handler | Operation and input | Effect |
+| --- | --- | --- |
+| studentBilling | history | Own bounded payment records, eligibility, intervals and subscription summary. Requires verified adult learner. |
+| studentBilling | quote with interval and optional coupon | Server-computed INR paise, discount and quote identifier. |
+| studentBilling | checkout with the same selection, quote and requestId UUID | Idempotent local order. No success or amount field accepted. |
+| studentBilling | status or cancelOrder with orderId | Verify ownership and reconcile or cancel an open checkout. |
+| studentBilling | stopRenewal with subscriptionId and confirm true | Mark own subscription for period-end cancellation. |
+| billingAdmin | overview | Verified Super Admin only. Current pricing, coupons, orders, subscriptions, refunds, inbox and audit. |
+| billingAdmin | price with price object or coupon with coupon object | Optimistic versioned edits. See the [storage contract](PAYMENT_ARCHITECTURE.md). |
+| billingAdmin | reconcile with orderId | Verify provider snapshot and retry outstanding notifications. |
+| billingAdmin | refund with orderId, positive integer amount, requestId UUID and confirm true | Audited, idempotent simulated refund. |
+| billingAdmin | revoke with subscriptionId and confirm true | Immediate audited entitlement revocation. |
+
+Only history and overview are available outside the explicit local harness. All payment mutations are simulated. No UI or API issues tax invoices.
+
+## Phase 8.1 · Membership and entitlements
+
+All calls require authenticated trusted transport. The Spark allowlist now has 117 entries. The Next endpoint is POST /api/backend/{callable} with a data envelope.
+
+| Operation | Input | Result and authority |
+| --- | --- | --- |
+| getMembership | Optional learnerId | Resolved learner only. Effective status, expiry, active plan descriptions without prices, coin balance, grants and resource rows with lock, policy, rewardId and version. |
+| membershipAdmin | Optional stable content or assessment id | Super Admin only. Plans, badge catalogue, policy targets, membership status, grants and changes. |
+| configureMembership | kind plan with a full plan including version, or kind resource/assessment with id, version and policy | Super Admin only. For a resource use a revision ID returned by membershipAdmin. For an assessment use its assessment ID. Returns the new version. Stale edits fail with failed-precondition. |
+| redeemReward | rewardId, optional learnerId, version required for an educational offer | Existing catalogue redemption preserved. Use the exact rewardId and offer version from getMembership. Cost, balance and authorization come from the server. |
+
+A policy has premium (boolean), coins (positive integer or null) and badgeId (catalogue ID or null). Resource and assessment lists include locked. Protected reads reject missing rights with permission-denied. No activation, charge or subscription mutation is exposed.
+
 ## Phase 7.3 · CMS operations
 
 The same callable handlers are available through the authenticated Next backend. The allowlist now includes manageContentDraft (114 operations). Existing permissions still apply.

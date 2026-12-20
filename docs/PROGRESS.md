@@ -1,5 +1,21 @@
 # Project Progress
 
+## Phase 8.3 · Direct publishing, editing and moderation
+
+Locally verified on 2026-12-20. Chrome confirmed that the assessment report category fits and revision history distinguishes earlier releases. The matrix covers 43 scenarios with 21 screenshots.
+
+Authorized authors can finish partially published work, save privately, publish updates, temporarily remove, archive and restore. Optional review supports legacy records. Super Admin controls permissions, holds, corrections and student reports. Question keys, published snapshots, active attempts, grades, rewards and membership classification remain protected.
+
+[Local verification](PHASE_08_3_TEST_MATRIX.md) records 232 unit tests, 20 Firebase regressions, 278 API requests, existing CMS, membership and billing probes, Chrome evidence and build results. [Report](PHASE_08_3_REPORT.md) contains the hosted symptom diagnosis and owner-side steps. No live record was opened or changed. No migration or Phase 9 work was started.
+
+## Phase 8.2 · Local payment infrastructure
+
+Added local billing simulations with separate monetary records, provider verification, period-aware access, administrative controls and student order history. See [test results](PHASE_08_2_TEST_MATRIX.md). Hosted checkout and invoice generation stay disabled.
+
+## Phase 8.1 · Membership and entitlements
+
+Implemented local plan revision history, free-by-default access policies, scoped earned rights and gated student delivery. See the [test matrix](PHASE_08_1_TEST_MATRIX.md). Live acceptance remains with the owner.
+
 ## Phase 7.3 · local implementation
 
 The CMS supports scoped draft recovery, review withdrawal, self-review for verified active Super Admin accounts, serial question creation and a class gap preview. See [report](PHASE_07_3_REPORT.md) and [test matrix](PHASE_07_3_TEST_MATRIX.md). Hosted records remain unchanged.

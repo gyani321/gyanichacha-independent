@@ -86,6 +86,13 @@ export async function awardEvent(input: AwardEventInput): Promise<AwardResult> {
     if (existingEvent.exists) {
       return { awarded: false, xp: 0, coins: 0, badges: [] };
     }
+    // Existing ledgers used revision-specific keys. A correction may reset
+    // completion, but cannot earn another payment for the same resource.
+    if (input.relatedId && ["video_complete","lesson_complete","quiz_correct_answer"].includes(input.reason)) {
+      const prior=await tx.get(store.collection("xpEvents").where("profileId","==",input.profileId)
+        .where("relatedId","==",input.relatedId).where("reason","==",input.reason).limit(1));
+      if(!prior.empty) return { awarded:false,xp:0,coins:0,badges:[] };
+    }
     if (input.coins > 0) {
       const existingCoin = await tx.get(coinRef);
       if (existingCoin.exists) return { awarded: false, xp: 0, coins: 0, badges: [] };
@@ -296,7 +303,7 @@ export async function awardForLearningCompletion(
     boardId: learner.boardId,
     grade: learner.grade,
     streamId: learner.streamId,
-    eventKey: `complete:${published.contentId}:${published.revisionId}`,
+    eventKey: `complete:${published.contentId}`,
     xp: isVideo ? XP_RULES.videoComplete : XP_RULES.lessonComplete,
     coins: isVideo ? COIN_RULES.videoComplete : COIN_RULES.lessonComplete,
     reason: isVideo ? "video_complete" : "lesson_complete",

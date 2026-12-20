@@ -1,5 +1,9 @@
 # Reviewer User Guide (Phase 5)
 
+## Phase 8.3 · Optional decisions
+
+Reviewers may still use the review queue for feedback. Open an eligible submission and select Start review to inspect the assigned version and see the applicable decisions. Check the author and assignment before deciding. Refresh if the version has changed. A review assignment never grants direct publishing, control of a contributor's drafts or access to private learner reports. The [current policy](DIRECT_PUBLISHING_POLICY.md) supersedes mandatory review statements below.
+
 Your workspace is **Review queue** (`/admin/review`, visible only with the reviewer role or
 super-admin). You never see user-directory or publishing controls, and you cannot edit submitted
 content or publish.

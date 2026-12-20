@@ -1,21 +1,21 @@
+import { academicMatch, accessFor } from "./access";
+import { educationalReward } from "./educational-reward";
 import { FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { z } from "zod";
 import { parseInput } from "../../utils/validation";
 import { notFound, permissionDenied } from "../../utils/errors";
-import { hasPermission } from "../admin/permissions";
+import {deliverableAssessments,resolveQuestions,gradingRules,attemptRules} from "./assessment-editor";
+export {createAssessment,publishAssessment,archiveAssessment,listAdminAssessments,manageAssessment} from "./assessment-editor";
 import { isSyntheticEmulatorEnvironment } from "../../config/env";
 import { isActiveCloudStagingAccess } from "../accounts/state-machine";
 import { db } from "../accounts/provisioning";
 import {
-  assertCanAuthorInCurriculum,
   auditInTx,
   failedPrecondition,
-  isEditorOrAbove,
   isSuperAdmin,
   isoOf,
   loadCmsCaller,
-  loadCurriculumRef,
 } from "../cms/shared";
 import {
   languageAllowed,
@@ -53,65 +53,11 @@ const num0 = (v: unknown): number => (typeof v === "number" && Number.isFinite(v
 
 const learnerIdField = { learnerId: z.string().trim().min(1).max(200).optional() };
 
-const questionRefSchema = z.object({
-  contentId: z.string().trim().min(1).max(300),
-  revisionId: z.string().trim().min(1).max(300),
-  marks: z.number().positive().max(100).optional(),
-}).strict();
-
-const assessmentInputSchema = z.object({
-  titleEn: z.string().trim().min(3).max(200),
-  titleHi: z.string().trim().max(200).optional(),
-  kind: z.enum(["practice", "chapter_test", "subject_test"]),
-  curriculumId: z.string().trim().min(1).max(200),
-  subjectId: z.string().trim().min(1).max(200),
-  chapterId: z.string().trim().max(200).nullable().optional(),
-  topicId: z.string().trim().max(200).nullable().optional(),
-  streamId: z.string().trim().max(100).nullable().optional(),
-  language: z.string().trim().max(20).nullable().optional(),
-  questions: z.array(questionRefSchema).min(1).max(50),
-  passPercent: z.number().min(0).max(100).default(60),
-  timeLimitSec: z.number().int().positive().max(86400).nullable().optional(),
-  maxAttempts: z.number().int().positive().max(20).nullable().optional(),
-  negativePerWrong: z.number().min(0).max(10).default(0),
-  resultsMode: z.enum(["full", "score_only"]).default("full"),
-  bonusOnly: z.boolean().optional(),
-}).strict();
-
-async function loadAssessmentDoc(assessmentId: string): Promise<{ ref: FirebaseFirestore.DocumentReference; data: Doc }> {
+async function loadAssessmentDoc(assessmentId: string) {
   const ref = db().doc(`assessments/${assessmentId}`);
   const snap = await ref.get();
   if (!snap.exists) throw notFound("Assessment");
-  return { ref, data: snap.data() as Doc };
-}
-
-async function assertPublishedQuestions(questions: readonly { contentId: string; revisionId: string; marks?: number }[], scope: Doc) {
-  const store = db();
-  const resolved: { contentId: string; revisionId: string; marks: number; revision: Doc; key: Doc }[] = [];
-  for (const refQ of questions) {
-    const pub = await store.doc(`publishedContent/${refQ.contentId}`).get();
-    if (!pub.exists || str(pub.data()?.revisionId) !== refQ.revisionId || str(pub.data()?.type) !== "question") {
-      throw failedPrecondition(`Question ${refQ.contentId} is not a published question revision.`);
-    }
-    const revSnap = await store.doc(`contentRevisions/${refQ.revisionId}`).get();
-    if (!revSnap.exists || str(revSnap.data()?.status) !== "published") {
-      throw failedPrecondition(`Question revision ${refQ.revisionId} is not published.`);
-    }
-    const revision = revSnap.data() as Doc;
-    if (revision.contentId !== refQ.contentId || revision.type !== "question" ||
-        revision.curriculumId !== scope.curriculumId || revision.subjectId !== scope.subjectId) {
-      throw failedPrecondition("Question does not belong to the assessment curriculum and subject.");
-    }
-    const keySnap = await store.doc(`questionKeys/${refQ.revisionId}`).get();
-    resolved.push({
-      contentId: refQ.contentId,
-      revisionId: refQ.revisionId,
-      marks: refQ.marks ?? (num(revision.suggestedMarks) ?? 1),
-      revision,
-      key: keySnap.exists ? (keySnap.data() as Doc) : {},
-    });
-  }
-  return resolved;
+  return { ref, data: snap.data() as Doc,version:snap.updateTime! };
 }
 
 function sanitizeQuestion(revision: Doc, marks: number): Record<string, unknown> {
@@ -121,7 +67,7 @@ function sanitizeQuestion(revision: Doc, marks: number): Record<string, unknown>
     questionType: str(revision.questionType) ?? "",
     statementEn: str(revision.statementEn) ?? "",
     statementHi: str(revision.statementHi),
-    options: Array.isArray(revision.options) ? revision.options : [],
+    options: Array.isArray(revision.options) ? revision.options.map(o=>({id:o.id,labelEn:o.labelEn,labelHi:o.labelHi??null})) : [],
     topicId: str(revision.topicId),
     subjectId: str(revision.subjectId),
     chapterId: str(revision.chapterId),
@@ -138,118 +84,6 @@ function shuffle<T>(items: readonly T[]): T[] {
   }
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Admin assessment management
-// ---------------------------------------------------------------------------
-
-export const createAssessment = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
-  const caller = await loadCmsCaller(request);
-  const input = parseInput(assessmentInputSchema, request.data ?? {});
-  const curriculum = await loadCurriculumRef(db(), input.curriculumId);
-  await assertCanAuthorInCurriculum(caller, curriculum, input.subjectId);
-  if (!curriculum.subjectIds.includes(input.subjectId)) {
-    throw failedPrecondition("Subject is not part of this curriculum.");
-  }
-  const resolved = await assertPublishedQuestions(input.questions, input);
-  const ref = db().collection("assessments").doc();
-  const now = FieldValue.serverTimestamp();
-  await db().runTransaction(async (tx) => {
-    tx.set(ref, {
-      titleEn: input.titleEn,
-      titleHi: input.titleHi ?? null,
-      kind: input.kind,
-      boardId: curriculum.boardId,
-      grade: curriculum.grade,
-      streamId: input.streamId ?? curriculum.streamId ?? null,
-      curriculumId: input.curriculumId,
-      subjectId: input.subjectId,
-      chapterId: input.chapterId ?? null,
-      topicId: input.topicId ?? null,
-      language: input.language ?? null,
-      questions: resolved.map((r) => ({ contentId: r.contentId, revisionId: r.revisionId, marks: r.marks })),
-      maxMarks: resolved.reduce((sum, r) => sum + r.marks, 0),
-      passPercent: input.passPercent,
-      timeLimitSec: input.timeLimitSec ?? null,
-      maxAttempts: input.maxAttempts ?? null,
-      negativePerWrong: input.negativePerWrong,
-      resultsMode: input.resultsMode,
-      bonusOnly: input.bonusOnly === true,
-      status: "draft",
-      createdBy: caller.uid,
-      createdAt: now,
-      updatedAt: now,
-      schemaVersion: 1,
-    });
-    await auditInTx(tx, caller.uid, "assessment_created", caller.uid, `assessment:${ref.id}`);
-  });
-  return { assessmentId: ref.id };
-});
-
-export const publishAssessment = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
-  const caller = await loadCmsCaller(request);
-  if (!isSuperAdmin(caller)) throw permissionDenied("Only a super-admin may publish assessments.");
-  const input = parseInput(z.object({ assessmentId: z.string().trim().min(1).max(200) }).strict(), request.data ?? {});
-  const { ref, data } = await loadAssessmentDoc(input.assessmentId);
-  if (str(data.status) !== "draft") throw failedPrecondition("Only a draft assessment can be published.");
-  await assertPublishedQuestions(data.questions as { contentId: string; revisionId: string }[], data);
-  await db().runTransaction(async (tx) => {
-    tx.update(ref, { status: "published", publishedBy: caller.uid, publishedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    await auditInTx(tx, caller.uid, "assessment_published", String(data.createdBy ?? caller.uid), `assessment:${input.assessmentId}`);
-  });
-  return { status: "published" };
-});
-
-export const archiveAssessment = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
-  const caller = await loadCmsCaller(request);
-  if (!isEditorOrAbove(caller) && !isSuperAdmin(caller)) {
-    throw permissionDenied("Editor or super-admin rights are required.");
-  }
-  const input = parseInput(z.object({ assessmentId: z.string().trim().min(1).max(200) }).strict(), request.data ?? {});
-  const { ref, data } = await loadAssessmentDoc(input.assessmentId);
-  if (str(data.status) === "archived") return { status: "archived" };
-  await db().runTransaction(async (tx) => {
-    tx.update(ref, { status: "archived", updatedAt: FieldValue.serverTimestamp() });
-    await auditInTx(tx, caller.uid, "assessment_archived", String(data.createdBy ?? caller.uid), `assessment:${input.assessmentId}`);
-  });
-  return { status: "archived" };
-});
-
-export const listAdminAssessments = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
-  const caller = await loadCmsCaller(request);
-  if (!hasPermission(caller.role, "content.read")) {
-    throw permissionDenied("Content access is required to list administrative assessments.");
-  }
-  const input = parseInput(
-    z.object({ status: z.enum(["draft", "published", "archived"]).optional(), limit: z.number().int().min(1).max(50).optional() }).strict(),
-    request.data ?? {},
-  );
-  let query: FirebaseFirestore.Query = db().collection("assessments");
-  if (input.status) query = query.where("status", "==", input.status);
-  const snap = await query.limit(200).get();
-  const items = snap.docs
-    .map((d): Doc & { id: string } => ({ id: d.id, ...(d.data() as Doc) }))
-    .filter((a) => caller.role !== "contributor" || str(a.createdBy) === caller.uid)
-    .sort((a, b) => String(b.titleEn ?? "").localeCompare(String(a.titleEn ?? "")))
-    .slice(0, input.limit ?? 50)
-    .map((a) => ({
-      id: a.id,
-      titleEn: a.titleEn,
-      titleHi: a.titleHi ?? null,
-      kind: a.kind,
-      boardId: a.boardId,
-      grade: a.grade,
-      subjectId: a.subjectId,
-      curriculumId: a.curriculumId,
-      topicId: a.topicId ?? null,
-      status: a.status,
-      questionCount: Array.isArray(a.questions) ? a.questions.length : 0,
-      maxMarks: a.maxMarks ?? null,
-      bonusOnly: a.bonusOnly === true,
-      updatedAt: isoOf(a.updatedAt),
-    }));
-  return { items };
-});
 
 // ---------------------------------------------------------------------------
 // Student assessment delivery + attempts
@@ -269,26 +103,26 @@ interface AttemptQuestion {
   marks: number;
 }
 
-async function loadEligibleAssessment(
+export async function loadEligibleAssessment(
   learner: ResolvedLearner,
   assessmentId: string,
-): Promise<{ ref: FirebaseFirestore.DocumentReference; data: Doc }> {
+) {
   const loaded = await loadAssessmentDoc(assessmentId);
-  if (str(loaded.data.status) !== "published") throw notFound("Assessment");
+  if (loaded.data.hold || str(loaded.data.status) !== "published") throw notFound("Assessment");
   const { curricula } = await loadEligibleCurricula(learner);
   const curriculum = curricula.find((c) => c.id === str(loaded.data.curriculumId));
   if (!curriculum) throw permissionDenied("This assessment is not available for you.");
   const subjectId = str(loaded.data.subjectId);
-  if (subjectId && curriculum.subjectIds.length > 0 && !curriculum.subjectIds.includes(subjectId)) {
+  if (!academicMatch(learner, curriculum.subjectIds, subjectId, loaded.data.streamId)) {
     throw permissionDenied("This assessment is not available for you.");
   }
   const lang = str(loaded.data.language);
   // Null assessment language means "all languages" (unlike resources, which always carry one).
   if (lang !== null && !languageAllowed(learner, lang)) throw notFound("Assessment");
-  if (loaded.data.bonusOnly === true) {
-    const ent = await db().doc(`entitlements/${learner.profileId}_bonus-practice-set`).get();
-    if (!ent.exists) throw permissionDenied("This bonus practice set is unlocked with GyaniCoins from the Rewards section.");
-  }
+  await accessFor(learner).requireAccess({
+    contentId: assessmentId, assessment: true, curriculumId: curriculum.id,
+    accessPolicy: loaded.data.accessPolicy, bonusOnly: loaded.data.bonusOnly === true,
+  });
   return loaded;
 }
 
@@ -296,6 +130,7 @@ function attemptSummary(data: Doc, id: string) {
   return {
     attemptId: id,
     assessmentId: str(data.assessmentId),
+    assessmentRevisionId:data.assessmentRevisionId??String(data.assessmentId)+"-r1",
     status: str(data.status),
     startedAt: isoOf(data.startedAt),
     expiresAtMs: num(data.expiresAtMs),
@@ -312,16 +147,26 @@ export const listAvailableAssessments = onCall({ enforceAppCheck: false, cors: t
   );
   const learner = await resolveLearner(request, input.learnerId);
   const { curricula } = await loadEligibleCurricula(learner);
-  const eligibleIds = new Set(curricula.map((c) => c.id));
+  const scopes = new Map(curricula.map((c) => [c.id, c]));
   const snap = await db().collection("assessments").where("status", "==", "published").limit(200).get();
-  const items = snap.docs
+  const access = accessFor(learner);
+  const eligible = snap.docs
     .map((d) => ({ id: d.id, data: d.data() as Doc }))
-    .filter((a) => eligibleIds.has(str(a.data.curriculumId) ?? ""))
+    .filter(({data}) => {
+      const curriculum = scopes.get(str(data.curriculumId) ?? "");
+      return curriculum && academicMatch(learner, curriculum.subjectIds, data.subjectId, data.streamId);
+    })
     .filter((a) => !input.topicId || str(a.data.topicId) === input.topicId)
     .filter((a) => !input.curriculumId || str(a.data.curriculumId) === input.curriculumId)
     .filter((a) => str(a.data.language) === null || languageAllowed(learner, str(a.data.language)))
-    .sort((x, y) => String(y.data.titleEn ?? "").localeCompare(String(x.data.titleEn ?? "")))
-    .map((a) => ({
+    .sort((x, y) => String(y.data.titleEn ?? "").localeCompare(String(x.data.titleEn ?? "")));
+  const available=await deliverableAssessments(eligible);
+  const items=eligible.filter(a=>available.has(a.id))
+    .map(async (a) => ({
+      locked: !(await access.allows({
+        contentId: a.id, assessment: true, curriculumId: String(a.data.curriculumId),
+        accessPolicy: a.data.accessPolicy, bonusOnly: a.data.bonusOnly === true,
+      })),
       id: a.id,
       titleEn: a.data.titleEn,
       titleHi: a.data.titleHi ?? null,
@@ -337,13 +182,13 @@ export const listAvailableAssessments = onCall({ enforceAppCheck: false, cors: t
       resultsMode: a.data.resultsMode ?? "full",
       bonusOnly: a.data.bonusOnly === true,
     }));
-  return { items };
+  return { items: await Promise.all(items) };
 });
 
 export const startAssessment = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
   const input = parseInput(z.object({ ...learnerIdField, assessmentId: z.string().trim().min(1).max(200) }).strict(), request.data ?? {});
   const learner = await resolveLearner(request, input.learnerId);
-  const { data } = await loadEligibleAssessment(learner, input.assessmentId);
+  const { data,version } = await loadEligibleAssessment(learner, input.assessmentId);
 
   const existingSnap = await db()
     .collection("assessmentAttempts")
@@ -354,7 +199,7 @@ export const startAssessment = onCall({ enforceAppCheck: false, cors: true }, as
   const attempts = existingSnap.docs.map((d) => ({ id: d.id, data: d.data() as Doc }));
   const inProgress = attempts.find((a) => str(a.data.status) === "in_progress");
   if (inProgress) {
-    return { attemptId: inProgress.id, resumed: true, questions: inProgress.data.questions, expiresAtMs: inProgress.data.expiresAtMs ?? null };
+    return { attemptId: inProgress.id,assessmentRevisionId:inProgress.data.assessmentRevisionId??input.assessmentId+"-r1", resumed: true, questions: inProgress.data.questions, expiresAtMs: inProgress.data.expiresAtMs ?? null };
   }
   const maxAttempts = num(data.maxAttempts);
   const submittedCount = attempts.filter((a) => str(a.data.status) !== "in_progress").length;
@@ -363,19 +208,19 @@ export const startAssessment = onCall({ enforceAppCheck: false, cors: true }, as
   }
 
   const refs = (Array.isArray(data.questions) ? data.questions : []) as { contentId: string; revisionId: string; marks: number }[];
-  const resolved = await assertPublishedQuestions(refs, data);
-  const questions = shuffle(resolved.map((r) => {
-    const q = sanitizeQuestion(r.revision, r.marks);
-    q.revisionId = r.revisionId;
-    return q as unknown as AttemptQuestion;
-  }));
   const timeLimitSec = num(data.timeLimitSec);
   const ref = db().collection("assessmentAttempts").doc();
   const now = FieldValue.serverTimestamp();
   const expiresAtMs = timeLimitSec ? Date.now() + timeLimitSec * 1000 : null;
-  await db().runTransaction(async (tx) => {
+  const questions=await db().runTransaction(async (tx) => {
+    const current=await tx.get(db().doc("assessments/"+input.assessmentId));
+    if(!current.updateTime?.isEqual(version))throw failedPrecondition("Revision changed. Refresh before starting.");
+    const resolved=await resolveQuestions(tx,refs,data);
+    const questions=shuffle(resolved.map(r=>({...sanitizeQuestion(r.revision,r.marks),revisionId:r.revisionId})));
     tx.set(ref, {
       assessmentId: input.assessmentId,
+      assessmentRevisionId:data.revisionId??input.assessmentId+"-r1",
+      gradingRules:gradingRules(data),
       profileId: learner.profileId,
       uid: learner.uid,
       status: "in_progress",
@@ -391,11 +236,12 @@ export const startAssessment = onCall({ enforceAppCheck: false, cors: true }, as
       schemaVersion: 1,
     });
     await auditInTx(tx, learner.uid, "assessment_started", learner.profileId, `assessment:${input.assessmentId}`);
+    return questions;
   });
-  return { attemptId: ref.id, resumed: false, questions, expiresAtMs };
+  return { attemptId: ref.id,assessmentRevisionId:data.revisionId??input.assessmentId+"-r1", resumed: false, questions, expiresAtMs };
 });
 
-async function loadOwnAttempt(
+export async function loadOwnAttempt(
   learner: ResolvedLearner,
   attemptId: string,
 ): Promise<{ ref: FirebaseFirestore.DocumentReference; data: Doc }> {
@@ -404,6 +250,7 @@ async function loadOwnAttempt(
   if (!snap.exists) throw notFound("Attempt");
   const data = snap.data() as Doc;
   if (str(data.profileId) !== learner.profileId) throw permissionDenied("This attempt belongs to another learner.");
+  await loadEligibleAssessment(learner, String(data.assessmentId));
   return { ref, data };
 }
 
@@ -573,7 +420,7 @@ async function awardAssessmentRewards(
     await awardEvent({
       profileId: learner.profileId,
       uid: learner.uid,
-      eventKey: `quiz-correct:${q.revisionId}`,
+      eventKey: `quiz-correct:${q.contentId}`,
       xp: xpAward,
       coins: xpAward > 0 ? COIN_RULES.correctAnswer : 0,
       reason: "quiz_correct_answer",
@@ -618,7 +465,7 @@ export const submitAssessment = onCall({ enforceAppCheck: false, cors: true }, a
   const learner = await resolveLearner(request, input.learnerId);
   const { ref, data } = await loadOwnAttempt(learner, input.attemptId);
   const assessmentLoaded = await loadAssessmentDoc(str(data.assessmentId) ?? "");
-  const assessment = assessmentLoaded.data;
+  const assessment = attemptRules(data,assessmentLoaded.data);
 
   const questions = (data.questions ?? []) as AttemptQuestion[];
   const keysByRevision = new Map<string, Doc>();
@@ -733,11 +580,12 @@ export const getAssessmentResult = onCall({ enforceAppCheck: false, cors: true }
   const learner = await resolveLearner(request, input.learnerId);
   const { data } = await loadOwnAttempt(learner, input.attemptId);
   if (!data.grading) throw failedPrecondition("This attempt has not been submitted yet.");
-  const assessment = await loadAssessmentDoc(str(data.assessmentId) ?? "").then((a) => a.data).catch(() => null);
+  const assessment = attemptRules(data,(await loadAssessmentDoc(str(data.assessmentId) ?? "")).data);
   const grading = data.grading as ReturnType<typeof computeGrading>;
   return {
     attemptId: input.attemptId,
     assessmentId: str(data.assessmentId),
+    assessmentRevisionId:data.assessmentRevisionId??String(data.assessmentId)+"-r1",
     status: str(data.status),
     submittedAt: isoOf(data.submittedAt),
     lateSubmission: data.lateSubmission === true,
@@ -780,7 +628,7 @@ export const gradeSubjectiveAnswer = onCall({ enforceAppCheck: false, cors: true
     keysByRevision.set(q.revisionId, keySnap.exists ? (keySnap.data() as Doc) : {});
     explanationsByRevision.set(q.revisionId, revSnap.exists ? (revSnap.data() as Doc) : {});
   }
-  const assessment = await loadAssessmentDoc(str(data.assessmentId) ?? "").then((a) => a.data).catch(() => ({} as Doc));
+  const assessment = attemptRules(data,(await loadAssessmentDoc(str(data.assessmentId) ?? "")).data);
   const manualMarks = { ...((data.manualMarks as Record<string, number>) ?? {}), [input.contentId]: input.marksAwarded };
   const grading = computeGrading({
     questions,
@@ -918,16 +766,17 @@ export const getGamificationSummary = onCall({ enforceAppCheck: false, cors: tru
 });
 
 export const redeemReward = onCall({ enforceAppCheck: false, cors: true }, async (request) => {
-  const input = parseInput(z.object({ ...learnerIdField, rewardId: z.string().trim().min(1).max(100) }).strict(), request.data ?? {});
+  const input = parseInput(z.object({ ...learnerIdField, rewardId: z.string().trim().min(1).max(220).regex(/^[^/]+$/),version:z.number().int().positive().optional() }).strict(), request.data ?? {});
   const learner = await resolveLearner(request, input.learnerId);
-  const reward = REWARD_CATALOGUE.find((r) => r.id === input.rewardId);
-  if (!reward) throw notFound("Reward");
+  const catalogue = REWARD_CATALOGUE.find((r) => r.id === input.rewardId);
+
   const store = db();
   const stateRef = store.doc(`learnerState/${learner.profileId}`);
-  const entitlementRef = store.doc(`entitlements/${learner.profileId}_${reward.id}`);
-  const coinRef = store.doc(`coinTransactions/${learner.profileId}_redeem:${reward.id}`);
+  const entitlementRef = store.doc(`entitlements/${learner.profileId}_${input.rewardId}`);
+  const coinRef = store.doc(`coinTransactions/${learner.profileId}_redeem:${input.rewardId}`);
   const profileRef = store.doc(`studentProfiles/${learner.profileId}`);
-  const balanceAfter = await store.runTransaction(async (tx) => {
+  const { balanceAfter, reward } = await store.runTransaction(async (tx) => {
+    const reward = catalogue ?? await educationalReward(tx, learner, input.rewardId, input.version);
     const [stateSnap, entSnap, profileSnap, debitSnap] = await Promise.all([tx.get(stateRef), tx.get(entitlementRef), tx.get(profileRef), tx.get(coinRef)]);
     if (entSnap.exists || debitSnap.exists) throw failedPrecondition("You already own this reward.");
     const balance = num0(stateSnap.exists ? (stateSnap.data() as Doc).coinBalance : 0);
@@ -938,6 +787,7 @@ export const redeemReward = onCall({ enforceAppCheck: false, cors: true }, async
       profileId: learner.profileId,
       rewardId: reward.id,
       kind: reward.kind,
+      ...("curriculumId" in reward ? { curriculumId: reward.curriculumId, offerVersion: input.version } : {}),
       coinsSpent: reward.coins,
       createdAt: now,
       schemaVersion: 1,
@@ -960,7 +810,7 @@ export const redeemReward = onCall({ enforceAppCheck: false, cors: true }, async
       schemaVersion: 1,
     });
     await auditInTx(tx, learner.uid, "reward_redeemed", learner.profileId, `reward:${reward.id}`);
-    return balanceAfter;
+    return { balanceAfter, reward };
   });
   return { rewardId: reward.id, coinsSpent: reward.coins, balanceAfter };
 });
@@ -1079,6 +929,7 @@ export const getGamificationConfig = onCall({ enforceAppCheck: false, cors: true
 
 // Re-exported for route allowlist/docs parity checks.
 export const _assessmentCallableNames = [
+  "manageAssessment",
   "createAssessment",
   "publishAssessment",
   "archiveAssessment",

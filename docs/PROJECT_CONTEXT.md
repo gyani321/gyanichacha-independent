@@ -1,5 +1,17 @@
 # Project Context
 
+## Phase 8.3 · Direct publishing, editing and moderation
+
+This is the latest owner-approved local scope. The [publishing policy](DIRECT_PUBLISHING_POLICY.md) replaces earlier mandatory review and self-review requirements for educational material. Optional review, verified accounts, staging restrictions, scope, grading, membership and disabled payments remain. See the [phase report](PHASE_08_3_REPORT.md), [matrix](PHASE_08_3_TEST_MATRIX.md) and [recovery state](CHECKPOINT.md). Deployment, live changes and Phase 9 require separate owner authorization.
+
+## Phase 8.2 · Local payment infrastructure
+
+Owner approval covers local provider-independent billing infrastructure and synthetic payment tests. No payment provider integration, hosted checkout or live billing was approved. See [Phase 8.2](PHASE_08_2_REPORT.md).
+
+## Phase 8.1 · Membership and entitlements
+
+Phase 8.1 is owner-approved for local development. The current implementation and test boundaries are in the [Phase 8.1 report](PHASE_08_1_REPORT.md). Earlier foundation status sections are historical. Live acceptance remains separate.
+
 **Last updated:** 2026-12-11
 **Current phase:** Phases 0–3 + 3.1 complete; Phase 4B.1 prepared live cloud integration against
 the owner's existing Spark project `gyanichacha-913e9` (cloud-dev mode only). Emulator mode

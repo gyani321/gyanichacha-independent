@@ -1,5 +1,9 @@
 # Assessment Architecture (Phase 7)
 
+## Phase 8.3 · Versioned definitions
+
+A live assessment may have a private working definition. Publishing snapshots the validated configuration into `assessmentRevisions` and switches the active definition atomically. The first change to an older publication saves its prior definition where needed. New attempts store the assessment revision, grading settings, question revisions, points and expiry. For legacy attempts lacking these settings the server retains the original rules. A withdrawn or superseded question prevents fresh starts until the assessment points to a valid published revision. Active attempts and saved grades retain their historical inputs. [API](ASSESSMENT_API.md).
+
 ## Reuse map (nothing duplicated)
 
 - **Questions** are existing CMS `question` content revisions (7 types). Answer keys stay in `questionKeys/{revisionId}` — never on the revision, never in `publishedContent`, never sent to students before the results policy allows.

@@ -1,5 +1,19 @@
 # Handover — GyaniChacha
 
+## Phase 8.3 · Local verification complete, owner acceptance pending
+
+Resume using [AGENTS.md](../AGENTS.md), [active task](ACTIVE_TASK.md), [checkpoint](CHECKPOINT.md), [next action](RESUME.md) and [verification log](TEST_PROGRESS.md). The working tree includes uncommitted 8.1, 8.2 and 8.3 work. HEAD alone is incomplete. Preserve the working tree.
+
+For release, use the [owner procedure](PHASE_08_3_REPORT.md) and [test matrix](PHASE_08_3_TEST_MATRIX.md). Start with a read-only inspection of the four named titles. Do not mass-publish legacy material. Grant direct publication explicitly per approved contributor. The new [editing](CONTENT_EDITING_AND_REVISION_GUIDE.md) and [moderation](CONTENT_MODERATION_GUIDE.md) procedures supersede older mandatory review instructions. Keep staging adult-only, preserve current access policies and leave real payments disabled. Phase 9 awaits separate approval.
+
+## Phase 8.2 · Local payment infrastructure
+
+Read [Phase 8.2](PHASE_08_2_REPORT.md), [local verification](PHASE_08_2_TEST_MATRIX.md) and [owner decisions](BILLING_CONFIGURATION_REQUIREMENTS.md). Keep billing test settings out of hosted environments. The Phase 8.1 changes remain uncommitted. The ignored local archive .playwright/phase81-4b572cc.zip preserves all 55 pre-task file versions at the original HEAD.
+
+## Phase 8.1 · Membership and entitlements
+
+Start with [the report](PHASE_08_1_REPORT.md), [test matrix](PHASE_08_1_TEST_MATRIX.md) and [authoring guide](PREMIUM_CONTENT_GUIDE.md). Keep staging adult-only. Verify existing free learning before deliberately changing any hosted policy. Local fixtures must never be copied to hosted data. Owner live acceptance and Phase 8.2 approval are separate.
+
 ## Phase 7.3 · owner verification
 
 Read [report](PHASE_07_3_REPORT.md) and [class setup](ACADEMIC_ONBOARDING.md). No deployment or backfill has occurred. Before any approved setup, compare the CBSE preview against the owner’s six reported gaps. Existing pending records can enter the [review workflow](CMS_CONTENT_LIFECYCLE.md) without recreation. If the hosted save error recurs after an authorized release, capture the status, operation, time and safe error reference only.

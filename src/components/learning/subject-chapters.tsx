@@ -270,6 +270,7 @@ function TopicRow({
           <ul className="mt-2 space-y-1.5">
             {resources.map((r) => {
               const resource = r as {
+                  locked?: boolean;
                 contentId: string;
                 titleEn: string | null;
                 titleHi: string | null;
@@ -280,7 +281,7 @@ function TopicRow({
                 <li key={resource.contentId}>
                   <Link
                     href={withLearnerQuery(
-                      `/learn/${encodeURIComponent(resource.contentId)}`,
+                      resource.locked?"/membership":`/learn/${encodeURIComponent(resource.contentId)}`,
                       learnerId,
                     )}
                     className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/50 px-3.5 text-sm font-semibold text-ink hover:border-border-strong"
@@ -291,7 +292,7 @@ function TopicRow({
                         : (resource.titleEn ?? resource.contentId)}
                     </span>
                     <Badge variant={resource.required ? "brand" : "neutral"}>
-                      {resource.required ? t("requiredBadge") : t("supplementaryBadge")}
+                      {resource.locked?(locale==="hi"?"बंद":"Locked"):resource.required ? t("requiredBadge") : t("supplementaryBadge")}
                     </Badge>
                   </Link>
                 </li>

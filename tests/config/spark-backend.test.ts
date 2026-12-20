@@ -1,8 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  BackendCallableError,
-  backendErrorFromBody,
-} from "@/lib/firebase/callable-transport";
+import { BackendCallableError, backendErrorFromBody } from "@/lib/firebase/callable-transport";
 import {
   FixedWindowRateLimiter,
   PUBLIC_CALLABLES,
@@ -63,8 +60,10 @@ describe("backend route guards (pure)", () => {
     expect(PUBLIC_CALLABLES.has("getMyAccount")).toBe(false);
   });
 
-  test("explicit allowlist: 114 allowed, storage+denied disjoint, synthetic/guardian never allowed", () => {
-    expect(SPARK_ALLOWED_CALLABLES.size).toBe(114);
+  test("explicit allowlist: 124 allowed, storage+denied disjoint, synthetic/guardian never allowed", () => {
+    expect(SPARK_ALLOWED_CALLABLES.size).toBe(124);
+    for (const op of ["getPublishingAccess","setPublishingAccess","reportContent","contentModeration","manageAssessment","studentBilling", "billingAdmin", "getMembership", "membershipAdmin", "configureMembership"])
+      expect(isSparkAllowedCallable(op)).toBe(true);
     expect(isSparkAllowedCallable("manageContentDraft")).toBe(true);
     expect(isSparkAllowedCallable("getOnboardingCatalogue")).toBe(true);
     expect(isSparkAllowedCallable("getLearningResource")).toBe(true);
@@ -105,9 +104,7 @@ describe("backend route guards (pure)", () => {
   });
 
   test("environment pin: spark requires allowlisted project and no emulator vars", () => {
-    expect(() =>
-      assertBackendEnvironment({}, "gyanichacha-913e9", "cloud-dev"),
-    ).not.toThrow();
+    expect(() => assertBackendEnvironment({}, "gyanichacha-913e9", "cloud-dev")).not.toThrow();
     expect(() =>
       assertBackendEnvironment(
         { FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080" },
@@ -116,12 +113,10 @@ describe("backend route guards (pure)", () => {
       ),
     ).toThrow(/emulator variables/);
     expect(() => assertBackendEnvironment({}, "other-project", "cloud-dev")).toThrow(/pinned/);
-    expect(() =>
-      assertBackendEnvironment({}, "demo-gyanichacha", "emulator"),
-    ).not.toThrow();
-    expect(() =>
-      assertBackendEnvironment({}, "gyanichacha-913e9", "emulator"),
-    ).toThrow(/demo project/);
+    expect(() => assertBackendEnvironment({}, "demo-gyanichacha", "emulator")).not.toThrow();
+    expect(() => assertBackendEnvironment({}, "gyanichacha-913e9", "emulator")).toThrow(
+      /demo project/,
+    );
   });
 });
 
@@ -165,15 +160,13 @@ describe("Phase 6.1 auth failure classification", () => {
       clientStatus: "internal",
     });
     expect(
-      classifyAuthFailure(err("Spark backend is pinned to gyanichacha-913e9, got \"x\"")),
+      classifyAuthFailure(err('Spark backend is pinned to gyanichacha-913e9, got "x"')),
     ).toMatchObject({ clientStatus: "internal" });
   });
 
   test("credential mechanism labels expose no contents", () => {
     expect(credentialMechanism({ NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true" })).toBe("emulator");
-    expect(credentialMechanism({ FIREBASE_ADMIN_CLIENT_EMAIL: "x@y" })).toBe(
-      "env-service-account",
-    );
+    expect(credentialMechanism({ FIREBASE_ADMIN_CLIENT_EMAIL: "x@y" })).toBe("env-service-account");
     expect(credentialMechanism({ GOOGLE_APPLICATION_CREDENTIALS: "/etc/secrets/sa.json" })).toBe(
       "application-default-file",
     );

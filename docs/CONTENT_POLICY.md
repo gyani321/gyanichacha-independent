@@ -1,5 +1,9 @@
 # Content Policy
 
+## Phase 8.3 · Publication and quality control
+
+The [direct publishing policy](DIRECT_PUBLISHING_POLICY.md) supersedes mandatory publication review. Rights and ownership declarations, academic eligibility, technical validation, entitlement checks and child safety requirements still apply. Use [Content Moderation](CONTENT_MODERATION_GUIDE.md) to investigate reports, request a correction or remove material. A report alone never removes a resource.
+
 **Status:** Policy framework for future content operations. No content has been ingested or published.
 Phase 1 contains only temporary development copy.
 

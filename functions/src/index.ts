@@ -23,6 +23,7 @@ setGlobalOptions({
   timeoutSeconds: 60,
 });
 
+export { studentBilling, billingAdmin } from "./modules/billing/api";
 export { getAuthenticatedContext } from "./modules/auth/context";
 export { healthCheck } from "./modules/system/health";
 export {
@@ -84,6 +85,8 @@ export {
   updateStream,
   updateSubject,
 } from "./modules/curriculum/curriculum";
+export {reportContent,contentModeration} from "./modules/cms/moderation";
+export {getPublishingAccess,setPublishingAccess} from "./modules/cms/publishing";
 // Phase 5 CMS (chapters/topics, contributors, assets, content lifecycle,
 // review/publishing, import, notifications, overview).
 export {
@@ -147,8 +150,10 @@ export {
   removeBookmark,
   updateLearningProgress,
 } from "./modules/learning/learning";
+export {configureMembership,membershipAdmin,getMembership} from "./modules/learning/membership";
 // Phase 7 assessments + gamification
 export {
+  manageAssessment,
   archiveAssessment,
   createAssessment,
   getAssessmentAttempt,

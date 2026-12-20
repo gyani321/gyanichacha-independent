@@ -10,10 +10,12 @@ import { StudentShell } from "@/components/learning/student-shell";
  */
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider>
-      <Suspense fallback={<div className="platform-shell min-h-dvh bg-canvas" aria-hidden="true" />}>
+    // Restore persisted auth only after the matching student header hydrates.
+    // Otherwise the server initials can differ from the first client render.
+    <Suspense fallback={<div className="platform-shell min-h-dvh bg-canvas" aria-hidden="true" />}>
+      <AuthProvider>
         <StudentShell>{children}</StudentShell>
-      </Suspense>
-    </AuthProvider>
+      </AuthProvider>
+    </Suspense>
   );
 }

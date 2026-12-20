@@ -196,6 +196,7 @@ export async function getContributorProfile(uid?: string) {
       profile: {
         uid: string;
         status: string | null;
+        directPublishing: boolean;
         scopes: readonly ContributorScope[];
       } | null;
     }
@@ -228,7 +229,24 @@ export async function getAsset(assetId: string) {
 
 // ---- Content revisions ----
 
+export interface EditorialEvent {
+  action: string;
+  actorUid: string;
+  revisionId: string;
+  reason: string | null;
+  at: string | null;
+}
 export interface ContentRevision {
+  readonly version?: string;
+  readonly liveRevisionId?: string | null;
+  readonly held?: boolean;
+  readonly hasChanges?: boolean;
+  readonly canModerate?: boolean;
+  readonly editedBy?: string;
+  readonly publishedBy?: string | null;
+  readonly publishedAt?: string | null;
+  readonly changeSummary?: string | null;
+  readonly publicationMethod?: string | null;
   readonly id: string;
   readonly contentId: string;
   readonly revisionId?: string;
@@ -241,10 +259,10 @@ export interface ContentRevision {
   readonly chapterId?: string | null;
   readonly topicId?: string | null;
   readonly contributorUid: string;
-  readonly canAuthor?:boolean;
-readonly canReview?:boolean;
-readonly canPublish?:boolean;
-readonly selfReviewOverride?:boolean;
+  readonly canAuthor?: boolean;
+  readonly canReview?: boolean;
+  readonly canPublish?: boolean;
+  readonly selfReviewOverride?: boolean;
   readonly isOwnSubmission?: boolean;
   readonly actionable?: boolean;
   readonly language?: string;
@@ -270,7 +288,10 @@ export async function createContentRevision(input: Record<string, unknown>) {
 }
 
 export async function updateContentRevision(input: Record<string, unknown>) {
-  return call<Record<string, unknown>, { updated: boolean }>("updateContentRevision", input);
+  return call<Record<string, unknown>, { updated: true; revisionId: string; version: string }>(
+    "updateContentRevision",
+    input,
+  );
 }
 
 export async function getContentRevision(revisionId: string) {
@@ -280,11 +301,14 @@ export async function getContentRevision(revisionId: string) {
       revision: ContentRevision;
       answerKey: Record<string, unknown> | null;
       history: readonly ContentRevision[];
+      events: EditorialEvent[];
     }
   >("getContentRevision", { revisionId });
 }
 
 export async function listContentRevisions(input: {
+  workspace?: boolean;
+  types?: readonly string[];
   type?: string;
   status?: string;
   curriculumId?: string;
@@ -296,10 +320,10 @@ export async function listContentRevisions(input: {
   search?: string;
   limit?: number;
 }) {
-  return call<
-    typeof input,
-    { items: readonly ContentRevision[]; nextCursor?: string | null }
-  >("listContentRevisions", input);
+  return call<typeof input, { items: readonly ContentRevision[]; nextCursor?: string | null }>(
+    "listContentRevisions",
+    input,
+  );
 }
 
 export async function submitContentForReview(revisionId: string) {
@@ -308,10 +332,12 @@ export async function submitContentForReview(revisionId: string) {
   });
 }
 
-export async function archiveContentRevision(revisionId: string) {
-  return call<{ revisionId: string }, { status: string }>("archiveContentRevision", {
-    revisionId,
-  });
+export async function archiveContentRevision(
+  revisionId: string,
+  options: { expectedVersion?: string; reason?: string; discard?: boolean } = {},
+) {
+  const args = { revisionId, ...options };
+  return call<typeof args, { status: string }>("archiveContentRevision", args);
 }
 
 // ---- Review & publishing ----
@@ -330,14 +356,25 @@ export async function startReview(revisionId: string) {
   return call<{ revisionId: string }, { status: string }>("startReview", { revisionId });
 }
 
-export async function manageContentDraft(revisionId:string,operation:"withdraw"|"revise"|"restore"){
- const args={revisionId,operation};
- return call<typeof args,{revisionId:string}>("manageContentDraft",args);
+export async function manageContentDraft(
+  revisionId: string,
+  operation: "withdraw" | "revise" | "restore" | "history",
+  expectedVersion?: string,
+) {
+  const args = { revisionId, operation, ...(expectedVersion ? { expectedVersion } : {}) };
+  return call<typeof args, { revisionId: string }>("manageContentDraft", args);
 }
-
-export async function approveRevision(revisionId: string, comment?: string, qualityConfirmed=false) {
-  return call<{ revisionId: string; comment?: string;qualityConfirmed:boolean }, { status: string }>("approveRevision", {
-    revisionId,qualityConfirmed,
+export async function approveRevision(
+  revisionId: string,
+  comment?: string,
+  qualityConfirmed = false,
+) {
+  return call<
+    { revisionId: string; comment?: string; qualityConfirmed: boolean },
+    { status: string }
+  >("approveRevision", {
+    revisionId,
+    qualityConfirmed,
     ...(comment ? { comment } : {}),
   });
 }
@@ -356,10 +393,9 @@ export async function rejectRevision(revisionId: string, comment?: string) {
   });
 }
 
-export async function publishRevision(revisionId: string) {
-  return call<{ revisionId: string }, { status: string; contentId: string }>("publishRevision", {
-    revisionId,
-  });
+export async function publishRevision(revisionId: string, expectedVersion?: string) {
+  const args = { revisionId, ...(expectedVersion ? { expectedVersion } : {}) };
+  return call<typeof args, { status: string; contentId: string }>("publishRevision", args);
 }
 
 export async function unpublishContent(revisionId: string, reason: string) {

@@ -338,7 +338,7 @@ try {
   assert.deepEqual(violations, []);
   assert.deepEqual(errors, []);
   console.log("PASS final student result 4/5 80% passed, production CSP");
-  await call(admin, "archiveAssessment", { assessmentId });
+  await call(admin, "archiveAssessment", { assessmentId,reason:"End of test" });
   console.log("PASS archive");
 } catch (e) {
   console.log(

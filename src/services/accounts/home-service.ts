@@ -85,6 +85,8 @@ export async function resolveSignedInDestination(
   } else if (
     account.provisioned &&
     account.accountStatus === "active" &&
+    account.role !== "contributor" &&
+    account.accountKind !== "contributor" &&
     account.role !== "parent" &&
     account.accountKind !== "parent"
   ) {

@@ -181,7 +181,8 @@ assert.deepEqual(
 );
 for (const c of cbse) assert.deepEqual(c.streamIds, c.grade >= 11 ? ["science"] : []);
 console.log("PASS classes 1–12, legacy ID, inactive rows, paging and streams without lessons");
-for (const grade of grades) {
+const fixturesOnly = process.argv.includes("--phase83-fixtures");
+for (const grade of fixturesOnly ? [2, 6] : grades) {
   const learner = "learner" + grade + "@example.test";
   await makeVerified(learner);
   await invoke(
@@ -202,6 +203,12 @@ for (const grade of grades) {
   if (grade === 2)
     assert.deepEqual((await invoke("getMyLearningSubjects", {}, learner)).subjects, []);
 }
+if (fixturesOnly) {
+  // Focused 8.3 runs need the same verified demo accounts and academic records.
+  await db.terminate();
+  console.log("Prepared isolated CMS and learning fixtures.");
+  process.exit(0);
+}
 console.log("PASS all twelve completed profiles and a learner with no published subjects");
 const create = "createContentRevision",
   manage = "manageContentDraft",
@@ -215,6 +222,7 @@ const original = { ...input, requestId: uuid() };
 const q = await invoke(create, original);
 assert.equal((await invoke(create, original)).revisionId, q.revisionId);
 await invoke(create, { ...original, requestId: uuid() }, superEmail, 409);
+const editVersion=async revisionId=>({mutationId:uuid(),expectedVersion:(await invoke("getContentRevision",{revisionId})).revision.version});
 const row = (id) => db.doc("contentRevisions/" + id).get(),
   key = (id) => db.doc("questionKeys/" + id).get();
 assert.equal((await row(q.revisionId)).get("subjectId"), "mathematics");
@@ -232,10 +240,10 @@ const rev = { revisionId: restored.revisionId };
 assert.equal((await row(q.revisionId)).get("status"), "archived");
 assert.equal((await row(rev.revisionId)).get("status"), "draft");
 assert((await key(rev.revisionId)).exists);
-await invoke(update, { ...input, ...rev, titleEn: "Edited question" });
+await invoke(update, { ...input, ...rev,...await editVersion(rev.revisionId), titleEn: "Edited question" });
 await invoke(submit, rev);
 await invoke(manage, { ...rev, operation: "withdraw" });
-await invoke(update, { ...input, ...rev, titleEn: "Revised question" });
+await invoke(update, { ...input, ...rev,...await editVersion(rev.revisionId), titleEn: "Revised question" });
 await invoke(submit, rev);
 await invoke(start, rev);
 await invoke(manage, { ...rev, operation: "withdraw" });
@@ -336,7 +344,7 @@ await invoke(archive, originalLesson);
 const draft = await invoke(manage, { ...originalLesson, operation: "restore" });
 const restoredLesson = { revisionId: draft.revisionId };
 await invoke(update, {
-  ...restoredLesson,
+  ...await editVersion(restoredLesson.revisionId),...restoredLesson,
   ...lesson,
   titleEn: "Understanding Fractions (revised)",
 });
@@ -347,7 +355,7 @@ assert(
 );
 await invoke(start, restoredLesson);
 await invoke("requestRevisionChanges", { ...restoredLesson, comment: "Check the worked example." });
-await invoke(update, { ...restoredLesson, ...lesson });
+restoredLesson.revisionId=(await invoke(update, { ...restoredLesson,...await editVersion(restoredLesson.revisionId), ...lesson })).revisionId;
 await invoke(submit, restoredLesson);
 await invoke(start, restoredLesson);
 await invoke(approve, { ...restoredLesson, ...reason });

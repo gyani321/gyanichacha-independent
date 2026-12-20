@@ -1,5 +1,21 @@
 # Security and Child Privacy
 
+## Phase 8.3 · Educational publishing boundary
+
+The [direct publication policy](DIRECT_PUBLISHING_POLICY.md) overrides old review gates. Next checks authentication and cloud staging membership before calling the same server handlers. Verified email, active stored user, current contributor approval, original owner, academic assignment and the explicit publication grant are enforced server-side. The transaction rechecks mutable role, grant and academic data. No direct client access to Firestore was added.
+
+Students use entitlement-checked projections. Working copies, keys, report records, moderation events and audit fields remain server-side. The editor reads private answers only through an authorized detail call. A student report is tied to a legitimately delivered version, deduplicated per account and limited to five accepted reports per rolling hour. The list omits reporter identity. Never copy personal details into correction requests.
+
+Removing another author's work as Super Admin sets a hold. Only Super Admin can clear it with a reason. Clearing it does not publish. Withdrawing a question prevents new delivery through dependent assessments. Preserve historical attempts, publication snapshots, private keys and audit logs. No AI retrieval service or new upload route was enabled.
+
+## Phase 8.2 · Local payment infrastructure
+
+[Payment security](PAYMENT_SECURITY_MODEL.md) defines the mock boundary, actor checks, signed event handling and retry behavior. The backend never accepts a client-supplied payment outcome. No public webhook listener or real provider configuration exists.
+
+## Phase 8.1 · Membership and entitlements
+
+See [entitlement security](ENTITLEMENT_SECURITY_MODEL.md). All three new operations are private and use existing account and staging checks. The deny-all client policy is unchanged. Simulation is restricted to the synthetic project with loopback Firestore. No client activation path exists.
+
 ## Phase 7.3 · review authorization
 
 [CMS lifecycle](CMS_CONTENT_LIFECYCLE.md) supersedes earlier blanket prohibitions for Super Admin alone. Backend account access, verified email, active user and stored Super Admin role are checked on each call. Submission, review, approval and publishing are distinct operations. Self-approval needs qualityConfirmed equal to true and a nonblank reason. The audit includes selfReviewOverride, actorUid, revisionId, reason and createdAt from the server. Existing authors are recognized by contributorUid. Subsequent editors are tracked privately as well. Other reviewers cannot approve their own revisions. Author scope is checked again on edits, restoration, withdrawal and submission. Approval never grants publish permission.

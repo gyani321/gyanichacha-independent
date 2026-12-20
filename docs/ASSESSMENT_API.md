@@ -1,5 +1,23 @@
 # Assessment & Gamification API (Phase 7 callables)
 
+## Phase 8.3 · Authoring and pinned attempts
+
+Use `createAssessment` with a UUID `requestId` and `draftOnly: true` for an incomplete definition. Use scoped `listAdminAssessments` to load current and working versions for editing. Send `manageAssessment` an `assessmentId`, `expectedVersion` and one operation.
+
+| Operation | Additional inputs and effect |
+| --- | --- |
+| `save` | Full `draft` and UUID `mutationId`. Reuse that UUID on a retry. |
+| `publish` | Rechecks the grant, hold, grading rules, eligible current question revisions, private keys and marks. Snapshots a new publication. |
+| `discard` | Removes the working copy of a live definition. |
+| `restore` | Optionally select a historical `revisionNumber`. Creates editable work. |
+| `unpublish`, `archive`, `release` | Require a reason. Only Super Admin releases a hold. |
+
+Legacy publish/archive endpoints use the same operation path. New starts recheck delivery references. A resumed attempt uses its stored questions, deadline and marks. Reports reference the attempt and the delivered assessment or question revision. See [student API](STUDENT_LEARNING_API.md).
+
+## Phase 8.1 · Membership and entitlements
+
+See [API contracts](API_CONTRACTS.md). Assessment listings add locked. Check current access before starting, resuming, saving, submitting and reading results. Educational redeemReward requests include the offer version.
+
 All operations are existing callable transports (emulator / Next Spark API / future Functions) with server-side auth, staging, and scope checks. Learner callables accept optional `learnerId` for guardian-managed learners (consent re-checked by `resolveLearner`).
 
 ## Assessments (admin)

@@ -11,22 +11,17 @@ import { AuthErrorAlert, AuthSuccessAlert } from "@/components/auth/auth-ui";
 import { LessonBlocks, StatusBadge, SetPreview } from "./shared";
 import {
   AdminTable,
-  ConfirmInline,
   EmptyState,
   PageHeader,
   adminTableCellClass,
   adminTableCellMutedClass,
 } from "@/components/admin/admin-ui";
-import { collectPages } from "@/components/admin/curriculum-explorer-utils";
 import { getAdminContext } from "@/services/accounts/admin-service";
-import { listCurricula } from "@/services/accounts/curriculum-service";
 import {
   approveRevision,
   getContentRevision,
-  listContentRevisions,
   manageContentDraft,
   listReviewQueue,
-  publishRevision,
   rejectRevision,
   requestRevisionChanges,
   startReview,
@@ -34,97 +29,324 @@ import {
 } from "@/services/cms/cms-service";
 import { cn } from "@/lib/utils";
 
-/**
- * Unified review → publish workflow (Phase 5J.4): one pipeline surface —
- * Review queue · Drafts · Changes requested · Approved (publish preflight)
- * · Published. Reviewer/publisher actions render only for roles holding the
- * matching permission; the server re-enforces assignment, self-review policy,
- * immutable published revisions and publication validation on every call.
- * Legacy /admin/review and /admin/publishing render this with a preset tab.
- */
+import { callBackend } from "@/lib/firebase/callable-transport";
+import { AssessmentLibrary } from "./assessment-library";
+import { editorField } from "./editor-tools";
 
-type SectionId = "queue" | "drafts" | "changes" | "approved" | "published";
-const SECTIONS: readonly SectionId[] = ["queue", "drafts", "changes", "approved", "published"];
-
+const sections = [
+  "all",
+  "published",
+  "draft",
+  "unpublished",
+  "archived",
+  "reports",
+  "legacy",
+  "assessments",
+  "queue",
+];
 export function ReviewPublish({ initialSection }: { initialSection?: string }) {
-  const t = useTranslations("auth.cms.reviewPublish");
-  const [section, setSection] = useState<SectionId>(
-    SECTIONS.includes(initialSection as SectionId) ? (initialSection as SectionId) : "queue",
+  const d = useTranslations("auth.cms.direct"),
+    ts = useTranslations("auth.cms.status"),
+    t = useTranslations("auth.cms.reviewPublish");
+  const [section, setSection] = useState(
+    initialSection === "approved" || initialSection === "changes"
+      ? "legacy"
+      : initialSection === "drafts"
+        ? "draft"
+        : sections.includes(initialSection ?? "")
+          ? initialSection!
+          : "all",
   );
-  const [permissions, setPermissions] = useState<readonly string[]>([]);
-  const [override, setOverride] = useState(false);
-  const [myUid, setMyUid] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const ctx = await getAdminContext();
-        if (!cancelled) {
-          setPermissions(ctx.permissions);
-          setMyUid(ctx.uid);
-          setOverride(ctx.role === "super-admin");
-        }
-      } catch {
-        // Non-admin.access roles (reviewer has it; contributors don't reach
-        // admin chrome) — server still enforces every action below.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+  const [context, setContext] = useState<Awaited<ReturnType<typeof getAdminContext>> | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
-  const canReview = permissions.includes("content.review");
-  const canPublish = permissions.includes("content.publish");
-
+  const [error, setError] = useState("");
+  const errorText = useCmsError();
+  useEffect(() => {
+    let active = true;
+    getAdminContext()
+      .then((r) => {
+        if (active) setContext(r);
+      })
+      .catch((e) => {
+        if (active) setError(errorText(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [errorText]);
+  const admin = context?.role === "super-admin",
+    review = !!context?.permissions.includes("content.review");
   return (
     <div className="space-y-5">
-      <PageHeader title={t("title")} description={t("intro")} />
-      <div
-        className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-surface p-1"
-        role="tablist"
-        aria-label={t("title")}
+      <PageHeader title={d("moderation")} description={d("moderationIntro")} />
+      <AuthErrorAlert message={error} />
+      <nav
+        className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1"
+        aria-label={d("moderation")}
       >
-        {SECTIONS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={section === id}
-            onClick={() => {
-              setDraftId(null);
-              setSection(id);
-            }}
-            className={cn(
-              "min-h-8 rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand",
-              section === id
-                ? "bg-brand-soft text-brand-strong"
-                : "text-ink-soft hover:bg-surface-muted hover:text-ink",
-            )}
-          >
-            {t(`section.${id}` as never)}
-          </button>
-        ))}
-      </div>
-
-      {draftId && <DraftEditor key={draftId} id={draftId} close={() => setDraftId(null)} />}
-      {section === "queue" ? (
-        <ReviewQueueSection
-          openDraft={setDraftId}
-          canOverride={override}
-          canReview={canReview}
-          myUid={myUid}
-        />
-      ) : section === "drafts" ? (
-        <ContentLibrary key="draft" type="" initialStatus="draft" />
-      ) : section === "changes" ? (
-        <ContentLibrary key="changes_requested" type="" initialStatus="changes_requested" />
-      ) : section === "approved" ? (
-        <ApprovedSection openDraft={setDraftId} canPublish={canPublish} />
+        {sections
+          .filter((id) => (id === "reports" ? admin : id === "queue" ? review : true))
+          .map((id) => (
+            <button
+              key={id}
+              data-leave-editor=""
+              type="button"
+              className={cn(
+                "min-h-10 rounded-md px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand",
+                section === id ? "bg-brand text-on-brand" : "text-ink-soft hover:bg-brand-soft",
+              )}
+              aria-pressed={section === id}
+              onClick={() => {
+                setSection(id);
+                setDraftId(null);
+              }}
+            >
+              {id === "queue" ? t("section.queue") : ts.has(id) ? ts(id) : d(id)}
+            </button>
+          ))}
+      </nav>
+      {section === "reports" ? (
+        admin && <Reports />
+      ) : section === "assessments" ? (
+        <AssessmentLibrary />
+      ) : section === "queue" ? (
+        review && (
+          <>
+            {draftId && <DraftEditor key={draftId} id={draftId} close={() => setDraftId(null)} />}
+            <ReviewQueueSection
+              openDraft={setDraftId}
+              canOverride={admin}
+              canReview={review}
+              myUid={context?.uid ?? null}
+            />
+          </>
+        )
       ) : (
-        <ContentLibrary key="published" type="" initialStatus="published" />
+        <ContentLibrary type="" initialStatus={section === "all" ? "" : section} key={section} />
+      )}
+    </div>
+  );
+}
+
+type Report = {
+  id: string;
+  kind: string;
+  category: string;
+  contentId: string;
+  revisionId: string;
+  description: string;
+  status: string;
+  reason: string | null;
+  createdAt: string;
+  version: string;
+};
+function Reports() {
+  const statusLabel = useTranslations("auth.cms.reportStatus");
+  const d = useTranslations("auth.cms.direct"),
+    c = useTranslations("auth.cms.common"),
+    lib = useTranslations("auth.cms.library");
+  const errorText = useCmsError(),
+    { preview, answerKey, history, open, close } = usePermissionPreview();
+  const [rows, setRows] = useState<Report[]>([]),
+    [current, setCurrent] = useState<Report | null>(null);
+  const [reason, setReason] = useState(""),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState(""),
+    [search, setSearch] = useState(""),
+    [busy, setBusy] = useState(true),
+    [reload, setReload] = useState(0);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const load = useCallback(
+    (after?: string, signal?: AbortSignal) =>
+      callBackend<Record<string, string>, { items: Report[]; nextCursor: string | null }>(
+        "contentModeration",
+        { operation: "list", ...(after ? { cursor: after } : {}) },
+      )
+        .then((result) => {
+          if (signal?.aborted) return;
+          setRows((old) =>
+            [...(after ? old : []), ...result.items].sort((a, b) =>
+              b.createdAt.localeCompare(a.createdAt),
+            ),
+          );
+          setCursor(result.nextCursor);
+        })
+        .catch((e) => {
+          if (!signal?.aborted) setError(errorText(e));
+        })
+        .finally(() => {
+          if (!signal?.aborted) setBusy(false);
+        }),
+    [errorText],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(undefined, controller.signal);
+    return () => controller.abort();
+  }, [load, reload]);
+  async function decide(decision: string) {
+    if (!current) return;
+    if (reason.trim().length < 3) {
+      setError(d("reasonError"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await callBackend("contentModeration", {
+        operation: "decide",
+        id: current.id,
+        expectedVersion: current.version,
+        decision,
+        reason,
+      });
+      setNotice(d("decision"));
+      setCurrent(null);
+      close();
+      setReload((v) => v + 1);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const choices = ["investigating", "corrections", "dismissed", "resolved"];
+  const filtered = rows.filter(
+    (r) =>
+      (!filter || r.status === filter) &&
+      [r.contentId, r.description, d(r.category)].some((v) =>
+        v.toLowerCase().includes(search.toLowerCase()),
+      ),
+  );
+  return (
+    <div className="space-y-4">
+      <AuthSuccessAlert message={notice} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          {c("search")}
+          <input
+            className={editorField}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <label>
+          {c("status")}
+          <select
+            className={editorField}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="">{c("allStatuses")}</option>
+            {["open", ...choices].map((v) => (
+              <option key={v} value={v}>
+                {statusLabel(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {busy && <p role="status">{c("loading")}</p>}
+      {!busy && !filtered.length && <EmptyState title={lib("empty")} />}
+      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+        {filtered.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+            <div className="min-w-0 flex-1">
+              <strong>
+                {d(r.category)} · {statusLabel(r.status)}
+              </strong>
+              <p className="break-all text-xs text-muted">
+                {new Date(r.createdAt).toLocaleString()} · {r.revisionId}
+              </p>
+              <p className="break-words">{r.description}</p>
+              {r.reason && <p className="text-brand">{r.reason}</p>}
+            </div>
+            <Button
+              data-leave-editor=""
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                close();
+                setCurrent(r);
+                setReason("");
+                setError("");
+                setNotice("");
+                if (r.kind !== "assessment")
+                  void open(r.revisionId).catch((e) => setError(errorText(e)));
+              }}
+            >
+              {d("reportPreview")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {cursor && (
+        <Button
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void load(cursor);
+          }}
+        >
+          {lib("loadMore")}
+        </Button>
+      )}
+      {error && (
+        <>
+          <AuthErrorAlert message={error} />
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setError("");
+              setReload((v) => v + 1);
+            }}
+          >
+            {c("retry")}
+          </Button>
+        </>
+      )}
+      {current && (
+        <section key={current.id} className="space-y-4">
+          {preview && preview.id === current.revisionId && (
+            <PreviewPanel
+              preview={preview}
+              answerKey={answerKey}
+              history={history}
+              onClose={close}
+            />
+          )}
+          <label className="block text-sm font-semibold">
+            {d("decisionReason")}
+            <textarea
+              className={editorField}
+              maxLength={1000}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {choices.map((v) => (
+              <Button
+                key={v}
+                size="sm"
+                variant={v === "resolved" ? "primary" : "secondary"}
+                disabled={busy}
+                onClick={() => void decide(v)}
+              >
+                {d(v)}
+              </Button>
+            ))}
+          </div>
+          <h3 className="font-bold">{d("editCurrent")}</h3>
+          {current.kind === "assessment" ? (
+            <AssessmentLibrary assessmentId={current.contentId} affected={current.revisionId} />
+          ) : (
+            <ContentLibrary type="" initialSearch={current.contentId} />
+          )}
+        </section>
       )}
     </div>
   );
@@ -166,6 +388,8 @@ function PreviewPanel({
 }) {
   const t = useTranslations("auth.cms.reviewPublish");
   const tr = useTranslations("auth.cms.review");
+  const studio = useTranslations("auth.cms.studio");
+  const direct = useTranslations("auth.cms.direct");
   const tc = useTranslations("auth.cms.common");
   return (
     <section
@@ -179,8 +403,22 @@ function PreviewPanel({
         <StatusBadge status={preview.status} />
       </div>
       <p className="text-xs tabular-nums text-muted">
-        {preview.type} · r{preview.revisionNumber} · {String(preview.contentId)}
+        {preview.type === "question_set" ? direct("set") : studio("type." + preview.type)} · r
+        {preview.revisionNumber} · {String(preview.contentId)}
       </p>
+      {preview.titleHi && (
+        <p lang="hi" className="font-bold">
+          {preview.titleHi}
+        </p>
+      )}
+      {typeof preview.descriptionEn === "string" && (
+        <p className="whitespace-pre-wrap text-sm">{preview.descriptionEn}</p>
+      )}
+      {typeof preview.descriptionHi === "string" && (
+        <p lang="hi" className="whitespace-pre-wrap text-sm">
+          {preview.descriptionHi}
+        </p>
+      )}
       {preview.type === "video" && preview.videoSourceType === "external" ? (
         <p className="text-sm">
           <a
@@ -196,10 +434,14 @@ function PreviewPanel({
       {preview.type === "question" ? (
         <div className="space-y-2 text-sm leading-6 text-ink-soft">
           <p className="font-semibold text-ink">{String(preview.statementEn ?? "")}</p>
+          {typeof preview.statementHi === "string" && <p lang="hi">{preview.statementHi}</p>}
           {Array.isArray(preview.options) && preview.options.length > 0 ? (
             <ul className="list-disc pl-5">
-              {(preview.options as { labelEn?: unknown }[]).map((o, i) => (
-                <li key={i}>{String(o.labelEn ?? "")}</li>
+              {(preview.options as { labelEn?: unknown; labelHi?: string }[]).map((o, i) => (
+                <li key={i}>
+                  {String(o.labelEn ?? "")}
+                  {o.labelHi && <span lang="hi"> · {o.labelHi}</span>}
+                </li>
               ))}
             </ul>
           ) : null}
@@ -219,7 +461,7 @@ function PreviewPanel({
           <ul className="mt-1 space-y-0.5 text-xs text-muted">
             {history.map((h) => (
               <li key={h.id} className="tabular-nums">
-                r{h.revisionNumber} · {h.status} ·{" "}
+                r{h.revisionNumber} · <StatusBadge status={h.status} /> ·{" "}
                 {typeof h.updatedAt === "string" ? h.updatedAt.slice(0, 10) : "—"}
                 {typeof h.reviewComment === "string" && h.reviewComment
                   ? ` — ${h.reviewComment}`
@@ -250,6 +492,8 @@ function ReviewQueueSection({
 }) {
   const t = useTranslations("auth.cms.reviewPublish");
   const tr = useTranslations("auth.cms.review");
+  const studio = useTranslations("auth.cms.studio");
+  const direct = useTranslations("auth.cms.direct");
   const tc = useTranslations("auth.cms.common");
   const [items, setItems] = useState<readonly ContentRevision[]>([]);
   const [loading, setLoading] = useState(true);
@@ -295,7 +539,7 @@ function ReviewQueueSection({
     };
   }, [errText]);
 
-  async function act(fn: () => Promise<unknown>, done: string) {
+  async function act(fn: () => Promise<unknown>, done: string, reopen?: string) {
     setError(null);
     setNotice(null);
     try {
@@ -304,6 +548,7 @@ function ReviewQueueSection({
       setComment("");
       close();
       await reload();
+      if (reopen) await open(reopen);
     } catch (caught) {
       setError(errText(caught));
     }
@@ -343,7 +588,8 @@ function ReviewQueueSection({
           ) : null}
         </td>
         <td className={`${adminTableCellMutedClass} tabular-nums`}>
-          {item.type} · r{item.revisionNumber}
+          {item.type === "question_set" ? direct("set") : studio("type." + item.type)} · r
+          {item.revisionNumber}
         </td>
         <td className={adminTableCellClass}>
           <StatusBadge status={item.status} />
@@ -379,7 +625,7 @@ function ReviewQueueSection({
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => void act(() => startReview(item.id), tr("started"))}
+                onClick={() => void act(() => startReview(item.id), tr("started"), item.id)}
               >
                 {tr("startReview")}
               </Button>
@@ -453,7 +699,9 @@ function ReviewQueueSection({
               preview.reviewerUid !== myUid ? (
               <p>{tr("assigned")}</p>
             ) : preview.status === "submitted" ? (
-              <Button onClick={() => void act(() => startReview(preview.id), tr("started"))}>
+              <Button
+                onClick={() => void act(() => startReview(preview.id), tr("started"), preview.id)}
+              >
                 {tr("startReview")}
               </Button>
             ) : (
@@ -528,214 +776,6 @@ function ReviewQueueSection({
   );
 }
 
-function ApprovedSection({
-  canPublish,
-  openDraft,
-}: {
-  canPublish: boolean;
-  openDraft: (id: string) => void;
-}) {
-  const t = useTranslations("auth.cms.reviewPublish");
-  const [items, setItems] = useState<readonly ContentRevision[]>([]);
-  const [curriculumStatus, setCurriculumStatus] = useState<Map<string, string | null>>(new Map());
-  const [loading, setLoading] = useState(true);
-  const errText = useCmsError();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const { preview, answerKey, history, open, close } = usePermissionPreview();
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [approved, curricula] = await Promise.all([
-        listContentRevisions({ status: "approved", limit: 50 }),
-        collectPages((c) =>
-          listCurricula({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({
-            items: r.curricula,
-            nextCursor: r.nextCursor,
-          })),
-        ).catch(() => []),
-      ]);
-      setItems(approved.items);
-      setCurriculumStatus(new Map(curricula.map((c) => [c.id, c.status ?? null])));
-    } catch (caught) {
-      setError(errText(caught));
-    } finally {
-      setLoading(false);
-    }
-  }, [errText]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const approved = await listContentRevisions({ status: "approved", limit: 50 });
-        if (!cancelled) setItems(approved.items);
-      } catch (caught) {
-        if (!cancelled) setError(errText(caught));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [errText]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const curricula = await collectPages((c) =>
-          listCurricula({ limit: 50, ...(c ? { cursor: c } : {}) }).then((r) => ({
-            items: r.curricula,
-            nextCursor: r.nextCursor,
-          })),
-        );
-        if (!cancelled)
-          setCurriculumStatus(new Map(curricula.map((c) => [c.id, c.status ?? null])));
-      } catch {
-        // Preflight degrades to "unknown" labels.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [errText]);
-
-  async function publish(revisionId: string) {
-    setError(null);
-    setNotice(null);
-    try {
-      await publishRevision(revisionId);
-      setNotice(t("publishedOk"));
-      setConfirmingId(null);
-      close();
-      await reload();
-    } catch (caught) {
-      setError(errText(caught));
-    }
-  }
-
-  function preflight(item: ContentRevision): string[] {
-    const lines: string[] = [];
-    const currStatus = item.curriculumId ? curriculumStatus.get(item.curriculumId) : undefined;
-    lines.push(
-      currStatus
-        ? t("preflightCurriculum", { status: currStatus })
-        : t("preflightCurriculumUnknown"),
-    );
-    if (currStatus && currStatus !== "published") lines.push(t("preflightCurriculumUnpublished"));
-    if (item.type === "video" && item.videoSourceType === "upload" && !item.assetId)
-      lines.push(t("preflightMissingAsset"));
-    if (
-      (item.type === "note" || item.type === "resource") &&
-      !item.assetId &&
-      ["pdf", "image", "worksheet", "diagram"].includes(String(item.resourceKind ?? ""))
-    ) {
-      lines.push(t("preflightMissingAsset"));
-    }
-    lines.push(t(item.selfReviewOverride ? "override" : "preflightApproved"));
-    return lines;
-  }
-
-  return (
-    <div className="space-y-4">
-      <AuthErrorAlert message={error} />
-      <AuthSuccessAlert message={notice} />
-      {loading ? (
-        <div aria-busy="true" className="h-36 animate-pulse rounded-2xl bg-surface-muted" />
-      ) : items.length === 0 ? (
-        <EmptyState title={t("emptyApproved")} />
-      ) : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-          {items.map((item) => {
-            const lines = preflight(item);
-            const blocked = lines.some((l) => l === t("preflightMissingAsset"));
-            return (
-              <li key={item.id} className="space-y-2 px-4 py-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-ink">
-                      {item.titleEn}
-                    </span>
-                    <span className="block text-xs tabular-nums text-muted">
-                      {item.type} · r{item.revisionNumber}
-                    </span>
-                  </span>
-                  <StatusBadge status={item.status} />
-                  {item.canAuthor && (
-                    <DraftAction
-                      id={item.id}
-                      operation="revise"
-                      open={openDraft}
-                      onError={setError}
-                    />
-                  )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void open(item.id).catch((c) => setError(errText(c)))}
-                  >
-                    {t("preview")}
-                  </Button>
-                  {canPublish ? (
-                    confirmingId === item.id ? (
-                      <ConfirmInline
-                        prompt={t("confirmPublish")}
-                        confirmLabel={t("publish")}
-                        onConfirm={() => void publish(item.id)}
-                        onCancel={() => setConfirmingId(null)}
-                      />
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={blocked}
-                        onClick={() => setConfirmingId(item.id)}
-                      >
-                        {t("publish")}
-                      </Button>
-                    )
-                  ) : null}
-                </div>
-                <ul className="space-y-0.5 text-xs text-muted" aria-label={t("preflightTitle")}>
-                  {lines.map((line, i) => (
-                    <li
-                      key={i}
-                      className={
-                        line === t("preflightMissingAsset")
-                          ? "font-semibold text-warning"
-                          : undefined
-                      }
-                    >
-                      • {line}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {preview ? (
-        <PreviewPanel preview={preview} answerKey={answerKey} history={history} onClose={close}>
-          {canPublish ? (
-            <ul className="space-y-0.5 text-xs text-muted" aria-label={t("preflightTitle")}>
-              {preflight(preview).map((line, i) => (
-                <li key={i}>• {line}</li>
-              ))}
-            </ul>
-          ) : null}
-        </PreviewPanel>
-      ) : null}
-    </div>
-  );
-}
-
 function DraftAction({
   id,
   operation,
@@ -780,7 +820,7 @@ function DraftEditor({ id, close }: { id: string; close: () => void }) {
   }, [id, errorText, open]);
   return (
     <section id="draft-editor" className="scroll-mt-20 space-y-3">
-      <Button size="sm" variant="secondary" onClick={close}>
+      <Button data-leave-editor="" size="sm" variant="secondary" onClick={close}>
         {t("cancel")}
       </Button>
       {error ? (

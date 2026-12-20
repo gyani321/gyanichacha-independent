@@ -1,5 +1,11 @@
 # Content review workflow
 
+## Phase 8.3 · Optional review
+
+Review and self-review no longer gate an authorized educational publication. **Content Moderation → Legacy pending content** lets a permitted author inspect, edit or directly publish a previously submitted, under-review, approved or changes-requested item. No automatic transition occurs. **Start review** in the optional queue reopens the selected preview with the applicable decision controls. A new draft supersedes the old pending submission while preserving its record. [Current policy](DIRECT_PUBLISHING_POLICY.md) and [guide](CONTENT_MODERATION_GUIDE.md).
+
+## Earlier review procedures
+
 [Phase 7.3 actions and authorization](CMS_CONTENT_LIFECYCLE.md) govern restoration, withdrawal and review.
 
 Unified lifecycle for every content type (pure transition table in

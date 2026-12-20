@@ -23,6 +23,7 @@ export interface CmsCaller {
   readonly role: string;
   readonly accountKind: string | null;
   readonly accountStatus: string | null;
+  readonly directPublishing?: boolean;
 }
 
 export interface ContributorScope {
@@ -72,6 +73,7 @@ export async function loadCmsCaller(request: CallableRequest): Promise<CmsCaller
       typeof (user as Record<string, unknown>).accountKind === "string"
         ? String((user as Record<string, unknown>).accountKind)
         : null,
+    directPublishing: (user as Record<string,unknown>).directPublishing===true,
     accountStatus,
   };
 }
@@ -87,7 +89,7 @@ export function isSuperAdmin(caller: CmsCaller): boolean {
 export async function loadContributorProfile(
   store: Firestore,
   uid: string,
-): Promise<{ status: string; scopes: ContributorScope[] } | null> {
+): Promise<{ status: string; scopes: ContributorScope[];directPublishing:boolean } | null> {
   const snap = await store.doc(`contributorProfiles/${uid}`).get();
   if (!snap.exists) return null;
   const data = snap.data() as Record<string, unknown>;
@@ -99,7 +101,7 @@ export async function loadContributorProfile(
         curriculumId: typeof scope.curriculumId === "string" ? scope.curriculumId : null,
       }))
     : [];
-  return { status: typeof data.status === "string" ? data.status : "pending", scopes };
+  return { status: typeof data.status === "string" ? data.status : "pending", scopes,directPublishing:data.directPublishing===true };
 }
 
 /** True when any scope covers the curriculum. Null scope fields are wildcards. */
@@ -112,11 +114,11 @@ export function scopeMatches(
   return scopes.some(
     (scope) =>
       scope.boardId === curriculum.boardId &&
-      (scope.grade === null || scope.grade === curriculum.grade) &&
-      (scope.subjectId === null ||
+      (scope.grade == null || scope.grade === curriculum.grade) &&
+      (scope.subjectId == null ||
         scope.subjectId === effectiveSubject ||
         (effectiveSubject === null && curriculum.subjectIds.includes(scope.subjectId))) &&
-      (scope.curriculumId === null || scope.curriculumId === curriculum.id),
+      (scope.curriculumId == null || scope.curriculumId === curriculum.id),
   );
 }
 

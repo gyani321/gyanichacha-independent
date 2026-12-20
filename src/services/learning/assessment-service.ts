@@ -23,6 +23,7 @@ export interface AssessmentQuestionView {
 }
 
 export interface AssessmentSummary {
+  readonly locked?: boolean;
   readonly id: string;
   readonly titleEn: string;
   readonly titleHi: string | null;
@@ -40,6 +41,7 @@ export interface AssessmentSummary {
 }
 
 export interface AttemptSummary {
+ readonly assessmentRevisionId:string;
   readonly attemptId: string;
   readonly assessmentId: string | null;
   readonly status: string | null;
@@ -136,7 +138,7 @@ export async function listAvailableAssessments(learnerId?: string, topicId?: str
 }
 
 export async function startAssessment(assessmentId: string, learnerId?: string) {
-  return callBackend<Record<string, unknown>, { attemptId: string; resumed: boolean; questions: AssessmentQuestionView[]; expiresAtMs: number | null }>(
+  return callBackend<Record<string, unknown>, { attemptId: string; assessmentRevisionId:string;resumed: boolean; questions: AssessmentQuestionView[]; expiresAtMs: number | null }>(
     "startAssessment",
     { ...learnerArgs(learnerId), assessmentId },
   );

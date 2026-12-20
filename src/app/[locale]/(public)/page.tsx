@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useLocale,useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Icon } from "@/components/ui/icons";
 import { Hero } from "@/components/landing/hero";
@@ -26,6 +26,7 @@ function FaqStructuredData() {
 }
 
 export default function HomePage() {
+  const hi=useLocale()==="hi";
   const t = useTranslations("home");
   const questions = t.raw("faq.items") as FaqCopy[];
   return (
@@ -74,7 +75,7 @@ export default function HomePage() {
                   className="border-b border-border py-2"
                 >
                   <summary className="cursor-pointer py-1 font-semibold">{question}</summary>
-                  <p className="py-2 text-ink-soft">{answer}</p>
+                  <p className="py-2 text-ink-soft">{answer}</p>{i===1&&<Link className="font-semibold text-brand underline" href="/premium">{hi?"सदस्यता के बारे में":"How membership works"}</Link>}
                 </details>
               ))}
             </div>

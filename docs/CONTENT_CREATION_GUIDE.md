@@ -1,5 +1,9 @@
 # Content Creation Guide — GyaniChacha (Phase 5J.4)
 
+## Phase 8.3 · From draft to published update
+
+Choose **Create content** or **Create Multiple Questions**. Set the academic context and title, add material, preview and save unfinished work privately. Authorized publishers may confirm **Publish** from the editor. To finish a published lesson later use **Edit → Save Draft → Continue Editing → Publish Update** on the same record. See [editing and revision history](CONTENT_EDITING_AND_REVISION_GUIDE.md). The [current policy](DIRECT_PUBLISHING_POLICY.md) replaces earlier approval requirements.
+
 How to create learning content that students will eventually see, in the
 order a teacher would naturally work. All paths end at a **draft**; nothing
 is public until it passes review and a Super Admin publishes it.

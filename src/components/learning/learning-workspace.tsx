@@ -1,4 +1,5 @@
 "use client";
+import {ReportContent} from "./report-content";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -231,13 +232,14 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             {title}
           </h1>
-          {detail.descriptionEn ? (
+          {detail.descriptionEn || detail.descriptionHi ? (
             <p className="text-sm leading-6 text-muted">
-              {locale === "hi" && detail.descriptionHi ? detail.descriptionHi : detail.descriptionEn}
+              {locale === "hi" && detail.descriptionHi ? detail.descriptionHi : (detail.descriptionEn ?? detail.descriptionHi)}
             </p>
           ) : null}
         </header>
 
+        <ReportContent key={detail.revisionId} kind="resource" contentId={detail.contentId} revisionId={detail.revisionId} learnerId={learnerId}/>
         <ResourceViewer
           detail={detail}
           pick={pick}
@@ -330,7 +332,7 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
               return (
                 <li key={r.contentId}>
                   <Link
-                    href={withLearnerQuery(`/learn/${encodeURIComponent(r.contentId)}`, learnerId)}
+                    href={withLearnerQuery(r.locked?"/membership":`/learn/${encodeURIComponent(r.contentId)}`, learnerId)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-sm font-semibold",
@@ -339,7 +341,7 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
                         : "text-ink-soft hover:bg-surface-muted",
                     )}
                   >
-                    <span className="min-w-0 truncate">{pick(r.titleEn, r.titleHi)}</span>
+                    <span className="min-w-0 truncate">{r.locked?(locale==="hi"?"बंद · ":"Locked · "):""}{pick(r.titleEn, r.titleHi)}</span>
                     {r.progressState === "completed" ? (
                       <Icon name="check" size={15} className="shrink-0 text-success" />
                     ) : null}
@@ -423,7 +425,7 @@ function ResourceViewer({
     );
   }
 
-  if (detail.type === "lesson") {
+  if (detail.type === "lesson" || (detail.blocks.length > 0 && !detail.resource?.assetUrl && !detail.resource?.requiresStorage)) {
     return (
       <div className="rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
         <LessonBlocks blocks={detail.blocks} />
@@ -452,6 +454,7 @@ function ResourceViewer({
     const isImage = kind === "image" || kind === "diagram";
     return (
       <div className="space-y-3">
+        <LessonBlocks blocks={detail.blocks} />
         {isImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -480,8 +483,10 @@ function ResourceViewer({
       </div>
     );
   }
+  if (!detail.resource?.requiresStorage && (detail.descriptionEn || detail.descriptionHi)) return null;
   return (
     <div className="space-y-2 rounded-2xl border border-dashed border-border-strong bg-surface-muted/60 px-5 py-8 text-center">
+      <LessonBlocks blocks={detail.blocks} />
       <Icon name="notebook" size={28} className="mx-auto text-muted" />
       <p className="text-sm font-semibold text-ink">{t("resourceUnavailable")}</p>
       {detail.resource?.requiresStorage ? (

@@ -56,7 +56,7 @@ const applicationInput = z.object({
 });
 
 const reviewInput = z.object({
-  uid: z.string().trim().min(1).max(200),
+  uid: z.string().trim().min(1).max(200).regex(/^[^/]+$/),
   decision: z.enum(["approve", "reject", "request_info"]),
   reason: z.string().trim().max(1000).optional(),
   scopes: z.array(scopeSchema).max(20).optional(),
@@ -315,7 +315,7 @@ export const setContributorScopes = onCall(
     const caller = await requireSuperAdmin(request);
     const input = parseInput(
       z.object({
-        uid: z.string().trim().min(1).max(200),
+        uid: z.string().trim().min(1).max(200).regex(/^[^/]+$/),
         scopes: z.array(scopeSchema).min(1).max(20),
       }),
       request.data ?? {},
@@ -347,7 +347,7 @@ export const setContributorStatus = onCall(
     const caller = await requireSuperAdmin(request);
     const input = parseInput(
       z.object({
-        uid: z.string().trim().min(1).max(200),
+        uid: z.string().trim().min(1).max(200).regex(/^[^/]+$/),
         status: z.enum(["suspended", "approved"]),
         reason: z.string().trim().max(1000).optional(),
       }),
@@ -406,7 +406,7 @@ export const getContributorProfile = onCall(
   async (request) => {
     const caller = await loadCmsCaller(request);
     const input = parseInput(
-      z.object({ uid: z.string().trim().min(1).max(200).optional() }),
+      z.object({ uid: z.string().trim().min(1).max(200).regex(/^[^/]+$/).optional() }),
       request.data ?? {},
     );
     const targetUid = input.uid ?? caller.uid;
@@ -419,6 +419,7 @@ export const getContributorProfile = onCall(
     return {
       profile: {
         uid: targetUid,
+        directPublishing:d.directPublishing===true,
         status: d.status ?? null,
         scopes: Array.isArray(d.scopes) ? d.scopes : [],
         updatedAt: isoOf(d.updatedAt),

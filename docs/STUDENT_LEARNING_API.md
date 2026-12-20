@@ -1,5 +1,15 @@
 # Student Learning API (Phase 6)
 
+## Phase 8.3 · Reports and delivery
+
+Only the active, entitled published projection reaches the learning workspace. Text notes and resources use the supported educational blocks. The authenticated `reportContent` operation accepts `kind` (resource, question or assessment), `contentId`, `revisionId`, `category`, optional `description` up to 600 characters, and the applicable `learnerId` and `attemptId`. Categories are `incorrect`, `answer`, `incomplete`, `broken`, `inappropriate`, `copyright` and `other`.
+
+The server verifies entitlement or delivery in the caller's attempt. Success returns `{received: true}`. Duplicate reports return `already-exists`. Five accepted reports in the previous hour cause `resource-exhausted`. No student endpoint lists reports. [Moderation guide](CONTENT_MODERATION_GUIDE.md).
+
+## Phase 8.1 · Membership and entitlements
+
+Resource lists add locked. Locked titles can route to Membership. Delivery, progress, bookmark and resume paths use the [server access rules](ENTITLEMENT_SECURITY_MODEL.md).
+
 All endpoints are trusted callables (emulator Functions / Next.js API on
 Spark, allowlisted by exact name). Every handler calls `resolveLearner`
 (see `STUDENT_LEARNING_ARCHITECTURE.md`): backend gate + verified +

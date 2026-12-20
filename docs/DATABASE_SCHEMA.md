@@ -1,5 +1,29 @@
 # Firestore Database Schema
 
+## Phase 8.3 · Educational revisions and moderation
+
+The [lifecycle](CMS_CONTENT_LIFECYCLE.md) supersedes earlier publication state diagrams. All new records use server-authorized access. Missing optional grants are false. Existing live data requires no bulk backfill.
+
+| Path | Purpose |
+| --- | --- |
+| `contributorProfiles/{uid}`, `users/{uid}` | `directPublishing` is an individual contributor or editor grant, respectively. Existing approval, ownership, subject and curriculum checks remain. |
+| `contentRevisions/{revisionId}`, `questionKeys/{revisionId}` | Stable content ID, revision number, creator, editing actor, change summary, creation and publication times, publication method and version information. Published material is immutable. Private keys remain separate. Superseded and discarded records remain historical. |
+| `publishedContent/{contentId}` | Single active delivery projection. Atomic replacement preserves membership classification. Unpublishing removes this derived record only. |
+| `contentControls/{contentId}` | Removal and archive references, hold, policy requirement, actor and timestamp. Compute effective status using these and the live pointer. Raw published status alone never authorizes delivery. |
+| `assessments/{id}`, `assessmentRevisions/{id}-rN` | Active definition, optional private `working` copy and hold, immutable publication snapshots, initial grading rules for legacy attempts. New attempts pin the assessment revision, question revisions, marks and grading rules. |
+| `contentReports/{id}`, `reportLimits/{uid}` | Deterministic per-reporter, kind, content and revision ID. Stores private reporter reference, bounded category and text, status, timestamps and any recorded decision. A transaction maintains recent accepted report times. |
+| `auditLogs/{id}` | Actor, subject, action, content and revision IDs where applicable, server timestamps, reason, publication method or report reference. |
+
+Stable access policies remain keyed to the resource or assessment. Table rows are encoded as Firestore-safe records and decoded for readers. The read paths use existing records and single-field lookups. Live indexes and quotas require owner verification.
+
+## Phase 8.2 · Local payment infrastructure
+
+[Billing inventory](PAYMENT_ARCHITECTURE.md) defines billingPrices, billingCoupons, billingUsage, billingAccounts, checkoutSessions, billingSessions, paymentOrders, billingSubscriptions, billingReceipts, billingEvents, billingAudit, refundRequests, billingRefunds and the isolated mockPayments ledger. Existing memberships receive verified local projections. No migration, payment credentials or GyaniCoin schema changes.
+
+## Phase 8.1 · Membership and entitlements
+
+See the [membership record inventory](MEMBERSHIP_ARCHITECTURE.md). membershipPlans, membershipHistory, memberships and accessPolicies are server-only. Optional accessPolicy, restricted and offerVersion fields on publishedContent and assessments allow legacy records to remain free. The bonusOnly requirement is retained. Educational grants extend entitlements and coinTransactions without backfilling old records.
+
 **Status:** Proposed production design. Phase 2 added emulator-only security rules, synthetic seed
 documents and index proposals in `firestore.indexes.json`, but no Firestore production database,
 collection or index has been created or deployed. Field names and structures may still change after
