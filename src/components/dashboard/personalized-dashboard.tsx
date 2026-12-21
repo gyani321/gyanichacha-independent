@@ -26,6 +26,7 @@ import {
   type PersonalizedDashboardData,
 } from "@/services/accounts/dashboard-service";
 import { getGamificationSummary, type GamificationSummary } from "@/services/learning/assessment-service";
+import { Overview } from "@/components/reporting/student";
 import { getThemeIdForGrade, LEARNING_THEMES } from "@/themes";
 import { cn } from "@/lib/utils";
 
@@ -335,6 +336,7 @@ function DashboardBody({
         </div>
       </section>
 
+      {summary && <Overview subjects={summary.subjects} />}
       {gamification ? (
         <section aria-label={tl("navAssessments")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border border-border bg-surface p-4 shadow-card">

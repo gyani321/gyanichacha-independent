@@ -5,24 +5,9 @@ import { db } from "../accounts/provisioning";
 import { failedPrecondition } from "../cms/shared";
 import { forward, key, reference, snapshot, type Snapshot } from "./model";
 
+import { isolatedDemo } from "../../config/isolated-demo";
 export function localBilling(e: Readonly<Record<string, string | undefined>> = process.env) {
-  const demo = "demo-gyanichacha";
-  return (
-    e.BILLING_TEST_MODE === "isolated" &&
-    e.TEST_NEXT_BACKEND === "true" &&
-    e.NEXT_PUBLIC_APP_ENV === "development" &&
-    e.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true" &&
-    e.GCLOUD_PROJECT === demo &&
-    e.FIREBASE_ADMIN_PROJECT_ID === demo &&
-    e.NEXT_PUBLIC_FIREBASE_PROJECT_ID === demo &&
-    e.FIRESTORE_EMULATOR_HOST === "127.0.0.1:8080" &&
-    e.FIREBASE_AUTH_EMULATOR_HOST === "127.0.0.1:9099" &&
-    !e.RENDER &&
-    !e.RENDER_SERVICE_ID &&
-    !e.K_SERVICE &&
-    !e.VERCEL &&
-    !e.FUNCTION_TARGET
-  );
+  return e.BILLING_TEST_MODE === "isolated" && isolatedDemo(e);
 }
 export function requireLocal() {
   if (!localBilling()) throw permissionDenied("Payment processing is disabled.");

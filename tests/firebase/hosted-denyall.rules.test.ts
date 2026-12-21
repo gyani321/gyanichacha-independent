@@ -48,6 +48,8 @@ const COLLECTIONS = [
   "learningProgress",
   "learningBookmarks",
   "learnerState",
+  "progressReports", "notifications", "learningPreferences", "reportJobs", "reportMail", "reportingSettings", "reportAnnouncements", "studyIntervals",
+  "tutorHistory", "tutorSettings", "tutorDaily", "tutorUsage",
   "stagingTesters",
   "questionKeys",
   "contentReports", "reportLimits", "contentControls", "assessmentRevisions", "assessments", "contributorProfiles",

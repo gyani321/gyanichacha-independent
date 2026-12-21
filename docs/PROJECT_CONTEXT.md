@@ -1,5 +1,13 @@
 # Project Context
 
+## Phase 10 · Learning analytics and family reports
+
+The owner approved Phase 10 as one consolidated local reporting phase after the Phase 9.1 foundation. Phases 9.2 and 9.3 are deferred by owner decision. No external services, real minor participation or Phase 11 work. Earlier status headings below are historical.
+
+## Phase 9.1 · Curriculum tutor
+
+Current local scope is the [Phase 9.1 foundation](PHASE_09_TRACKER.md). Prior Phase 8.3 publishing and moderation remain authoritative. Historical deferrals below describe earlier scopes. No real AI, minors or hosted changes.
+
 ## Phase 8.3 · Direct publishing, editing and moderation
 
 This is the latest owner-approved local scope. The [publishing policy](DIRECT_PUBLISHING_POLICY.md) replaces earlier mandatory review and self-review requirements for educational material. Optional review, verified accounts, staging restrictions, scope, grading, membership and disabled payments remain. See the [phase report](PHASE_08_3_REPORT.md), [matrix](PHASE_08_3_TEST_MATRIX.md) and [recovery state](CHECKPOINT.md). Deployment, live changes and Phase 9 require separate owner authorization.

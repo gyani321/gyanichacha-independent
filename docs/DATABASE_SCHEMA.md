@@ -1,5 +1,26 @@
 # Firestore Database Schema
 
+## Phase 10 · Learning analytics and family reports
+
+Server-only records extend existing learner data. Review the checked-in indexes before any approved rollout.
+
+| Path | Contents |
+| --- | --- |
+| learningPreferences/{profile} | Optional goals, zone, quiet window, categories, locale, email and report opt-ins |
+| studyIntervals/{profile_session} | Latest sequence and server stamp, revision, academic dimensions and day seconds. learnerState.lastPulseMs limits concurrent credit |
+| assessmentAttempts | Additional academicScope and reportingOutcomes projection. Private grading remains separate from analytics |
+| progressReports/{digest} | Owner, kind, locale, template, created and expiry milliseconds, frozen summary and reference evidence, optional single share digest and recipient |
+| notifications/{digest} | Learning flag, owner, category, type, read and dismissal flags and Firestore creation timestamp |
+| reportingSettings/global and jobCursor | Policy and bounded rotation position |
+| reportAnnouncements/{digest} | Synthetic bilingual audience, creation and expiry |
+| reportJobs/{digest} and reportMail/{digest} | Lease, attempt, due time and state or simulated mail status. No message body |
+
+See [security and retention](REPORT_SECURITY_AND_PRIVACY.md).
+
+## Phase 9.1 · Curriculum tutor
+
+Trusted server collections only. `tutorSettings/global` stores enabled, modes, free, premium, days, length and updater metadata. `tutorHistory/{uid}` contains a bounded threads array with UUID, source ID, revision ID, started epoch milliseconds and turns (request UUID, question, mode and language). `tutorUsage/{uid}` stores UTC date and accepted UUIDs. `tutorDaily/{YYYY-MM-DD}` aggregates requests, provider errors, inputTokens and outputTokens. See [retention and limits](AI_USAGE_AND_COST_CONTROLS.md). No client grants or migrations.
+
 ## Phase 8.3 · Educational revisions and moderation
 
 The [lifecycle](CMS_CONTENT_LIFECYCLE.md) supersedes earlier publication state diagrams. All new records use server-authorized access. Missing optional grants are false. Existing live data requires no bulk backfill.

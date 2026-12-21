@@ -1,5 +1,13 @@
 # Changelog
 
+## Phase 10 · Learning analytics and family reports
+
+Added performance, activity, rule-based next steps, goals, notification centre, bilingual report history, authorized PDF export and Super Admin reporting. Added synthetic recipient, mock mail and job checks. No hosted activation.
+
+## Phase 9.1 · Curriculum tutor
+
+2026-12-20 · Added the isolated educational simulation, live lesson and assessment gates, private bounded history, daily plan limits, bilingual student and Super Admin workspaces and [verification evidence](PHASE_09_1_TEST_MATRIX.md).
+
 ## 2026-12-20 · Phase 8.3 local changes
 
 - Added Super Admin-managed direct publication grants, private draft successors, validation, conflict detection, revision history and restoration across the CMS and assessments.

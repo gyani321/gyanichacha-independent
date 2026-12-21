@@ -94,3 +94,11 @@
     text-wrap: balance;
   }
 }
+
+@media print {
+  body:has(#report-sheet) :is(header,aside,nav,footer,.print\:hidden) { display:none!important }
+  body:has(#report-sheet) :is(main,fieldset,article) { width:100%!important; max-width:none!important; margin:0!important; padding:0!important; border:none!important; box-shadow:none!important }
+  body:has(#report-sheet) * { print-color-adjust: exact; }
+  #report-sheet :is(tr,dl,p,section) { break-inside:avoid }
+  #report-sheet h2 { break-after:avoid }
+}

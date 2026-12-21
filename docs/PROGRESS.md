@@ -1,5 +1,13 @@
 # Project Progress
 
+## Phase 10 · Reporting and notifications
+
+Completed and verified local [learning analytics and family reporting](PHASE_10_REPORT.md). See the [test matrix](PHASE_10_TEST_MATRIX.md) for 242 unit tests, 20 Firebase regressions, 278 direct-publishing workflow requests, reporting API and browser checks, 16 captures and 227 generated pages. Phases 9.2 and 9.3 are deferred by owner decision.
+
+## Phase 9.1 · Curriculum tutor
+
+Locally verified on 2026-12-20. [Phase report](PHASE_09_1_REPORT.md) and [test evidence](PHASE_09_1_TEST_MATRIX.md) cover 236 unit tests, authenticated API, five screenshots, 20 Firebase cases across two runs and a 209-page build. External AI remains disabled.
+
 ## Phase 8.3 · Direct publishing, editing and moderation
 
 Locally verified on 2026-12-20. Chrome confirmed that the assessment report category fits and revision history distinguishes earlier releases. The matrix covers 43 scenarios with 21 screenshots.

@@ -101,11 +101,34 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
   // Visible+focused study heartbeat (30s deltas; server caps at 45s/call).
   useEffect(() => {
     if (!detail) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "visible" || !document.hasFocus()) return;
-      recordStudySession(30, learnerId).catch(() => undefined);
-    }, 30_000);
-    return () => clearInterval(timer);
+    const session = crypto.randomUUID();
+    let sequence = 0;
+    let started = false;
+    let last = performance.now();
+    function pulse() {
+      const now = performance.now();
+      const seconds = Math.min(30, Math.floor((now-last)/1000));
+      last = now;
+      if (!started || document.visibilityState !== "visible" || !document.hasFocus() || seconds < 1 || !detail) return;
+      recordStudySession(seconds, learnerId, {session,sequence:++sequence,contentId:detail.contentId}).catch(() => undefined);
+    }
+    function restart() {
+      last = performance.now();
+      if (!started && detail && document.visibilityState === "visible" && document.hasFocus()) {
+        started = true;
+        recordStudySession(1, learnerId, { session, sequence: 0, contentId: detail.contentId })
+          .catch(() => { started = false; });
+      }
+    }
+    restart();
+    document.addEventListener("visibilitychange",restart);
+    window.addEventListener("focus",restart);
+    const timer = setInterval(pulse, 30_000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", restart);
+      document.removeEventListener("visibilitychange",restart);
+    };
   }, [detail, learnerId]);
 
   // Restore upload-video position once.
@@ -239,6 +262,11 @@ export function LearningWorkspace({ contentId }: { contentId: string }) {
           ) : null}
         </header>
 
+        {!learnerId && detail.topicId && detail.chapterId && detail.type !== "video" && (
+          <Link href={"/tutor?source=" + encodeURIComponent(detail.contentId)} className={buttonStyles({variant:"soft"})}>
+            {locale === "hi" ? "ज्ञानीचाचा से पूछें" : "Ask GyaniChacha"}
+          </Link>
+        )}
         <ReportContent key={detail.revisionId} kind="resource" contentId={detail.contentId} revisionId={detail.revisionId} learnerId={learnerId}/>
         <ResourceViewer
           detail={detail}

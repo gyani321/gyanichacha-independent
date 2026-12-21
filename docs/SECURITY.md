@@ -1,5 +1,13 @@
 # Security and Child Privacy
 
+## Phase 10 · Learning analytics and family reports
+
+[Report authorization](REPORT_SECURITY_AND_PRIVACY.md) applies on every retrieval. Signed-in adult owners only in hosted mode. Guardian simulations require a separately verified synthetic fixture and isolated environment. No public jobs, public report directory or external mail. Direct-client production Firestore access stays denied.
+
+## Phase 9.1 · Curriculum tutor
+
+[Tutor controls](AI_TUTOR_SECURITY_MODEL.md) require isolated adult demo use, live source authorization on every reply and history read, no open attempts, private per-account storage and server-enforced limits. No hosted provider activation.
+
 ## Phase 8.3 · Educational publishing boundary
 
 The [direct publication policy](DIRECT_PUBLISHING_POLICY.md) overrides old review gates. Next checks authentication and cloud staging membership before calling the same server handlers. Verified email, active stored user, current contributor approval, original owner, academic assignment and the explicit publication grant are enforced server-side. The transaction rechecks mutable role, grant and academic data. No direct client access to Firestore was added.

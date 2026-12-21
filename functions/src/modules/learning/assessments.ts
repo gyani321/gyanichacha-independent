@@ -221,6 +221,7 @@ export const startAssessment = onCall({ enforceAppCheck: false, cors: true }, as
       assessmentId: input.assessmentId,
       assessmentRevisionId:data.revisionId??input.assessmentId+"-r1",
       gradingRules:gradingRules(data),
+      academicScope:{curriculumId:data.curriculumId,subjectId:data.subjectId??null,chapterId:data.chapterId??null,topicId:data.topicId??null,streamId:data.streamId??null},
       profileId: learner.profileId,
       uid: learner.uid,
       status: "in_progress",
@@ -320,6 +321,10 @@ interface GradedQuestion {
   explanationHi?: string | null;
 }
 
+// Report-safe projection. Keep keys, marks, responses and explanation text inside grading.
+function reportingOutcomes(grading: {pendingManual:boolean; perQuestion: GradedQuestion[]}) {
+  return grading.pendingManual ? [] : grading.perQuestion.map(({status,topicId}) => ({status,topicId}));
+}
 function computeGrading(args: {
   questions: readonly AttemptQuestion[];
   answers: Record<string, AssessmentAnswer>;
@@ -517,6 +522,7 @@ export const submitAssessment = onCall({ enforceAppCheck: false, cors: true }, a
       status,
       answers,
       grading,
+      reportingOutcomes: reportingOutcomes(grading),
       lateSubmission,
       submittedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -643,6 +649,7 @@ export const gradeSubjectiveAnswer = onCall({ enforceAppCheck: false, cors: true
     tx.update(ref, {
       manualMarks,
       grading,
+      reportingOutcomes: reportingOutcomes(grading),
       status: grading.pendingManual ? "pending_manual" : "graded",
       updatedAt: FieldValue.serverTimestamp(),
     });

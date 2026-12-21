@@ -10,6 +10,9 @@
 !.yarn/releases
 !.yarn/versions
 
+# Local agent output, never shared
+/.agent-local/
+
 # testing
 /coverage
 /playwright-report/

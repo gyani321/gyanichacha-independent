@@ -1,0 +1,13 @@
+# Phase 9.2 prerequisites · No provider connected
+
+Phase 9.1 has no external model, API key, SDK, remote memory or live activation path. Changing a setting cannot activate one. Before any real integration, obtain and record the following decisions.
+
+1. Separate owner approval for Phase 9.2, named provider, model and version, deployment region, approved environments and adult pilot cohort. Specify supported languages, grade bands, subjects, modes and acceptable quality thresholds. Approve SDK or HTTP transport and any paid account separately.
+2. Approve the data flow and vendor terms with privacy and child-safety reviewers. Specify permitted excerpts, prompt redaction, processing locations, subprocessors, training opt-out, provider retention and deletion evidence, student deletion/export, incident response and access logging. Keep minors excluded pending independent age, guardian consent and safety clearance. Complete content rights review.
+3. Choose backend-only secret storage, account ownership, least privilege, separate test and production keys, rotation and emergency revocation. Never put secrets in public environment variables, settings forms, screenshots or logs.
+4. Approve daily plan allowances, token budgets, maximum output, request timeouts, concurrency, cost ceilings and alert recipients. Set currency and model pricing from approved terms. Confirm Spark read/write, index and Render runtime capacity. Establish an approved purge process for idle records before persistent use.
+5. Implement a separate server adapter against TutorProvider. Keep identity out of inputs. Reserve quota transactionally, call the provider outside the transaction, then revalidate current account, source, access and attempts before releasing or storing an answer. Persist idempotency and failure states, settle actual token usage, reconcile interrupted calls and expire abandoned reservations. Never retry a charge blindly.
+6. Validate provider schemas, multilingual moderation, prompt injection, factual grounding, citations, crisis escalation and refusal handling. Buffer any streamed output until it passes safety and access checks. Define how history behaves for nondeterministic replies without exposing withdrawn text or charging again.
+7. Require isolated adapter tests, adversarial and educator evaluation, accessibility review, staging acceptance, monitoring with redacted errors, kill-switch and rollback rehearsal. Require separate authorization for provider calls, live data, deployment and broader release.
+
+The deterministic transaction used for the local simulation must never perform network I/O to a provider.

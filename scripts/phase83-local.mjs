@@ -16,7 +16,21 @@ Object.assign(process.env, {
 });
 const launch = (...args) => spawn(process.execPath, args, { stdio: "inherit", windowsHide: true });
 const mode = process.argv[2] ?? "full";
-assert(["full", "workflow", "browser", "regression", "focused", "author", "lesson"].includes(mode));
+if (mode === "reporting") process.env.REPORT_TEST_MODE = "isolated";
+if (mode === "tutor") process.env.TUTOR_TEST_MODE = "isolated";
+assert(
+  [
+    "reporting",
+    "tutor",
+    "full",
+    "workflow",
+    "browser",
+    "regression",
+    "focused",
+    "author",
+    "lesson",
+  ].includes(mode),
+);
 const server = launch("node_modules/next/dist/bin/next", "start", "-p", "3001", "-H", "127.0.0.1");
 async function run(...args) {
   const child = launch(...args);
@@ -38,8 +52,31 @@ try {
   assert(ready && server.exitCode === null);
   // Respect the shared per-client minute window across independent suites.
   const nextWindow = () => delay(60500 - (Date.now() % 60000));
-  const focused = ["browser", "workflow", "focused", "author", "lesson"].includes(mode);
+  const focused = [
+    "reporting",
+    "tutor",
+    "browser",
+    "workflow",
+    "focused",
+    "author",
+    "lesson",
+  ].includes(mode);
   if (await run("scripts/phase73-check.mjs", ...(focused ? ["--phase83-fixtures"] : []))) {
+    if (mode === "reporting") await run("scripts/phase10-check.mjs");
+    if (mode === "tutor") {
+      await run("scripts/phase91-check.mjs");
+      // The rules suite requires this harness's healthy Next backend during Vitest setup.
+      if (process.env.TUTOR_ONLY !== "true")
+        await run(
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "--config",
+          "vitest.firebase.config.mts",
+          "--maxWorkers=1",
+          "--no-file-parallelism",
+          "tests/firebase/hosted-denyall.rules.test.ts",
+        );
+    }
     if (mode === "full" || mode === "regression") {
       await nextWindow();
       await run("scripts/phase81-check.mjs");

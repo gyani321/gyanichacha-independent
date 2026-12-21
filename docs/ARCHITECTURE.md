@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 10 · Learning analytics and family reports
+
+[Reporting architecture](LEARNING_ANALYTICS_ARCHITECTURE.md) uses existing learner resolution, published curriculum, entitlement checks and grades. [Notifications](NOTIFICATION_ARCHITECTURE.md) are composed on demand. [Isolated jobs](SCHEDULING_AND_BACKGROUND_JOBS.md) exercise opt-in reporting without a deployed worker.
+
+## Phase 9.1 · Curriculum tutor
+
+[Tutor architecture](AI_TUTOR_ARCHITECTURE.md) extends existing learner, entitlement and publishing services with a local-only educational simulation. It adds no infrastructure or external calls.
+
 ## Phase 8.3 · Authoring and moderation
 
 Content Studio, Question Bank, Contributor Studio and the compatible Content Moderation route share the scoped library and form components. The server modules `cms/publishing.ts`, `content.ts`, `review.ts` and `moderation.ts` enforce actor, version, scope, publication, delivery and case handling. `learning/assessment-editor.ts` resolves current question references for new assessment revisions. `assessments.ts` uses pinned references for existing attempts.

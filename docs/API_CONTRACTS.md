@@ -1,5 +1,19 @@
 # API Contracts
 
+## Phase 10 · Learning analytics and family reports
+
+The existing authenticated callable transport allowlists three operations. Request bodies use the existing data envelope. Do not include user IDs as proof of ownership.
+
+- `studentInsights` accepts op view with locale and filter, preferences with optional save, generate with UUID requestId, locale, filter and weekly/monthly/custom kind, history with optional zero-based page (five per page), read/share/revoke/delete with report or redeem with report and token. Learner context is checked on the server. Period values are today, week, month, year, custom, weekly and monthly. Optional filters are from, to, subject, chapter and topic.
+- `learningInbox` accepts action list, read, unread, all, dismiss or open. Individual actions require a currently authorized key. Page is zero-based. Optional category filters the five-row page. Only open returns a destination.
+- `reportingAdmin` requires Super Admin. Summary takes filter with optional top-level board, grade, stream and status. Local-only settings requires save. Run and announce require explicit confirmation. Announcements require board, grade, English and Hindi text and requestId.
+
+The study-session operation additionally accepts pulse with contentId, session UUID and sequence starting at zero. See [metric definitions](ANALYTICS_METRIC_DEFINITIONS.md).
+
+## Phase 9.1 · Curriculum tutor
+
+Authenticated allowlisted POST operations under /api/backend use the existing data envelope. `studentTutor` accepts op home (optional page 0–2 and source), read or delete (thread id), send (source, revision, optional existing id and turn with requestId UUID, question, mode and language). Home returns offline, paused or ready with choices and a history page. Read/send return ok with source, messages, context and allowance or a bounded provider error. Unauthorized requests fail closed. `tutorAdmin` accepts {} or {save} with the complete local policy. Results include local status, settings and daily totals only. [API source](../functions/src/modules/tutor/api.ts).
+
 ## Phase 8.3 · Direct publishing and moderation
 
 Authenticated POST `/api/backend/{callable}` uses the existing bearer token, `{data}` request and `{result}` or safe error response. Use the [permission matrix](CMS_PERMISSION_MATRIX.md). None of these methods is public.

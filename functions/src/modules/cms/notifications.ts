@@ -27,7 +27,7 @@ export const listMyNotifications = onCall(
     }
     const limit = Math.min(parsed.limit ?? 20, 50);
     const snap = await query.limit(500).get();
-    const sorted = [...snap.docs].sort((a, b) => {
+    const sorted = snap.docs.filter(row=>!row.get('learning')).sort((a, b) => {
       const ams = (a.data().createdAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
       const bms = (b.data().createdAt as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime() ?? 0;
       return bms - ams;

@@ -157,6 +157,8 @@ export const SPARK_ALLOWED_CALLABLES = new Set([
   "listMyAttempts",
   "listAdminAttempts",
   "getGamificationSummary",
+  "studentInsights", "learningInbox", "reportingAdmin",
+  "studentTutor", "tutorAdmin",
   "studentBilling",
   "billingAdmin",
   "configureMembership", "membershipAdmin", "getMembership",

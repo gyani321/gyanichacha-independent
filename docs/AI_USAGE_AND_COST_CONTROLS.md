@@ -1,0 +1,9 @@
+# Tutor allowances and storage
+
+Super Admin can configure only the isolated simulation. Defaults disable access with zero requests. Test values have no commercial meaning. Enable explicitly, select at least one mode and set free and premium daily caps from 0 to 100. The allowed question length is 40–600 UTF-16 units (default 400). Retention is 1–30 days from conversation creation (default seven).
+
+The server uses the existing active premium plan, membership validity and matching curriculum. Other students use the free limit. An independently earned resource unlock does not upgrade the plan. Usage is shared across sources, modes and plan changes by account and UTC date. No cash or GyaniCoins are involved.
+
+A transaction reads the current policy, eligibility, daily request UUIDs and private history. The pure local mock can be repeated on transaction retry. A successful new turn writes history, daily account IDs and aggregate counters together. Identical retries return the saved thread without another debit. A conflicting reuse or same-day retry of an evicted turn fails. After UTC rollover, deduplication relies on retained turns. Provider failures increment only aggregate errors. The mock reports no billable tokens. Existing transport throttling still applies.
+
+History retains the newest 12 threads and six turns per thread. A four-item page lists dates and modes. Delete removes the thread, preserving quota usage. Expired threads are excluded on access and physically pruned on an enabled, unpaused home load or subsequent history write. Idle data can remain until that access or the disposable emulator shuts down. No scheduled erasure or external memory. Account counters roll over on the next successful send. Daily aggregate documents have no account ID. A production retention policy and verifiable deletion mechanism require separate approval.

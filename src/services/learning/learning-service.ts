@@ -304,8 +304,9 @@ export async function getLearningActivity(
 export async function recordStudySession(
   seconds: number,
   learnerId?: string,
+  pulse?: {contentId:string;session:string;sequence:number},
 ): Promise<{ totalActiveSeconds: number }> {
-  return call("recordStudySession", { seconds, ...withLearner(learnerId) });
+  return call("recordStudySession", { seconds, ...(pulse?{pulse}:{}), ...withLearner(learnerId) });
 }
 
 export interface LearningDashboardSummary {

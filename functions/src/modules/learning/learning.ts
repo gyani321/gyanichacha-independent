@@ -1,3 +1,4 @@
+import { countTime, local, defaults } from "../reporting/model";
 import { accessFor } from "./access";
 import { FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
@@ -1473,6 +1474,7 @@ export const getLearningActivity = onCall(
 const studyInput = z.object({
   ...learnerIdField,
   seconds: z.number().int().min(1).max(45),
+  pulse: z.object({contentId:z.string().max(200).regex(/^[^/]+$/),session:z.string().uuid(),sequence:z.number().int().min(0).max(100000)}).strict().optional(),
 }).strict();
 
 export const recordStudySession = onCall(
@@ -1482,12 +1484,41 @@ export const recordStudySession = onCall(
     const learner = await resolveLearner(request, input.learnerId);
     const store = db();
     const ref = store.doc(`learnerState/${learner.profileId}`);
+    // The first heartbeat can race the independent "opened" update.
+    if (input.pulse?.sequence === 0) {
+      const row = await store.doc("publishedContent/" + input.pulse.contentId).get();
+      if (!row.exists) throw notFound("Learning resource");
+      const resource = projectPublished(row.id,row.data()!);
+      if (!isStudentResourceType(resource.type)) throw notFound("Learning resource");
+      await assertPublishedEligible(learner,resource,(await loadEligibleCurricula(learner)).curricula);
+    }
     const total = await store.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const existing = snap.exists ? (snap.data() as Doc) : {};
       const current = num(existing.totalActiveSeconds) ?? 0;
       const MAX_TOTAL = 86400 * 366;
-      const next = Math.min(MAX_TOTAL, current + input.seconds);
+      let seconds=input.seconds;
+      if(input.pulse){
+        const {session,sequence,contentId}=input.pulse;
+        const stamp=Date.now();
+        const [progress,settings,live,control]=await tx.getAll(store.doc("learningProgress/"+learner.profileId+"_"+contentId),store.doc("learningPreferences/"+learner.profileId),store.doc("publishedContent/"+contentId),store.doc("contentControls/"+contentId));
+        if (!live?.exists || control?.get("hold") || !isStudentResourceType(live.get("type"))) return current;
+        if (sequence && (!progress?.exists || progress.get("publishedRevisionId") !== live.get("revisionId"))) return current;
+        await accessFor(learner,tx).requireAccess(projectPublished(contentId,live.data()!));
+        const zone=settings?.get("zone")??defaults.zone;
+        const day=local(stamp,zone).day;
+        const bucket=store.doc("studyIntervals/"+learner.profileId+"_"+session);
+        const prior=await tx.get(bucket);
+        if (!prior.exists && sequence !== 0) return current;
+        if (prior.exists && (prior.get("sequence") >= sequence || prior.get("contentId") !== contentId || prior.get("revisionId") !== live.get("revisionId"))) return current;
+        const previous=Math.max(Number(existing.lastPulseMs??0),Number(prior.get("stamp")??0));
+        seconds=prior.exists?countTime(stamp,previous,input.seconds):0;
+        const days=prior.get("days")??{};
+        days[day]=(days[day]??0)+seconds;
+        tx.set(bucket,{profileId:learner.profileId,stamp,sequence,contentId,revisionId:live.get("revisionId"),days,zone,curriculumId:live.get("curriculumId"),subjectId:live.get("subjectId")??null,chapterId:live.get("chapterId")??null,topicId:live.get("topicId")??null});
+        tx.set(ref,{lastPulseMs:stamp},{merge:true});
+      }
+      const next = Math.min(MAX_TOTAL, current + seconds);
       tx.set(
         ref,
         {

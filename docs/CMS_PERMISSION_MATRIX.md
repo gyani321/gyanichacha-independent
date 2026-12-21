@@ -1,5 +1,9 @@
 # CMS Permission Matrix (Phase 5)
 
+## Phase 10 · Learning analytics and family reports
+
+Existing publishing and moderation grants do not confer reporting administration. Only Super Admin can inspect aggregate samples and simulated operations. Confirmed local announcements require a board and grade. No administrative learner export, report access or Tutor conversation access is granted. See [report permissions](REPORT_SECURITY_AND_PRIVACY.md).
+
 ## Phase 8.3 · Current publication authority
 
 The [direct publishing policy](DIRECT_PUBLISHING_POLICY.md) supersedes earlier publication and self-review rules. All calls require the verified active identity and staging access where applicable. No role receives new financial privileges.

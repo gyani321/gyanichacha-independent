@@ -60,8 +60,8 @@ describe("backend route guards (pure)", () => {
     expect(PUBLIC_CALLABLES.has("getMyAccount")).toBe(false);
   });
 
-  test("explicit allowlist: 124 allowed, storage+denied disjoint, synthetic/guardian never allowed", () => {
-    expect(SPARK_ALLOWED_CALLABLES.size).toBe(124);
+  test("explicit allowlist: 129 allowed, storage+denied disjoint, synthetic/guardian never allowed", () => {
+    expect(SPARK_ALLOWED_CALLABLES.size).toBe(129);
     for (const op of ["getPublishingAccess","setPublishingAccess","reportContent","contentModeration","manageAssessment","studentBilling", "billingAdmin", "getMembership", "membershipAdmin", "configureMembership"])
       expect(isSparkAllowedCallable(op)).toBe(true);
     expect(isSparkAllowedCallable("manageContentDraft")).toBe(true);

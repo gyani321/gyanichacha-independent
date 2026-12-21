@@ -1,5 +1,13 @@
 # Known Issues and Limitations
 
+## Phase 10 · Learning analytics and family reports
+
+Older undated activity and missing historical topic projections cannot be reconstructed. Bounded windows can omit older rows. Administrative learning metrics use a labeled sample. Downloaded PDFs are image-based. Live guardian verification, delivery, unattended scheduling and production index readiness remain unverified. See [limits](PHASE_10_REPORT.md).
+
+## Phase 9.1 · Curriculum tutor
+
+The isolated mock selects passages and study prompts. It cannot verify facts or reliably detect all unsafe inputs. Discovery is bounded, requires a subject, chapter and topic, and excludes videos and attachments. Older chat content can become inaccessible after publication changes. Idle records are pruned lazily. No hosted AI or child access. See [future gates](AI_PROVIDER_INTEGRATION_GUIDE.md).
+
 ## Phase 8.3 · Local results and release limits
 
 - The pre-change queue hid approval controls after Start review until a preview was reopened. Optional decisions and authorized direct publication now work on isolated fixtures. The owner still needs to inspect the four reported live records. See the [diagnosis and live checks](PHASE_08_3_REPORT.md).

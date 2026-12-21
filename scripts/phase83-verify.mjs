@@ -7,9 +7,18 @@ import assert from "node:assert/strict";
 
 const mode = process.argv[2] ?? "full";
 assert(
-  ["build", "full", "regression", "focused", "workflow", "browser", "author", "lesson"].includes(
-    mode,
-  ),
+  [
+    "reporting",
+    "tutor",
+    "build",
+    "full",
+    "regression",
+    "focused",
+    "workflow",
+    "browser",
+    "author",
+    "lesson",
+  ].includes(mode),
 );
 const log = ".tmp83-" + mode + "-" + Date.now() + ".log";
 console.log("Local verification log", log);

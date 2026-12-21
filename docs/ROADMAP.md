@@ -1,5 +1,13 @@
 # Roadmap
 
+## Phase 10 · Learning analytics and family reports
+
+The owner deferred Phases 9.2 and 9.3 and approved [Phase 10](PHASE_10_REPORT.md) directly after 9.1. Production scheduling and delivery depend on separate infrastructure and privacy approvals. Stop before Phase 11.
+
+## Phase 9.1 · Curriculum tutor
+
+The owner approved the [Phase 9.1 local foundation](PHASE_09_TRACKER.md) after Phase 8.3. Phase 9.2 requires [separate decisions](AI_PROVIDER_INTEGRATION_GUIDE.md). No provider activation or live rollout.
+
 ## Phase 8.3 · Direct publishing, editing and moderation
 
 The approved local scope covers contributor publication grants, direct publication, editing in place, private updates, version history, student reports and administrative holds. See [tracker](PHASE_08_TRACKER.md) and [release instructions](PHASE_08_3_REPORT.md). Hosted acceptance is an owner step. Phase 9 remains planned and unstarted. No AI, provider activation or deployment is included here.

@@ -1,5 +1,13 @@
 # Architecture Decision Log
 
+## Phase 10 · Learning analytics and family reports
+
+Keep analytics server-side and bounded. Pin assessment context at start and persist a minimal outcome projection on grading. Retain immutable numeric report snapshots with access-checked recommendation references. Reuse the notification store. Use browser-shaped PDF pages and isolated leased jobs to avoid storage, scheduled Functions or provider dependencies.
+
+## Phase 9.1 · Curriculum tutor
+
+Re-render deterministic replies from authorized references instead of retaining lesson excerpts. Recheck publication and holds inside the transaction before reading blocks. Keep a separate tutor opt-in on the shared demo guard. Any external provider must use [separate reservation and settlement](AI_PROVIDER_INTEGRATION_GUIDE.md).
+
 ## Phase 8.3 · Accepted direct publishing and recovery
 
 The owner superseded mandatory independent and Super Admin self-review for educational publishing. Retain review as an optional feedback path. Default the individual grant to false, require contributor ownership and current academic scope, and reserve grant management, report decisions and hold release for Super Admin.

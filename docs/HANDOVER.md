@@ -1,5 +1,13 @@
 # Handover — GyaniChacha
 
+## Phase 10 · Reporting and notifications
+
+Read [the local report and owner verification instructions](PHASE_10_REPORT.md), [test matrix](PHASE_10_TEST_MATRIX.md) and [synchronized checkpoint](CHECKPOINT.md). Preserve all uncommitted work including Phase 9.1. No provider or scheduler has been activated. Phases 9.2 and 9.3 remain on hold by owner decision. Wait for separate authorization before Phase 11, any external activation or deployment.
+
+## Phase 9.1 · Curriculum tutor
+
+Local implementation and verification are complete. Preserve the working tree at the [checkpoint](CHECKPOINT.md). See [report](PHASE_09_1_REPORT.md), [reproduction and screenshots](PHASE_09_1_TEST_MATRIX.md) and [owner decisions before Phase 9.2](AI_PROVIDER_INTEGRATION_GUIDE.md). No real provider is connected. Hosted acceptance of previous phases remains separate. Do not start 9.2 or deploy without explicit approval.
+
 ## Phase 8.3 · Local verification complete, owner acceptance pending
 
 Resume using [AGENTS.md](../AGENTS.md), [active task](ACTIVE_TASK.md), [checkpoint](CHECKPOINT.md), [next action](RESUME.md) and [verification log](TEST_PROGRESS.md). The working tree includes uncommitted 8.1, 8.2 and 8.3 work. HEAD alone is incomplete. Preserve the working tree.
