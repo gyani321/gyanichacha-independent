@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 const mode = process.argv[2] ?? "full";
 assert(
   [
+    "mobile-demo", "mobile", "baseline", "candidate",
     "reporting",
     "tutor",
     "build",

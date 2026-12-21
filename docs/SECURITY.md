@@ -1,5 +1,11 @@
 # Security and Child Privacy
 
+Phase 12 · Apply the [mobile security model](MOBILE_SECURITY_MODEL.md) and separate [distribution gates](MOBILE_RELEASE_CHECKLIST.md). No native release approval.
+
+## Phase 11 · Production readiness
+
+See [release review](PRODUCTION_SECURITY_AUDIT.md) and [privacy operations](PRIVACY_AND_COMPLIANCE_REQUIREMENTS.md). No public access for minors, external report sharing or live integrations. Current account downloads are limited, and review requests require a verified active account. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 [Report authorization](REPORT_SECURITY_AND_PRIVACY.md) applies on every retrieval. Signed-in adult owners only in hosted mode. Guardian simulations require a separately verified synthetic fixture and isolated environment. No public jobs, public report directory or external mail. Direct-client production Firestore access stays denied.

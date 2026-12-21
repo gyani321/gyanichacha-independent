@@ -16,10 +16,12 @@ Object.assign(process.env, {
 });
 const launch = (...args) => spawn(process.execPath, args, { stdio: "inherit", windowsHide: true });
 const mode = process.argv[2] ?? "full";
+if (mode.startsWith("mobile")) delete process.env.BILLING_TEST_MODE;
 if (mode === "reporting") process.env.REPORT_TEST_MODE = "isolated";
 if (mode === "tutor") process.env.TUTOR_TEST_MODE = "isolated";
 assert(
   [
+    "mobile-demo","mobile","baseline","candidate",
     "reporting",
     "tutor",
     "full",
@@ -31,6 +33,8 @@ assert(
     "lesson",
   ].includes(mode),
 );
+if(["baseline","candidate"].includes(mode)) process.env.P11_MEASURE=mode==="baseline"?"before":"after";
+const boot=Date.now();
 const server = launch("node_modules/next/dist/bin/next", "start", "-p", "3001", "-H", "127.0.0.1");
 async function run(...args) {
   const child = launch(...args);
@@ -50,9 +54,11 @@ try {
     await delay(500);
   }
   assert(ready && server.exitCode === null);
+  if(process.env.P11_MEASURE)console.log("BOOT ms",Date.now()-boot,"server pid",server.pid);
   // Respect the shared per-client minute window across independent suites.
   const nextWindow = () => delay(60500 - (Date.now() % 60000));
   const focused = [
+    "mobile-demo","mobile","baseline","candidate",
     "reporting",
     "tutor",
     "browser",
@@ -62,6 +68,13 @@ try {
     "lesson",
   ].includes(mode);
   if (await run("scripts/phase73-check.mjs", ...(focused ? ["--phase83-fixtures"] : []))) {
+    if(mode==="mobile"||mode==="mobile-demo"){process.env.P11_MEASURE="mobile";}
+    if (process.env.P11_MEASURE) await run("scripts/phase11-check.mjs");
+    if(mode==="mobile-demo"&&!process.exitCode){
+      const {existsSync}=await import("node:fs");
+      console.log("MOBILE READY for up to 20 minutes");
+      for(let i=0;i<600 && server.exitCode===null&&!existsSync(".agent-local/stop-mobile");i++)await delay(2000);
+    }
     if (mode === "reporting") await run("scripts/phase10-check.mjs");
     if (mode === "tutor") {
       await run("scripts/phase91-check.mjs");

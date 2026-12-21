@@ -33,7 +33,7 @@ async function call(name, data = {}, email = admin, expected = 200) {
       "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key",
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { connection:"close","content-type": "application/json" },
         body: JSON.stringify({ email, password: "correct-horse-9", returnSecureToken: true }),
       },
     );
@@ -46,7 +46,7 @@ async function call(name, data = {}, email = admin, expected = 200) {
   requests++;
   const res = await fetch("http://127.0.0.1:3001/api/backend/" + name, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer " + tokens.get(email) },
+    headers: { connection:"close","content-type": "application/json", authorization: "Bearer " + tokens.get(email) },
     body: JSON.stringify({ data }),
   });
   const body = await res.json();
@@ -457,7 +457,7 @@ if (api) {
 }
 if (process.env.PHASE10_ONLY !== "api") {
   const base = "http://127.0.0.1:3001",
-    dir = "docs/screenshots/phase-10";
+    dir = process.env.P11_REPORTS ? "docs/screenshots/phase-11/reports" : "docs/screenshots/phase-10";
   await mkdir(dir, { recursive: true });
   const browser = await chromium.launch({
     channel: "chrome",
@@ -545,6 +545,11 @@ if (process.env.PHASE10_ONLY !== "api") {
     const fs = await import("node:fs/promises");
     const buffer = await fs.readFile(file);
     assert(buffer.toString("ascii", 0, 5) === "%PDF-");
+    if(process.env.P11_REPORTS){
+      const print=await page.pdf({tagged:true,format:"A4"});
+      assert(print.includes("/ToUnicode")&&print.includes("/StructTreeRoot"));
+      console.log("PASS print PDF Unicode mapping and structure tree");
+    }
     const b = buffer.toString("latin1");
     assert(b.includes("%%EOF") && b.includes("/Image"));
     const start = buffer.indexOf(Buffer.from([255, 216]));

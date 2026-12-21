@@ -1,5 +1,11 @@
 # Architecture
 
+Phase 12 · [Flutter student client](MOBILE_ARCHITECTURE.md) consumes the existing authenticated operations. The demo launcher and disposable fixtures are separate from the website.
+
+## Phase 11 · Production readiness
+
+A bounded Next.js POST guard precedes verified server dispatch. The launcher supplies a staging readiness marker after offline checks. Separate localized public metadata and reduced student catalogs preserve authenticated layouts. Admin academic counts use an aggregate query and field-masked getAll. Shared handlers remain authoritative. No new provider, scheduler or deployment. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 [Reporting architecture](LEARNING_ANALYTICS_ARCHITECTURE.md) uses existing learner resolution, published curriculum, entitlement checks and grades. [Notifications](NOTIFICATION_ARCHITECTURE.md) are composed on demand. [Isolated jobs](SCHEDULING_AND_BACKGROUND_JOBS.md) exercise opt-in reporting without a deployed worker.

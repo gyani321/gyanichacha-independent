@@ -1,5 +1,11 @@
 # Project Progress
 
+Phase 12 · Flutter student workflows, native shells, fixture tests and the Chrome to Dart synchronization harness are in the workspace. See the [matrix](PHASE_12_TEST_MATRIX.md) before relying on device behavior.
+
+## Phase 11 · Production readiness
+
+Phase 11 is locally complete. Local hosted build 231/231, 246 unit tests and 20 Firebase integration checks passed. See the test matrix for exact scope and remaining checks. No hosted acceptance or public launch. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Reporting and notifications
 
 Completed and verified local [learning analytics and family reporting](PHASE_10_REPORT.md). See the [test matrix](PHASE_10_TEST_MATRIX.md) for 242 unit tests, 20 Firebase regressions, 278 direct-publishing workflow requests, reporting API and browser checks, 16 captures and 227 generated pages. Phases 9.2 and 9.3 are deferred by owner decision.

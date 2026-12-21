@@ -22,6 +22,7 @@
  * - functions/lib/index.js (shared handlers) must exist (build step).
  * Server-only staging flags are enforced here, never accepted from clients.
  */
+import { createPrivateKey } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
@@ -35,18 +36,37 @@ function fail(message) {
   process.exit(1);
 }
 
+function validServiceKey(email, pem) {
+  if (!email.endsWith("@" + PROJECT_ID + ".iam.gserviceaccount.com")) return false;
+  try {
+    const key = createPrivateKey(pem.replace(/\\n/g, "\n"));
+    return (
+      key.asymmetricKeyType === "rsa" && (key.asymmetricKeyDetails?.modulusLength ?? 0) >= 2048
+    );
+  } catch {
+    return false;
+  }
+}
 const env = process.env;
+if (
+  [
+    "TEST_NEXT_BACKEND",
+    "TUTOR_TEST_MODE",
+    "BILLING_TEST_MODE",
+    "REPORT_TEST_MODE",
+    "GYANICHACHA_PUBLIC_INDEXING",
+  ].some((k) => env[k])
+)
+  fail("Remove simulation and indexing flags before hosted startup.");
 
 if (env.NEXT_PUBLIC_APP_ENV !== "staging") {
   fail(
-    `Hosted Spark runtime requires NEXT_PUBLIC_APP_ENV=staging (got "${env.NEXT_PUBLIC_APP_ENV ?? "(unset)"}"). ` +
+    `Hosted Spark runtime requires NEXT_PUBLIC_APP_ENV=staging. ` +
       "The hosted pilot runs against the Spark staging project; production mode requires a separate future project.",
   );
 }
 if (env.NEXT_PUBLIC_FIREBASE_PROJECT_ID !== PROJECT_ID) {
-  fail(
-    `Hosted runtime is pinned to project ${PROJECT_ID} (got "${env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "(unset)"}").`,
-  );
+  fail(`Hosted runtime is pinned to project ${PROJECT_ID}.`);
 }
 if (env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true") {
   fail("Emulator mode must never be enabled in the hosted runtime.");
@@ -89,6 +109,9 @@ if (env.NEXT_PUBLIC_FIREBASE_STORAGE_DEPLOYED === "true") {
   );
 }
 
+if (env.NEXT_PUBLIC_FIREBASE_APPCHECK_DEBUG_TOKEN) fail("Remove App Check debug configuration.");
+if (env.GOOGLE_APPLICATION_CREDENTIALS && env.FIREBASE_ADMIN_CLIENT_EMAIL)
+  fail("Choose one Admin credential mechanism.");
 const hasClientEmail = Boolean(env.FIREBASE_ADMIN_CLIENT_EMAIL?.trim());
 const hasPrivateKey = Boolean(env.FIREBASE_ADMIN_PRIVATE_KEY?.trim());
 if (hasClientEmail !== hasPrivateKey) {
@@ -122,7 +145,8 @@ if (!hasClientEmail) {
     parsed &&
     typeof parsed.client_email === "string" &&
     typeof parsed.private_key === "string" &&
-    parsed.private_key.includes("BEGIN PRIVATE KEY") &&
+    parsed.type === "service_account" &&
+    validServiceKey(parsed.client_email, parsed.private_key) &&
     typeof parsed.project_id === "string";
   if (!shapeOk) {
     fail(
@@ -137,9 +161,9 @@ if (!hasClientEmail) {
   }
 } else {
   const key = env.FIREBASE_ADMIN_PRIVATE_KEY ?? "";
-  if (!key.includes("BEGIN PRIVATE KEY")) {
+  if (!validServiceKey(env.FIREBASE_ADMIN_CLIENT_EMAIL, key)) {
     fail(
-      "FIREBASE_ADMIN_PRIVATE_KEY does not look like a PEM private key (stage: credential). " +
+      "Invalid Admin credential project or RSA key (stage: credential). " +
         "Paste the complete key with literal \\n escapes, or prefer the secret-file mechanism.",
     );
   }
@@ -155,10 +179,15 @@ if (!existsSync(resolve(root, "functions/lib/index.js"))) {
 const portRaw = env.PORT ?? "10000";
 const port = Number(portRaw);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-  fail(`Invalid PORT "${portRaw}".`);
+  fail(`Invalid PORT.`);
 }
 
+if (process.argv.includes("--check")) {
+  console.log("PASS hosted configuration shape only");
+  process.exit(0);
+}
 const enforced = {
+  GYANICHACHA_PREFLIGHT: "passed",
   FIREBASE_ADMIN_PROJECT_ID: PROJECT_ID,
   GCLOUD_PROJECT: PROJECT_ID,
   GYANICHACHA_CLOUD_STAGING_ENABLED: "true",
@@ -169,7 +198,7 @@ const enforced = {
 
 console.log(
   `[hosted] GyaniChacha Spark runtime — project ${PROJECT_ID}, staging mode, ` +
-    `Next.js trusted backend (95 allowlisted callables), Storage disabled, port ${port}`,
+    `Next.js trusted backend, Storage disabled, port ${port}`,
 );
 
 const nextBin = resolve(root, "node_modules/next/dist/bin/next");

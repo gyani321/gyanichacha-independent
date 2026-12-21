@@ -1,5 +1,11 @@
 # Handover — GyaniChacha
 
+Phase 12 · Start with [local setup](MOBILE_SETUP_GUIDE.md), [test evidence](PHASE_12_TEST_MATRIX.md) and [native gates](MOBILE_RELEASE_CHECKLIST.md). Preserve the uncommitted Phase 11 work. Do not publish, activate cloud services or create signing keys.
+
+## Phase 11 · Production readiness
+
+Start with the current recovery records, then review [owner actions](PRODUCTION_READINESS_CHECKLIST.md). Separate approval is required for staging, providers and DNS. AI 9.2 and 9.3 remain deferred. Stop before Phase 12. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Reporting and notifications
 
 Read [the local report and owner verification instructions](PHASE_10_REPORT.md), [test matrix](PHASE_10_TEST_MATRIX.md) and [synchronized checkpoint](CHECKPOINT.md). Preserve all uncommitted work including Phase 9.1. No provider or scheduler has been activated. Phases 9.2 and 9.3 remain on hold by owner decision. Wait for separate authorization before Phase 11, any external activation or deployment.

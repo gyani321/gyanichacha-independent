@@ -86,7 +86,8 @@ export const reportingAdmin = onCall(options, async (req) => {
   if (input.board) query = query.where("boardId", "==", input.board);
   if (input.grade) query = query.where("grade", "==", input.grade);
   if (input.stream) query = query.where("streamId", "==", input.stream);
-  const profiles = await query.select().limit(20).get();
+  const [profiles,matchingProfiles]=await Promise.all([query.select().limit(20).get(),count(query)]);
+  const accountsByProfile=profiles.empty?[]:await store.getAll(...profiles.docs.map(p=>users.doc(p.id)),{fieldMask:["role","accountStatus"]});
   const rows: ReturnType<typeof aggregate>[] = [];
   const engaged = new Map<string, number>();
   let eligible = 0,
@@ -94,8 +95,7 @@ export const reportingAdmin = onCall(options, async (req) => {
     premiumUse = 0,
     answers = 0,
     correct = 0;
-  for (const profile of profiles.docs) {
-    const u = await users.doc(profile.id).get();
+  for (const u of accountsByProfile) {
     if (
       !u.exists ||
       u.get("role") !== "student" ||
@@ -104,7 +104,7 @@ export const reportingAdmin = onCall(options, async (req) => {
       continue;
     eligible++;
     if (rows.length >= 3) continue;
-    const l = await verifiedStudent(profile.id);
+    const l = await verifiedStudent(u.id);
     if (!l) continue;
     const data = await collect(l, defaults),
       s = aggregate(data, input.filter, c);
@@ -136,7 +136,7 @@ export const reportingAdmin = onCall(options, async (req) => {
     reports,
     notifications,
     mail,
-    eligible,
+    matchingProfiles, eligible,
     sampled: rows.length,
     period: rows[0]?.period ?? null,
     partial: rows.some((r) => r.partial),

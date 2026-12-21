@@ -1,3 +1,4 @@
+import {publicMeta} from "@/config/indexing";
 import { useLocale,useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Icon } from "@/components/ui/icons";
@@ -86,3 +87,7 @@ export default function HomePage() {
     </div>
   );
 }
+
+import {getTranslations} from "next-intl/server";
+ export async function generateMetadata({params}:{params:Promise<{locale:string}>}){
+ const {locale}=await params;const t=await getTranslations({locale,namespace:"meta"});return publicMeta(locale,"",t("title"),t("description"))}

@@ -9,7 +9,8 @@ import {
 } from "@/server/backend-handlers";
 import {
   FixedWindowRateLimiter,
-  MAX_BACKEND_BODY_BYTES,
+  readEnvelope,
+  safeOrigin,
   PUBLIC_CALLABLES,
   STORAGE_DEPENDENT_CALLABLES,
   httpStatusForCallableStatus,
@@ -40,113 +41,128 @@ import { getFirebaseEnvRecord } from "@/lib/firebase/config";
 // incompatible (POST handlers are dynamic and Node-runtime by default).
 
 const limiter = new FixedWindowRateLimiter();
+const accountLimiter = new FixedWindowRateLimiter();
+const logs = new FixedWindowRateLimiter(40);
 
-function errorResponse(status: string, message: string): NextResponse {
-  const reference=status==="internal"?crypto.randomUUID():undefined;
-  if(reference)console.error("[backend] internal failure",{reference});
-  return NextResponse.json(
-    { error: { status, message, reference } },
-    {
-      status: httpStatusForCallableStatus(status),
-      headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
-    },
-  );
-}
-
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ callable: string }> },
-): Promise<NextResponse> {
-  const { callable } = await context.params;
-  const correlationId =
-    request.headers.get("x-request-id")?.slice(0, 80) || crypto.randomUUID();
-
-  if (
-    !isValidCallableName(callable) ||
-    !isSparkAllowedCallable(callable) ||
-    !hasBackendHandler(callable)
-  ) {
-    return errorResponse("not-found", "Unknown backend operation.");
-  }
-
-  // Behind Render's proxy the originating client is the LAST
-  // X-Forwarded-For entry (earlier entries are client-spoofable).
-  const forwardedFor = request.headers.get("x-forwarded-for")?.split(",") ?? [];
-  const clientKey = forwardedFor[forwardedFor.length - 1]?.trim() || "localhost";
-  if (!limiter.check(clientKey)) {
-    return errorResponse("resource-exhausted", "Too many requests. Please wait a moment.");
-  }
-
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BACKEND_BODY_BYTES) {
-    return errorResponse("invalid-argument", "Request body is too large.");
-  }
-
-  let data: Record<string, unknown> = {};
-  try {
-    const text = await request.text();
-    if (text.length > MAX_BACKEND_BODY_BYTES) {
-      return errorResponse("invalid-argument", "Request body is too large.");
-    }
-    if (text) {
-      const parsed = JSON.parse(text) as { data?: unknown };
-      if (parsed.data !== undefined && parsed.data !== null) {
-        if (typeof parsed.data !== "object" || Array.isArray(parsed.data)) {
-          return errorResponse("invalid-argument", "Request data must be an object.");
-        }
-        data = parsed.data as Record<string, unknown>;
-      }
-    }
-  } catch {
-    return errorResponse("invalid-argument", "Request body must be valid JSON.");
-  }
-
-  const capabilities = getFirebaseCapabilities(getFirebaseEnvRecord());
-
-  if (STORAGE_DEPENDENT_CALLABLES.has(callable) && !capabilities.storage) {
-    return errorResponse(
-      "failed-precondition",
-      "This file operation requires Cloud Storage (Blaze) and is unavailable in Spark mode. " +
-        "Text content and external video references remain available.",
+export async function POST(request: Request, context: { params: Promise<{ callable: string }> }) {
+  const correlationId = crypto.randomUUID();
+  const start = performance.now();
+  let operation = "unknown";
+  let category = "ok";
+  function errorResponse(status: string, message: string) {
+    const http = httpStatusForCallableStatus(status);
+    category = http === 500 ? "internal" : status;
+    return NextResponse.json(
+      {
+        error: {
+          status: category,
+          message: http >= 500 ? "Backend operation unavailable." : message,
+          reference: correlationId,
+        },
+      },
+      { status: http },
     );
   }
+  async function dispatch() {
+    const { callable } = await context.params;
+    if (!safeOrigin(request)) return errorResponse("permission-denied", "Origin denied.");
+    const forwarded = request.headers
+      .get("x-forwarded-for")
+      ?.split(",")
+      .at(-1)
+      ?.trim()
+      .slice(0, 64);
+    if (!limiter.check(forwarded || "localhost"))
+      return errorResponse("resource-exhausted", "Please wait a moment.");
+    if (
+      !isValidCallableName(callable) ||
+      !isSparkAllowedCallable(callable) ||
+      !hasBackendHandler(callable)
+    ) {
+      return errorResponse("not-found", "Unknown backend operation.");
+    }
 
-  let auth: BackendAuthData | null = null;
-  const token = parseBearerToken(request.headers.get("authorization"));
-  if (token) {
+    operation = callable;
+    let data: Record<string, unknown>;
     try {
-      auth = await verifyBackendToken(token, correlationId);
-    } catch (error) {
-      if (error instanceof BackendHandlerError) {
-        // Operational auth failures (environment/credentials/IAM) are logged
-        // server-side with stage+code; clients still get a generic message.
-        return errorResponse(
-          error.status,
-          error.status === "internal"
-            ? "Backend authentication is unavailable."
-            : "Authentication is required.",
-        );
+      data = await readEnvelope(request);
+    } catch {
+      return errorResponse("invalid-argument", "Expected a bounded JSON request.");
+    }
+
+    const capabilities = getFirebaseCapabilities(getFirebaseEnvRecord());
+
+    if (STORAGE_DEPENDENT_CALLABLES.has(callable) && !capabilities.storage) {
+      return errorResponse(
+        "failed-precondition",
+        "This file operation requires Cloud Storage (Blaze) and is unavailable in Spark mode. " +
+          "Text content and external video references remain available.",
+      );
+    }
+
+    let auth: BackendAuthData | null = null;
+    const token = parseBearerToken(request.headers.get("authorization"));
+    if (token) {
+      try {
+        auth = await verifyBackendToken(token, correlationId);
+      } catch (error) {
+        if (error instanceof BackendHandlerError) {
+          // Operational auth failures (environment/credentials/IAM) are logged
+          // server-side with stage+code; clients still get a generic message.
+          return errorResponse(
+            error.status,
+            error.status === "internal"
+              ? "Backend authentication is unavailable."
+              : "Authentication is required.",
+          );
+        }
+        return errorResponse("unauthenticated", "Authentication is required.");
       }
+    } else if (!PUBLIC_CALLABLES.has(callable)) {
       return errorResponse("unauthenticated", "Authentication is required.");
     }
-  } else if (!PUBLIC_CALLABLES.has(callable)) {
-    return errorResponse("unauthenticated", "Authentication is required.");
+
+    try {
+      if (auth) {
+        if (!accountLimiter.check(auth.uid))
+          return errorResponse("resource-exhausted", "Please wait a moment.");
+        await assertRouteCloudAccess(callable, auth);
+      }
+      const result = await invokeBackendCallable(callable, data, auth);
+      return NextResponse.json(
+        { result },
+        { headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" } },
+      );
+    } catch (error) {
+      if (error instanceof BackendHandlerError) {
+        return errorResponse(error.status, error.message);
+      }
+
+      return errorResponse("internal", "Backend operation failed.");
+    }
   }
 
+  let response: NextResponse;
   try {
-    if (auth) {
-      await assertRouteCloudAccess(callable, auth);
-    }
-    const result = await invokeBackendCallable(callable, data, auth);
-    return NextResponse.json(
-      { result },
-      { headers: { "cache-control": "private, no-store", "x-content-type-options": "nosniff" } },
-    );
-  } catch (error) {
-    if (error instanceof BackendHandlerError) {
-      return errorResponse(error.status, error.message);
-    }
-    console.error("[backend] Unexpected route error");
-    return errorResponse("internal", "Backend operation failed.");
+    response = await dispatch();
+  } catch {
+    response = errorResponse("internal", "Backend unavailable.");
   }
+  response.headers.set("cache-control", "private, no-store");
+  response.headers.set("x-request-id", correlationId);
+  if (response.status === 429)
+    response.headers.set("retry-after", String(60 - (Math.floor(Date.now() / 1000) % 60)));
+  const ms = Math.round(performance.now() - start);
+  if (logs.check(String(response.status)))
+    console.info(
+      JSON.stringify({
+        event: "backend",
+        correlationId,
+        operation,
+        status: response.status,
+        category,
+        ms,
+      }),
+    );
+  return response;
 }

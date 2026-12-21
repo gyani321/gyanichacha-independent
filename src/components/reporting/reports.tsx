@@ -303,6 +303,7 @@ function ReportBody({
       </div>
       {report && (
         <>
+          <p className="print:hidden text-sm">{t("Download saves an image. For searchable text use Print report and choose Save as PDF, or read the HTML below.","डाउनलोड में चित्र है। खोजने योग्य पाठ के लिए प्रिंट में PDF चुनें या नीचे HTML पढ़ें।")}</p>
           <div id="report-actions" className="flex scroll-mt-16 flex-wrap gap-3 print:hidden">
             <Button onClick={() => void run(() => exportFile(true))}>
               {t("Download PDF", "PDF डाउनलोड करें")}

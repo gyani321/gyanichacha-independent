@@ -7,6 +7,7 @@ import {
   assertBackendEnvironment,
   classifyAuthFailure,
   credentialMechanism,
+  FixedWindowRateLimiter,
   SPARK_CLOUD_PROJECT_ID,
   type AuthFailureStage,
 } from "./backend-guard";
@@ -80,18 +81,20 @@ export function hasBackendHandler(name: string): boolean {
  * SDK error code, expected project, credential mechanism label, and the
  * correlation id — never tokens, headers, emails, or credential contents.
  */
+const authLogs=new FixedWindowRateLimiter(20);
 function logAuthFailure(
   stage: AuthFailureStage,
   error: unknown,
   correlationId?: string,
 ): void {
+  if(!authLogs.check("auth"))return;
   const classification = classifyAuthFailure(error);
   console.error(
     JSON.stringify({
       event: "backend-auth-failure",
       correlationId: correlationId ?? null,
       stage: classification.stage === "unknown" ? stage : classification.stage,
-      errorCode: classification.errorCode,
+      errorCode: classification.errorCode && /^(?:auth|app)\/[a-z-]{1,48}$/.test(classification.errorCode)?classification.errorCode:null,
       expectedProjectId: SPARK_CLOUD_PROJECT_ID,
       credentialMechanism: credentialMechanism(process.env),
       clientStatus: classification.clientStatus,
@@ -168,7 +171,7 @@ export async function assertRouteCloudAccess(
   }
   if (userSnap.exists) {
     const status = (userSnap.data() as Record<string, unknown>).accountStatus;
-    if (status !== undefined && status !== "active") {
+    if (status !== "active") {
       throw new BackendHandlerError("permission-denied", "This account is not active.");
     }
   }
@@ -184,7 +187,7 @@ function toHandlerError(error: unknown): BackendHandlerError {
     if(error instanceof Error && "httpErrorCode" in error && !["unknown","internal","data-loss"].includes(code))return new BackendHandlerError(code.replace(/^functions\//, ""), message);
     return new BackendHandlerError(["14","4"].includes(code)?"unavailable":"internal","Backend operation failed.");
   }
-  console.error("[backend] Unhandled handler error", error instanceof Error ? error.name : "unknown");
+
   return new BackendHandlerError("internal", "Backend operation failed.");
 }
 

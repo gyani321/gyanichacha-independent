@@ -1,5 +1,11 @@
 # Roadmap
 
+Phase 12 · Android and iOS share one Flutter student client. Track local verification and native blockers in the [Phase 12 report](PHASE_12_REPORT.md). No approval for subsequent development, AI 9.2 or 9.3, or store release.
+
+## Phase 11 · Production readiness
+
+The current milestone covers local launch engineering and owner-controlled release gates. Earlier stop-before-11 instructions are historical. Real AI phases 9.2 and 9.3 remain deferred. Stop before Phase 12. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 The owner deferred Phases 9.2 and 9.3 and approved [Phase 10](PHASE_10_REPORT.md) directly after 9.1. Production scheduling and delivery depend on separate infrastructure and privacy approvals. Stop before Phase 11.

@@ -1,0 +1,7 @@
+# iOS preparation
+
+Native compilation, Apple signing and device tests are NOT TESTED on Windows. Runner includes the provisional com.gyanichacha.app identifier, icon assets, launch storyboard, Flutter plugin registration and user-selected document export. The generated project uses Swift package integration. Confirm supported deployment target with the resolved Firebase packages and current Xcode.
+
+On an approved Mac, install a supported Xcode and simulator runtime, run flutter doctor -v, resolve packages in apps/mobile and open ios/Runner.xcworkspace. Confirm bundle identity, build settings, Swift package resolution and platform minimums. Use `flutter build ios --simulator --debug --dart-define=ENV=demo` and [setup](MOBILE_SETUP_GUIDE.md) for a loopback test. Verify UIKit lifecycle, Firebase Auth emulator targeting, VoiceOver, Hindi shaping, file export and background redaction. Never add unrestricted transport exceptions.
+
+Physical devices require owner-controlled development signing and provisioning. Confirm team membership and App Store Connect record before any distribution. Confirm the native public Firebase app configuration only after separate project approval. Do not add push entitlements, APNs keys, IDFA, advertising or tracking. A future archive requires independent review, signed certificates, privacy manifests and an approved non-demo configuration. Follow [Flutter iOS release guidance](https://docs.flutter.dev/deployment/ios). No account creation or publication authorized.

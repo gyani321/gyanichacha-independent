@@ -1,3 +1,4 @@
+import { NextIntlClientProvider } from "next-intl";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { AdminShell } from "@/components/admin/admin-shell";
 
@@ -8,8 +9,10 @@ import { AdminShell } from "@/components/admin/admin-shell";
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider>
-      <AdminShell>{children}</AdminShell>
-    </AuthProvider>
+    <NextIntlClientProvider>
+      <AuthProvider>
+        <AdminShell>{children}</AdminShell>
+      </AuthProvider>
+    </NextIntlClientProvider>
   );
 }

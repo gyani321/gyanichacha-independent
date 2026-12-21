@@ -47,7 +47,7 @@ export const FOOTER_GROUPS: readonly FooterGroup[] = [
     titleKey: "parentsTitle",
     links: [
       { labelKey: "parents", href: "/#parents" },
-      { labelKey: "privacyConsent", href: "/#consent" },
+      { labelKey: "privacyConsent", href: "/privacy" },
     ],
   },
   {

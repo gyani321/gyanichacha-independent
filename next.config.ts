@@ -1,3 +1,4 @@
+import {approved} from "./src/config/indexing";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -37,6 +38,7 @@ const contentSecurityPolicy = [
     isProduction ? "" : " http://127.0.0.1:* http://localhost:*"
   }`,
   "form-action 'self'",
+  "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
@@ -50,6 +52,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          ...(!approved()? [{key:"X-Robots-Tag",value:"noindex, nofollow, noarchive"}]:[]),
           { key: "Content-Security-Policy", value: contentSecurityPolicy },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

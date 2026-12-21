@@ -1,5 +1,6 @@
 "use client";
 
+import {PrivacyControls} from "./privacy-controls";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -136,6 +137,7 @@ export function AccountView() {
           </dd>
         </div>
       </dl>
+      {user.emailVerified && <PrivacyControls/>}
 
       {getFirebaseCapabilities(getFirebaseEnvRecord()).functions ? (
         <AccountProvisioning />

@@ -1,32 +1,123 @@
 # Verification
 
-Development Environment Optimization · DEV-20261221T041037619Z · HEAD f203fa3b0560d1e512cbcf6e17d61fe220734ea8 · main · 127 working paths · staged 0
+Phase 12 · DEV-20261221T142604144Z · HEAD c709d79f5f09ca3455754bc709c83ffd8df1a880 · main · 204 working paths · staged 0
 
-- Complete · 1 Inspect the existing environment
-- Complete · 2 Optimize AGENTS.md
-- Complete · 3 Create reusable project skills
-- Complete · 4 Deterministic scripts
-- Complete · 5 Hooks and automatic recovery
-- Complete · 6 Evaluate MCP integrations
-- Complete · 7 Claude Code compatibility
-- Complete · 8 Subagent strategy
-- Complete · 9 Efficiency benchmarking
-- Complete · 10 Usage-limit recovery
-- Complete · 11 Verification and deliverables
+- Complete · 1 Development workflow and recovery
+- Complete · 2 Flutter environment inspection
+- Complete · 3 Repository architecture
+- Complete · 4 Existing backend integration
+- Complete · 5 Environment configuration
+- Complete · 6 Mobile design system
+- Complete · 7 Authentication and academic onboarding
+- Complete · 8 Student learning experience
+- Complete · 9 Assessments
+- Complete · 10 Gamification and membership
+- Complete · 11 Analytics, reports and learning goals
+- Complete · 12 Notifications
+- Complete · 13 AI Tutor compatibility
+- Complete · 14 Offline and interrupted-network behavior
+- Complete · 15 Privacy and mobile security
+- Complete · Local scope only, native gates outstanding · 16 Android and iOS build readiness
+- Complete · Local scope only, native gates outstanding · 17 Verification
+- Complete · 18 Documentation and handover
 
-Next · Optimization complete locally. Stop. Review docs/DEVELOPMENT_WORKFLOW_OPTIMIZATION.md and use /hooks only after owner review. No further phase approved.
+Next · Stop at Phase 12 local handover. After SDK approval and provisioning run flutter.bat doctor -v per docs/MOBILE_SETUP_GUIDE.md, then follow docs/ANDROID_BUILD_GUIDE.md. Do not rerun unaffected suites.
 
-Evidence · PASS scoped ESLint, 6/6 tooling tests, 5/5 targeted translations, 1884 matching entries, 461 local file links, no heuristic findings across 646 text files (264 skipped). Six skills and six untrusted fixture hooks recognized. Verified all 887 baseline paths, 881 byte-identical, six intended workflow edits. Phase 10 evidence retained without repeating application suites.
+Evidence · PASS Flutter analysis and 21/21 tests 12f, Dart transport, Chrome to Dart integration .tmp83-mobile-1797862522016.log, 10 widget captures, targeted ESLint, quick checks and diff hygiene. FAIL Android missing android-36. NOT TESTED native devices and iOS.
 
-Outstanding · NOT TESTED interactive trusted hook firing, Claude model sessions and external servers. Manual trust required. Per-task model tokens unavailable. No unresolved verification failures.
+Outstanding · Android build failed missing platform 36. No APK, signing identity, AVD or attached target. iOS NOT TESTED on Windows. No hosted acceptance. See docs/PHASE_12_TEST_MATRIX.md.
 
-Services · No task processes or servers. Nine loopback ports clear. Pre-existing Node 16280 untouched.
+Services · No task services. Doctor ADB shut down, no active Java or Dart tests. Nine loopback ports clear.
 
-Decisions · Reuse local harnesses, opt-in trusted hooks, single primary agent. Prior Phase 10 recovery preserved under docs/archive/phase-10.
+Decisions · Separate apps/mobile. Existing Next transport. Preserve 94 existing paths at c709d79.
 
-Restrictions · Preserve 103 initial working paths. Tooling only. No new phases, live writes, external activation, secrets, paid services, commits, pushes or deployment.
+Restrictions · No live changes, providers, minors, AI phases, billing, signing keys, publication, commits or deployment.
 
 <!-- evidence -->
+
+- DEV-20261221T142604144Z · PASS Flutter analysis and 21/21 tests 12f, Dart transport, Chrome to Dart integration .tmp83-mobile-1797862522016.log, 10 widget captures, targeted ESLint, quick checks and diff hygiene. FAIL Android missing android-36. NOT TESTED native devices and iOS.
+
+- DEV-20261221T142053243Z · PASS transport, expanded synchronization, analyzer 12e and script ESLint. First link scan failed on archived Phase 11 relative path, corrected. Android blocked API36.
+
+- DEV-20261221T141721741Z · PASS expanded integration .tmp83-mobile-1797862522016.log premium and withdrawn access denied, goals, quiet hours, report retry and account isolation, progress, assessment and rewards. PASS 21 Flutter, analysis, transport. Android blocked API36.
+
+- DEV-20261221T141057465Z · PASS analyzer 12e, 21 widgets/unit and initial Chrome to Dart assessment integration. New negative contracts pending.
+
+- DEV-20261221T140700260Z · PASS .tmp83-mobile-1797861948400.log Chrome to Dart synchronization, no duplicate rewards, assessment save, restore, server grading, isolation. PASS 21/21 Flutter and standalone transport. Android failed missing platform 36.
+
+- DEV-20261221T135943454Z · PASS 21/21 Flutter tests including simulated PDF handoff, 10 captures and standalone Dart transport. FAIL analyzer brace lint corrected awaiting retest. Android blocked by missing API 36.
+
+- DEV-20261221T134456095Z · FAIL Android debug retry missing android-36 after TLS failure. Required NDK 28.2 installed automatically side by side. No debug key. PASS Dart format. Handover links drafted.
+
+- DEV-20261221T134320604Z · PASS sync. First Android invocation failed Gradle TLS. Build command finished build 1. SDK platform 36 and signing missing. Native docs prepared.
+
+- DEV-20261221T132257639Z · PASS initial mobile sync .tmp83-mobile-1797857229276.log. Expanded auth, 7 question shapes, bilingual report/export test and end-to-end exam scripts pending. SDK 36 absent.
+
+- DEV-20261221T130609901Z · FAIL first widget lane 10 passed, retry assertion failed, fixed future replacement. Analyzer import corrected. Verified no signing configuration or keystore.
+
+- DEV-20261221T124908005Z · PASS Chrome to actual Dart client synchronization, retry no wallet change, bookmarks, grade isolation, account controls .tmp83-mobile-1797857229276.log. APK still pending.
+
+- DEV-20261221T124653489Z · PASS resolved Flutter template dependency and fonts. Initial analysis FAIL being corrected. Sync harness added.
+
+- DEV-20261221T101320880Z · FAIL initial analyzer Row conflict. Renamed JSON model and added native export, branding and unsigned build settings.
+
+- DEV-20261221T100727529Z · PASS inspected Phase 10 contracts. NOT TESTED native dashboards, reports, privacy and session handling.
+
+- DEV-20261221T100540882Z · PASS inspected assessment and membership contracts. NOT TESTED attempt UI, rewards, history and privacy controls.
+
+- DEV-20261221T100355501Z · PASS web contract inspection. Reader, navigation and study pulses NOT TESTED.
+
+- DEV-20261221T100213405Z · PASS scaffold and package resolution. NOT TESTED Firebase session gate and onboarding widgets.
+
+- DEV-20261221T100020808Z · PASS pub get. API transport and model draft NOT TESTED.
+
+- DEV-20261221T095824675Z · PASS Flutter stable 3.50.1 Dart 3.14, generated Android/iOS. BLOCKED SDK 36, no AVD, device or existing debug key. Windows iOS NOT TESTED.
+
+- DEV-20261221T095508347Z · PASS Phase 11 tree and recovery reconciled. Flutter installed outside PATH.
+
+- DEV-20261221T092535908Z · PASS Phase 11 locally complete. Lint, strict types, 246 unit, 20 Firebase, 278 workflow requests, tutor, reporting, browser, privacy, restore, PDF checks, 231 generated pages, 14 startup denials, parity, links, redacted scan and diff check. Prior failures and reruns recorded in matrix.
+
+- DEV-20261221T092435879Z · PASS eight baseline browser captures. PASS reporting .tmp83-reporting-1797844875623.log including both downloads, structure tree and Unicode mappings. PASS all 9 ports clear. Earlier ECONNRESET resolved.
+
+- DEV-20261221T092030059Z · PASS eight baseline browser captures. PASS tutor and previous regressions. FAIL first reporting transport ECONNRESET after synthetic publication. Closed connections per call to avoid stale sockets. Loopback clear. Matrix and report drafts saved.
+
+- DEV-20261221T091041773Z · PASS eight baseline browser captures. PASS previous isolated run Exit 0 .tmp83-tutor-1797844179086.log. Performance benchmark recorded.
+
+- DEV-20261221T091009083Z · PASS eight baseline browser captures. PASS 20/20 Firebase in .tmp83-regression-1797843791881.log and 278 requests in .tmp83-workflow-1797844068640.log. Gate, audit and project documentation updated.
+
+- DEV-20261221T090922926Z · PASS eight baseline browser captures. PASS previous isolated run Exit 0 .tmp83-workflow-1797844068640.log. Performance benchmark recorded.
+
+- DEV-20261221T090638167Z · PASS eight baseline browser captures. PASS previous isolated run Exit 0 .tmp83-regression-1797843791881.log. Performance benchmark recorded.
+
+- DEV-20261221T090555307Z · PASS eight baseline browser captures. PASS offline ephemeral RSA check plus 14 refused configurations, previous 7.3/8.1/8.2 scripts exited zero. Integration pending.
+
+- DEV-20261221T090246987Z · PASS eight baseline browser captures. PASS eight-view browser candidate, privacy, concurrency and synthetic restore. Inspect final metrics.
+
+- DEV-20261221T090106450Z · PASS eight baseline browser captures. PASS CLI 15.39.0 with scoped tar patch. Full audit 13 moderate, no high or critical. Deployment and dependencies drafted.
+
+- DEV-20261221T081909761Z · PASS eight baseline browser captures. PASS build 231, preflight checks. FAIL CLI 16.0.1 requires JDK25. No tests started.
+
+- DEV-20261221T081746694Z · PASS eight baseline browser captures. PASS preflight shape + 13 rejections and production demo build.
+
+- DEV-20261221T081111824Z · PASS eight baseline browser captures. PASS full lint rerun, types, 246 unit. Hosted build NOT TESTED.
+
+- DEV-20261221T081049175Z · PASS eight baseline browser captures. PASS strict types after route slicing, 246 unit, quick checks. First lint FAIL local ignored tool script, rerun started. Privacy runbook prepared.
+
+- DEV-20261221T080834884Z · PASS eight baseline browser captures. PASS strict types, unit 246, quick lane. FAIL lint included ignored .agent-local tooling. Exclusion added, rerun pending.
+
+- DEV-20261221T080601061Z · PASS eight baseline browser captures. PASS Next 16.5.2 runtime audit zero, CLI 16.0.1 installed. Seven moderate dev findings. NOT TESTED SEO, access, analytics, privacy and transport changes.
+
+- DEV-20261221T080342339Z · PASS eight baseline browser captures. Privacy request handling and staging guard changes NOT TESTED. Registry checks in progress.
+
+- DEV-20261221T080024300Z · PASS eight baseline browser captures. NOT TESTED guardrails and Next update.
+
+- DEV-20261221T075527341Z · PASS baseline 8 browser cases across two runs, 4 theme menu name defects, home 164484 and Hindi 254114 decoded HTML bytes. Audited 129 allowlisted calls, menus, rules and staging launcher. No app changes before measurement.
+
+- DEV-20261221T075308814Z · FAIL baseline writer locator main h1 timed out. Six measured routes preserved in .agent-local/phase11-before.json. Four account menus lack names. Changed probe to existing contributor creation button.
+
+- DEV-20261221T075100921Z · PASS npm metadata inspection after sandbox network denial. Audit reported 13 moderate, 1 high root and zero functions. Next 16.5.2 patch available. Phase 11 measurement probe prepared.
+
+- DEV-20261221T074419061Z · PASS entry clean c709d79 reflects 126 files from Phase 10 and tooling. Old header HEAD reconciled with Git. Persistent Goal active.
 
 - DEV-20261221T041037619Z · PASS scoped ESLint, 6/6 tooling tests, 5/5 targeted translations, 1884 matching entries, 461 local file links, no heuristic findings across 646 text files (264 skipped). Six skills and six untrusted fixture hooks recognized. Verified all 887 baseline paths, 881 byte-identical, six intended workflow edits. Phase 10 evidence retained without repeating application suites.
 

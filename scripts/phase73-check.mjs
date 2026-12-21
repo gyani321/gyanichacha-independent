@@ -182,7 +182,7 @@ assert.deepEqual(
 for (const c of cbse) assert.deepEqual(c.streamIds, c.grade >= 11 ? ["science"] : []);
 console.log("PASS classes 1–12, legacy ID, inactive rows, paging and streams without lessons");
 const fixturesOnly = process.argv.includes("--phase83-fixtures");
-for (const grade of fixturesOnly ? [2, 6] : grades) {
+for (const grade of fixturesOnly ? (process.env.P11_MEASURE ? [2,6,8,11] : [2, 6]) : grades) {
   const learner = "learner" + grade + "@example.test";
   await makeVerified(learner);
   await invoke(

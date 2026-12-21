@@ -142,10 +142,10 @@ export function StudentShell({ children }: { children: ReactNode }) {
             <div ref={accountMenuRef} className="relative shrink-0">
               <button
                 type="button"
-                aria-haspopup="menu"
+                aria-label={t("navAccount")} aria-haspopup="menu"
                 aria-expanded={accountOpen}
                 onClick={() => setAccountOpen((value) => !value)}
-                className="flex min-h-9 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand"
+                className="flex min-h-11 min-w-11 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-brand"
               >
                 <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-strong">
                   {initials}

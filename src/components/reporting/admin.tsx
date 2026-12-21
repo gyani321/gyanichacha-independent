@@ -27,6 +27,7 @@ type Stats = {
   reports: number;
   notifications: number;
   mail: number;
+  matchingProfiles:number;
   eligible: number;
   sampled: number;
   period: { from: string; to: string } | null;
@@ -193,7 +194,8 @@ export function Reporting() {
         )}
         <Cards
           items={[
-            [t("Matching accounts", "चुने हुए खाते"), s.eligible],
+            [t("All profiles in academic scope", "शैक्षणिक दायरे में सभी प्रोफ़ाइल"),s.matchingProfiles],
+            [t("Matching accounts in sample", "नमूने में चुने हुए खाते"), s.eligible],
             [t("Learners with activity", "अध्ययन करने वाले"), s.learnersActive],
             [t("Assessment participants", "मूल्यांकन प्रतिभागी"), s.participants],
             [

@@ -1,20 +1,14 @@
 import type { MetadataRoute } from "next";
 import { APP_URL } from "@/config";
-
-/**
- * Preview and diagnostics routes are excluded from crawling because they show
- * synthetic demonstration data, not real curriculum.
- */
+import { approved, paths } from "@/config/indexing";
 export default function robots(): MetadataRoute.Robots {
+  if (!approved()) return { rules: { userAgent: "*", disallow: "/" } };
   return {
-    rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/preview", "/preview/", "/*/preview", "/*/preview/", "/dev", "/*/dev", "/api"],
-      },
-    ],
-    sitemap: `${APP_URL}/sitemap.xml`,
-    host: APP_URL,
+    rules: {
+      userAgent: "*",
+      disallow: "/",
+      allow: ["en", "hi"].flatMap((l) => paths.map((p) => "/" + l + p + "$")),
+    },
+    sitemap: APP_URL + "/sitemap.xml",
   };
 }

@@ -1,5 +1,11 @@
 # Architecture Decision Log
 
+Phase 12 · Reuse Firebase Auth and the existing bearer transport. Keep protected data in memory. Use native widgets, platform document pickers and a confirmed external player. Avoid new Firestore clients, signing identities and production connections. See [mobile design](MOBILE_ARCHITECTURE.md).
+
+## Phase 11 · Production readiness
+
+Keep staging fail-closed and require a separate production launcher. Preserve the image PDF and accessible HTML with browser print for searchable text. Review requests manually with an audited queue. Retain the Java-compatible Firebase CLI for isolated local tests only pending toolchain upgrade. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 Keep analytics server-side and bounded. Pin assessment context at start and persist a minimal outcome projection on grading. Retain immutable numeric report snapshots with access-checked recommendation references. Reuse the notification store. Use browser-shaped PDF pages and isolated leased jobs to avoid storage, scheduled Functions or provider dependencies.

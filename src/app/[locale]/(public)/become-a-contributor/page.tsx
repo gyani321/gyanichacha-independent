@@ -1,3 +1,4 @@
+import {publicMeta} from "@/config/indexing";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -7,7 +8,7 @@ import { ContributorRegisterLink } from "@/components/cms/contributor-register-l
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "auth.pages" });
-  return { title: t("becomeContributorTitle") };
+  return publicMeta(locale,"/become-a-contributor",t("becomeContributorTitle"),locale==="hi"?"पाठ्य सामग्री के योगदान की प्रक्रिया।":"How to contribute curriculum materials.");
 }
 
 export default async function Page() {

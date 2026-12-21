@@ -36,6 +36,7 @@ export const SPARK_ALLOWED_CALLABLES = new Set([
   "getAuthenticatedContext",
   // Adult accounts + onboarding + dashboard
   "getMyAccount",
+  "accountPrivacy",
   "requestAccountProvisioning",
   "getOnboardingCatalogue",
   "getOnboardingState",
@@ -323,6 +324,7 @@ export function credentialMechanism(env: Readonly<Record<string, string | undefi
 
 /** Tiny in-process fixed-window limiter (localhost controlled testing). */
 export class FixedWindowRateLimiter {
+  private window = -1;
   private readonly hits = new Map<string, { windowStart: number; count: number }>();
 
   constructor(
@@ -332,12 +334,51 @@ export class FixedWindowRateLimiter {
 
   check(key: string): boolean {
     const windowStart = Math.floor(this.now() / 60_000) * 60_000;
+    if (windowStart !== this.window) {
+      this.window = windowStart;
+      this.hits.clear();
+    }
     const current = this.hits.get(key);
     if (!current || current.windowStart !== windowStart) {
+      if(this.hits.size >= 4096) return false;
       this.hits.set(key, { windowStart, count: 1 });
       return true;
     }
     current.count += 1;
     return current.count <= this.limitPerMinute;
   }
+}
+
+// Count bytes before decoding, including for chunked bodies without Content-Length.
+export async function readEnvelope(request: Request):Promise<Record<string,unknown>> {
+  if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type")??""))throw Error("media");
+  if(Number(request.headers.get("content-length"))>MAX_BACKEND_BODY_BYTES)throw Error("size");
+  const stream=request.body?.getReader();
+  if(!stream)throw Error("empty");
+  const decoder=new TextDecoder("utf-8",{fatal:true});
+  let size=0, text="";
+  try{
+    for(;;){
+      const {value,done}=await stream.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>MAX_BACKEND_BODY_BYTES)throw Error("size");
+      text+=decoder.decode(value,{stream:true});
+    }
+  }catch(err){void stream.cancel().catch(()=>undefined);throw err}
+  finally{stream.releaseLock()}
+  const envelope=JSON.parse(text+decoder.decode());
+  const object=(x:unknown)=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+  if(!object(envelope)||Object.keys(envelope).some(k=>k!=="data")||!object(envelope.data??{}))throw Error("shape");
+  return envelope.data??{};
+}
+
+export function safeOrigin(request:Request){
+ const origin=request.headers.get("origin");
+ if(request.headers.get("sec-fetch-site")==="cross-site")return false;
+ if(!origin)return true;
+ try{
+   const url=new URL(origin);
+   return ["https:","http:"].includes(url.protocol)&&url.origin===origin&&url.host===(request.headers.get("host")??new URL(request.url).host).toLowerCase();
+ }catch{return false}
 }

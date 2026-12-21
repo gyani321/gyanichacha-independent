@@ -1,388 +1,564 @@
-# GyaniChacha — Development Environment Optimization
+# GyaniChacha — Phase 12: Complete Flutter Android and iOS Student Application
 
 ## Objective
 
-Optimize the existing AI-assisted development workflow using reusable Skills, selective MCP integrations, deterministic scripts, lifecycle hooks and persistent recovery mechanisms.
+Build a complete student-first native Flutter mobile application for GyaniChacha using the existing web platform's backend, Firebase project, authentication, educational content and business logic.
 
-The objective is to reduce unnecessary context consumption, repeated reasoning, redundant testing and manual intervention while maintaining or improving implementation quality.
+Implement Phase 12 as one consolidated development phase.
 
-Make the development environment reusable across Codex and Claude Code where practical.
+Do not create Phase 12.1, 12.2 or separate owner-driven implementation tasks.
 
-Complete this as one consolidated task.
+## Current baseline
 
-## Current project state
-
-- Phase 10 complete locally.
-- Unit tests: 242/242.
+- Phase 11 locally complete.
+- Unit tests: 246/246.
 - Firebase regression tests: 20/20.
-- Hosted production build: 227/227 pages.
-- Phase 10 recorded usage: 498,532 tokens.
-- Persistent goal successfully completed.
-- Recovery checkpoint: P10-20261221T032935679687Z.
-- Phase 9.2 and 9.3 intentionally deferred.
-- Phase 11 not started.
+- Publishing and moderation workflow: 278 requests passed.
+- Hosted production build: 231/231.
+- Production readiness and release gates implemented.
+- Six reusable development skills available.
+- Recovery checkpoint: DEV-20261221T092535908Z.
+- Phases 9.2 and 9.3 remain deferred.
+- Hosted acceptance remains pending.
+- Real-minor access and external provider activation remain restricted.
 
-Preserve all existing uncommitted implementation work.
+Inspect the actual working tree and preserve all existing work.
 
-## 1. Inspect the existing environment
+## 1. Development workflow and recovery
 
-Audit:
+Follow AGENTS.md and selectively use the existing repository skills.
 
-- Installed Codex version and supported capabilities.
-- AGENTS.md and nested instruction files.
-- Existing Skills, plugins, MCP servers and hooks.
-- Project scripts and testing utilities.
-- Recovery documentation.
-- Architecture and developer documentation.
-- Git status and ignored files.
+Use existing verification scripts, compact summaries and trusted hooks.
 
-Identify duplicated instructions, oversized context files, redundant test execution and excessive command output.
+Save the complete Phase 12 specification into ACTIVE_TASK.md.
 
-Consult current official Codex and Claude Code documentation before adding agent-specific configuration.
+Maintain synchronized CHECKPOINT.md, RESUME.md and TEST_PROGRESS.md using shared checkpoint identifiers.
 
-Do not assume a feature is supported by the installed version.
+Use persistent Goals where supported.
 
-## 2. Optimize AGENTS.md
+Update recovery documents after every logical module and before expensive builds or tests.
 
-Keep AGENTS.md concise and authoritative.
+When usage allowance approaches its limit, save all implementation state, pending tasks and verified evidence immediately.
 
-Retain essential always-applicable instructions:
+If quota information is unavailable, continue frequent incremental checkpointing.
 
-- Architecture boundaries.
-- Security restrictions.
-- Approved development workflow.
-- Recovery requirements.
-- Firebase and live-project restrictions.
-- Git and deployment restrictions.
-- Brand preservation.
-- Deferred development phases.
+Resume from the latest verified checkpoint after allowance restoration where supported.
 
-Move detailed task-specific procedures into focused skills and reference documents.
+Otherwise, preserve exact manual continuation instructions.
 
-Do not weaken existing requirements.
+Do not repeat completed implementation or circumvent usage limits.
 
-Avoid automatically reading every architecture document during every session.
+## 2. Flutter environment inspection
 
-## 3. Create reusable project skills
+Inspect the existing Windows development environment:
 
-Use the supported repository-level skill directory.
+- Flutter SDK.
+- Dart SDK.
+- Android Studio.
+- Android SDK.
+- Java and Gradle compatibility.
+- Android emulator availability.
+- Physical Android device availability.
+- Available disk space and memory.
 
-Create six focused skills:
+Run flutter doctor and inspect actual compatibility.
 
-### phase-development
+Use supported stable versions.
 
-- Read approved task specification.
-- Inspect relevant source files.
-- Maintain implementation checklist.
-- Work through internal milestones.
-- Verify completion.
-- Preserve existing functionality.
+Do not blindly upgrade system-wide SDKs, Java, Gradle or existing project dependencies.
 
-### firebase-engineering
+Document missing prerequisites.
 
-- Firebase Auth and Firestore conventions.
-- Trusted Next.js backend transport.
-- Emulator-first development.
-- Academic scope enforcement.
-- Transactional writes.
-- Query optimization.
-- Spark compatibility.
-- Safe production configuration inspection.
+Do not install unnecessary large system components without owner approval.
 
-### frontend-design
+## 3. Repository architecture
 
-- Approved GyaniChacha brand system.
-- Existing component reuse.
-- English and Hindi localization.
-- Age-adaptive interfaces.
-- Responsive design.
-- Accessibility.
-- Browser verification.
+Keep the existing web application intact.
 
-### security-audit
+Create a clearly separated mobile application directory, preferably apps/mobile, unless existing repository conventions justify another location.
 
-- Authentication and authorization.
-- Server-authoritative permissions.
-- Student privacy.
-- Guardian consent.
-- Assessment integrity.
-- Premium entitlements.
-- Content moderation.
-- Secret exposure prevention.
-- Cross-account isolation.
+Use a maintainable feature-oriented Flutter architecture.
 
-### testing-automation
+Evaluate suitable dependencies:
 
-- Targeted test selection.
-- Strict TypeScript.
-- ESLint.
-- Unit and integration verification.
-- Existing Playwright workflows.
-- Memory-efficient emulator execution.
-- Regression evidence reuse.
-- Process cleanup.
+- Riverpod.
+- GoRouter.
+- Dio.
+- Firebase Core.
+- Firebase Authentication.
+- SharedPreferences.
+- Flutter localization.
+- Supported video and PDF components.
 
-### release-checkpoint
+Use dependency injection and testable services.
 
-- Synchronized recovery files.
-- Safe interruption handling.
-- Working-tree preservation.
-- Verification evidence.
-- Release documentation.
-- Owner-side deployment instructions.
+Avoid unnecessary packages.
 
-Each skill must have concise discovery metadata and focused instructions.
+Use a configurable proposed application identifier such as com.gyanichacha.app.
 
-Put lengthy technical details in supporting reference files and load them only when relevant.
+Document that the final application identifier requires owner confirmation before store publication.
 
-Prefer references to existing authoritative project documentation instead of duplicating it.
+Do not create another independent backend.
 
-Avoid adding unnecessary skills or automatically loading every skill for every task.
+## 4. Existing backend integration
 
-## 4. Deterministic scripts
+Inspect the trusted Next.js API transport and existing callable services.
 
-Reuse existing scripts before creating new ones.
+Create typed Dart API clients and response models.
 
-Create or improve lightweight cross-platform scripts for:
+Reuse existing server-authoritative services for:
 
-- Git working-tree inspection.
-- Recovery checkpoint validation.
-- Documentation link validation.
-- Translation key parity.
-- Secret-risk inspection with redacted output.
-- Targeted test execution.
-- Test result summarization.
-- Service and emulator process inspection.
-- Safe cleanup of task-owned processes.
+- Academic context.
+- Student profiles.
+- Learning progress.
+- Assessments.
+- Rewards.
+- Membership entitlements.
+- Reporting.
+- Notifications.
+- Privacy controls.
 
-Prefer Node.js where appropriate for compatibility with Windows and future development environments.
+Use Firebase ID tokens for authenticated backend requests.
 
-Scripts should return compact actionable summaries.
+Preserve server-side token verification, role enforcement, account restrictions, academic scope and revocation checks.
 
-Save detailed logs locally and display relevant failures or bounded excerpts rather than repeatedly loading entire logs into model context.
+Handle token expiry and refresh safely.
 
-Do not automatically commit, push, deploy or modify live services.
+Implement bounded retries, cancellation and consistent error handling.
 
-## 5. Hooks and automatic recovery
+Do not duplicate assessment grading, reward accounting or entitlement decisions on the client.
 
-Inspect lifecycle hooks supported by the installed Codex version.
+Preserve the production deny-all direct-client Firestore policy.
 
-Prepare lightweight hooks where supported for:
+Do not grant mobile clients unrestricted direct database access.
 
-- Session initialization.
-- Recovery checkpoint validation.
-- Pre-compaction checkpoint reminders or persistence.
-- Safe interruption handling.
-- Session completion checks.
-- High-risk command warnings.
+Where existing APIs require mobile-compatible improvements, make minimal backward-compatible changes and verify web regressions.
 
-Distinguish deterministic recovery metadata from semantic task summaries that require the agent.
+Document supported mobile API contracts and compatibility requirements.
 
-Hooks must not fabricate completed tasks or test results.
+## 5. Environment configuration
 
-Avoid running full lint, build or integration suites after every file edit.
+Support clearly separated development and staging configurations.
 
-Keep hook output short.
+Local development must use isolated Firebase emulators and the local trusted backend.
 
-Do not configure recursive hooks, uncontrolled model calls or excessive background processes.
+Handle Android emulator access to host services correctly.
 
-Preserve the existing synchronized checkpoint mechanism.
+Support physical-device development configuration without weakening security.
 
-When usage limits approach, prioritize saving progress.
+Prevent accidental connections to live Firebase from isolated tests.
 
-Do not claim that hooks can guarantee execution after a hard quota cutoff or automatically restart a session after allowance restoration.
+Prepare configuration examples for the existing hosted backend and Firebase project.
 
-## 6. Evaluate MCP integrations
+Do not run FlutterFire configuration against the real Firebase project if doing so would create or modify cloud resources without owner approval.
 
-Inspect current MCP support and existing configurations.
+Do not embed Firebase Admin service-account credentials, provider secrets or private backend credentials in the mobile application.
 
-Evaluate only relevant candidates:
+Use HTTPS for hosted connections.
 
-- Official OpenAI Developer Documentation MCP.
-- Official Firebase MCP or documentation tooling.
-- Official GitHub MCP.
-- Official Playwright MCP.
-- Other official framework documentation tools only where clearly beneficial.
+Restrict any necessary cleartext local testing exceptions to development builds.
 
-For each candidate, document:
+## 6. Mobile design system
 
-- Actual purpose.
-- Setup requirements.
-- Tool and context overhead.
-- Authentication requirements.
-- Available permissions.
-- Data transmission risks.
-- Free-tier availability.
-- Whether existing local commands already solve the problem.
+Reuse approved GyaniChacha branding:
 
-Prefer a small number of tools with measurable benefits.
+- Forest green #193629.
+- Deep forest #112219.
+- Warm ivory #F5F0E6.
+- Copper #A66B40.
+- Sage #E4E8D9.
+- Charcoal ink #191C18.
+- Existing brand assets.
+- Lora, Inter and Noto Sans Devanagari where appropriate.
 
-Do not blindly install third-party MCP servers.
+Implement native Flutter components and mobile navigation.
 
-Do not grant unrestricted production Firebase access.
+Do not simply wrap the complete website inside a WebView.
 
-Do not expose credentials, private student information or proprietary source code to unapproved external services.
+Preserve all four age-adaptive learning experiences:
 
-Prepare recommended configurations and exact installation commands.
+- Little Explorers.
+- Young Explorers.
+- Knowledge Champions.
+- Future Achievers.
 
-Obtain owner approval before connecting authenticated external accounts or activating external servers.
+Support English and Hindi interfaces.
 
-## 7. Claude Code compatibility
+Include accessibility semantics, text scaling, keyboard support where appropriate, sufficient contrast and responsive layouts.
 
-Prepare lightweight Claude Code compatibility instructions referencing existing project rules and reusable skills.
+Use appropriate mobile loading, empty and error states.
 
-Avoid maintaining two independent copies of the entire project instruction set.
+## 7. Authentication and academic onboarding
 
-Keep agent-specific configuration separate from shared workflows.
+Implement:
 
-Do not install Claude Code, purchase subscriptions or configure external API credentials.
+- Splash and initialization.
+- Login.
+- Registration.
+- Email verification.
+- Password reset.
+- Logout.
+- Session restoration.
+- Google authentication integration foundation.
+- Account status and staging-access handling.
+- Academic onboarding.
+- Board, class and stream selection.
+- Learning-language preferences.
 
-## 8. Subagent strategy
+Preserve verified identity and account provisioning requirements.
 
-Document appropriate use of specialized agents for:
+Reuse existing guardian consent and age restrictions.
 
-- Read-only architecture exploration.
-- Independent security reviews.
-- Focused test analysis.
-- Frontend accessibility inspection.
-- Large independent implementation tasks.
+Keep real-minor participation disabled.
 
-Default to a single primary coding agent.
+Google sign-in and other provider capabilities requiring native Firebase configuration must remain explicitly pending until approved and configured.
 
-Use subagents only when context isolation or parallel work provides a meaningful advantage.
+## 8. Student learning experience
 
-Avoid multiple agents editing the same files simultaneously.
+Implement:
 
-Do not assume subagents reduce total token consumption.
+- Student dashboard.
+- Continue learning.
+- Subjects.
+- Chapters.
+- Topics.
+- Written lessons.
+- Supported video playback.
+- Notes and resources.
+- Bookmarks.
+- Recent learning activity.
+- Lesson completion.
+- Academic progress.
+- Content issue reporting.
 
-## 9. Efficiency benchmarking
+Preserve current published revision integrity.
 
-Record the Phase 10 usage of 498,532 tokens as historical context.
+Exclude unpublished, archived, administratively moderated and unauthorized premium resources.
 
-Do not treat it as a controlled benchmark for differently sized development phases.
+Use supported embedded video playback where appropriate.
 
-Prepare small representative comparison tasks such as:
+Do not bypass content access controls or download protected media.
 
-- Locate a specific backend permission check.
-- Validate translation parity.
-- Investigate a failed test.
-- Inspect an existing recovery checkpoint.
-- Find the appropriate verification command.
+Respect the existing active learning-time measurement architecture.
 
-Compare existing and optimized workflows using available metrics:
+## 9. Assessments
 
-- Input tokens.
-- Cached input tokens.
-- Output tokens.
-- Number of tool calls.
-- Context size.
-- Execution time.
-- Task correctness.
-- Unnecessary repeated commands.
+Implement the existing assessment experience for mobile.
 
-Use a comparable baseline, model and task scope.
+Support all seven question types where applicable.
 
-Keep benchmarking bounded to avoid wasting subscription allowance.
+Include:
 
-Record actual measurements only.
+- Assessment discovery.
+- Instructions.
+- Attempt creation.
+- Question navigation.
+- Answer saving.
+- Attempt restoration.
+- Server-authoritative timing.
+- Submission.
+- Objective results.
+- Pending manual grading.
+- Finalized results.
+- Authorized answer review.
 
-If token metrics are unavailable, explicitly document that limitation.
+The mobile app must not receive protected answer keys.
 
-Do not fabricate percentage savings.
+Do not calculate authoritative grades on the client.
 
-## 10. Usage-limit recovery
+Preserve revision pinning and existing reward eligibility.
 
-Save this complete specification as the active task.
+Handle interruptions, application backgrounding, network failures and repeated submission safely.
 
-Maintain synchronized ACTIVE_TASK.md, CHECKPOINT.md, RESUME.md and TEST_PROGRESS.md.
+## 10. Gamification and membership
 
-Update checkpoints after each logical module.
+Implement:
 
-When allowance information is available:
+- XP and level display.
+- GyaniCoin balance and transaction history.
+- Streaks.
+- Achievements.
+- Eligible leaderboard.
+- Reward catalogue.
+- Authorized reward redemption.
+- Membership plans and entitlement status.
+- Billing history where available.
 
-- Below 25%: finish the current logical module.
-- Below 15%: avoid expensive new operations.
-- Below 10%: save recovery state immediately.
+Preserve server-authoritative transactions.
 
-If exact allowance is unavailable, continue frequent incremental checkpoints.
+Prevent duplicate reward claims.
 
-If interrupted, resume from the latest verified checkpoint when usage becomes available.
+Respect leaderboard privacy and age-related restrictions.
 
-Use persistent Goals if supported.
+Keep real payment processing disabled.
 
-Do not repeat completed tasks.
+Do not implement external checkout, in-app purchases or payment workarounds.
 
-Do not circumvent provider usage limits.
+Document future mobile store billing requirements for digital educational memberships.
 
-## 11. Verification and deliverables
+## 11. Analytics, reports and learning goals
 
-Verify:
+Reuse Phase 10 services.
 
-- Existing application source remains preserved.
-- Existing uncommitted work remains preserved.
-- Skills are discoverable.
-- Skill metadata is concise and valid.
-- Instructions do not conflict.
-- Scripts work with the current Windows environment.
-- Hooks are compatible with the installed agent.
-- Recovery documents remain synchronized.
-- No credentials are exposed.
-- No external services are activated without approval.
+Implement:
 
-Create:
+- Learning activity.
+- Subject performance.
+- Assessment trends.
+- Learning-time summaries.
+- Evidence-based recommendations.
+- Weekly progress reports.
+- Monthly progress reports.
+- Authorized report viewing.
+- Report download and sharing controls.
+- Learning goals.
+- Reminder preferences.
 
-- docs/DEVELOPMENT_WORKFLOW_OPTIMIZATION.md
-- docs/AGENT_SKILLS_GUIDE.md
-- docs/MCP_INTEGRATION_GUIDE.md
-- docs/AGENT_EFFICIENCY_BENCHMARK.md
+Preserve verified guardian relationships and current consent requirements.
 
-Document exact usage instructions and any manual configuration or trust approval required.
+Use accessible HTML or native report views where practical.
 
-Preserve earlier application test evidence where this tooling-only task does not invalidate it.
+Support existing English and Hindi PDF exports.
 
-## Restrictions
+Do not expose private AI conversations or protected answers.
 
-- Do not start Phase 11.
-- Do not implement Phase 9.2 or 9.3.
-- Do not redesign the website.
-- Do not modify application business functionality.
-- No external AI API calls.
-- No paid services.
-- No unrestricted cloud access.
-- No unauthorized MCP connections.
+Do not create a separate mandatory parent application.
+
+## 12. Notifications
+
+Implement the existing in-app notification centre.
+
+Include:
+
+- Unread counts.
+- Read and unread states.
+- Categories.
+- Pagination.
+- Deep links.
+- Notification preferences.
+- Reminder settings.
+- Quiet hours.
+
+Prepare Firebase Cloud Messaging integration only where appropriate.
+
+Document native Firebase configuration, device-token lifecycle, consent and APNs requirements.
+
+Do not send actual external push notifications without owner approval.
+
+Keep external email and unattended production scheduling disabled.
+
+## 13. AI Tutor compatibility
+
+Preserve the existing Phase 9.1 AI Tutor capability boundaries.
+
+Expose a disabled or unavailable state on the mobile app where real AI is not configured.
+
+Do not activate the mock provider in hosted builds.
+
+Do not implement Phase 9.2 or Phase 9.3.
+
+Do not make external AI calls.
+
+## 14. Offline and interrupted-network behavior
+
+Implement safe handling of:
+
+- Temporary network loss.
+- Slow connections.
+- Request timeouts.
+- Loading retries.
+- Application backgrounding.
+- App restart.
+- Expired sessions.
+
+Cache non-sensitive authorized learning metadata only where justified.
+
+Respect current authorization before displaying protected content.
+
+Do not expose cached premium material after entitlement revocation.
+
+Do not cache protected assessment answers.
+
+Do not enable offline graded assessment submission unless supported by a separately verified server-authoritative design.
+
+Use idempotent server requests for retry-sensitive operations.
+
+## 15. Privacy and mobile security
+
+Preserve Phase 11 release gates and privacy controls.
+
+Implement appropriate access to:
+
+- Privacy policy.
+- Terms of service.
+- Notification preferences.
+- Account data export.
+- Account deletion request.
+- Consent and authorization controls where applicable.
+- Support and grievance information.
+
+Verify cross-account isolation and secure session transitions.
+
+Avoid unnecessary Android or iOS permissions.
+
+Never expose secrets, tokens or sensitive student information through logs.
+
+Keep production capabilities fail-closed.
+
+Do not enable tracking, advertising or external analytics without approval.
+
+## 16. Android and iOS build readiness
+
+Prepare native Android and iOS project structures.
+
+Configure appropriate application branding, icons and splash assets.
+
+Prepare Android debug builds and release-build configuration.
+
+Generate a locally installable APK where the available toolchain supports it.
+
+Do not create or expose private signing keys.
+
+Do not publish to Google Play.
+
+Prepare iOS project configuration and document macOS, Xcode, signing and Apple account requirements.
+
+On Windows, mark native iOS compilation and device verification as NOT TESTED if unavailable.
+
+Do not claim a successful iOS build without actual evidence.
+
+Prepare future store submission requirements, including privacy disclosures, account deletion, child-directed app policies and digital membership billing.
+
+## 17. Verification
+
+Run appropriate:
+
+- Dart formatting.
+- Flutter analysis.
+- Unit tests.
+- Widget tests.
+- API contract tests.
+- Integration tests.
+- Android build.
+- Android emulator or physical-device verification.
+- English and Hindi localization checks.
+- Accessibility and responsive UI checks.
+- Relevant existing web regression tests.
+
+Verify representative workflows:
+
+- Login and onboarding.
+- Learning and bookmarks.
+- Assessment attempts.
+- Session restoration.
+- Rewards.
+- Membership entitlements.
+- Reports and analytics.
+- Notifications.
+- Content moderation enforcement.
+- Privacy and deletion requests.
+- Offline and retry behavior.
+- Unauthorized access rejection.
+- Disabled provider behavior.
+
+Use isolated synthetic fixtures.
+
+Test cross-platform synchronization between the web application and Flutter app using the same isolated backend.
+
+For example, complete a lesson on the web and verify its progress appears on mobile without duplicating reward transactions.
+
+Record actual PASS, FAIL, BLOCKED and NOT TESTED results.
+
+Preserve valid previous verification evidence.
+
+Do not unnecessarily rerun unaffected application suites.
+
+## 18. Documentation and handover
+
+Create or update:
+
+- docs/PHASE_12_REPORT.md
+- docs/PHASE_12_TEST_MATRIX.md
+- docs/MOBILE_ARCHITECTURE.md
+- docs/MOBILE_SETUP_GUIDE.md
+- docs/MOBILE_API_CONTRACTS.md
+- docs/MOBILE_SECURITY_MODEL.md
+- docs/ANDROID_BUILD_GUIDE.md
+- docs/IOS_BUILD_GUIDE.md
+- docs/MOBILE_RELEASE_CHECKLIST.md
+
+Capture representative mobile application screenshots.
+
+Document the exact commands required to run the application locally.
+
+Document the APK location if successfully generated.
+
+Update roadmap, handover, progress, known issues and recovery records.
+
+Report actual token usage, implementation time and tooling benefits where measurable.
+
+## Global restrictions
+
+- No separate independent database or backend.
+- No weakening of existing Firestore security.
 - No live Firebase mutations.
-- No automatic commits, pushes or deployment.
-- No destructive Git commands.
-- No fabricated benchmark results.
+- No external provider activation.
+- No Phase 9.2 or 9.3 implementation.
+- No actual payment integration.
+- No real-minor participation.
+- No Blaze activation.
+- No paid services.
+- No unrestricted production access.
+- No automatic Git commits, pushes or deployments.
+- No Google Play or App Store publication.
+- No fabricated build or test results.
+- No unnecessary web application redesign.
 
-Complete the development environment optimization, finalize recovery documentation and provide a concise report before stopping.
+## Completion criteria
+
+Complete all locally achievable Phase 12 functionality in one consolidated implementation task.
+
+Deliver a functional Android application where the local toolchain permits, plus the shared Flutter source and prepared iOS project.
+
+Preserve existing web functionality and shared account synchronization.
+
+Document all remaining production, native configuration and store publication dependencies.
+
+Synchronize recovery documents and mark the persistent goal complete only when supported by actual verification evidence.
 
 <!-- recovery -->
 
 ## Working checklist
 
-Development Environment Optimization · DEV-20261221T041037619Z · HEAD f203fa3b0560d1e512cbcf6e17d61fe220734ea8 · main · 127 working paths · staged 0
+Phase 12 · DEV-20261221T142604144Z · HEAD c709d79f5f09ca3455754bc709c83ffd8df1a880 · main · 204 working paths · staged 0
 
-- Complete · 1 Inspect the existing environment
-- Complete · 2 Optimize AGENTS.md
-- Complete · 3 Create reusable project skills
-- Complete · 4 Deterministic scripts
-- Complete · 5 Hooks and automatic recovery
-- Complete · 6 Evaluate MCP integrations
-- Complete · 7 Claude Code compatibility
-- Complete · 8 Subagent strategy
-- Complete · 9 Efficiency benchmarking
-- Complete · 10 Usage-limit recovery
-- Complete · 11 Verification and deliverables
+- Complete · 1 Development workflow and recovery
+- Complete · 2 Flutter environment inspection
+- Complete · 3 Repository architecture
+- Complete · 4 Existing backend integration
+- Complete · 5 Environment configuration
+- Complete · 6 Mobile design system
+- Complete · 7 Authentication and academic onboarding
+- Complete · 8 Student learning experience
+- Complete · 9 Assessments
+- Complete · 10 Gamification and membership
+- Complete · 11 Analytics, reports and learning goals
+- Complete · 12 Notifications
+- Complete · 13 AI Tutor compatibility
+- Complete · 14 Offline and interrupted-network behavior
+- Complete · 15 Privacy and mobile security
+- Complete · Local scope only, native gates outstanding · 16 Android and iOS build readiness
+- Complete · Local scope only, native gates outstanding · 17 Verification
+- Complete · 18 Documentation and handover
 
-Next · Optimization complete locally. Stop. Review docs/DEVELOPMENT_WORKFLOW_OPTIMIZATION.md and use /hooks only after owner review. No further phase approved.
+Next · Stop at Phase 12 local handover. After SDK approval and provisioning run flutter.bat doctor -v per docs/MOBILE_SETUP_GUIDE.md, then follow docs/ANDROID_BUILD_GUIDE.md. Do not rerun unaffected suites.
 
-Evidence · PASS scoped ESLint, 6/6 tooling tests, 5/5 targeted translations, 1884 matching entries, 461 local file links, no heuristic findings across 646 text files (264 skipped). Six skills and six untrusted fixture hooks recognized. Verified all 887 baseline paths, 881 byte-identical, six intended workflow edits. Phase 10 evidence retained without repeating application suites.
+Evidence · PASS Flutter analysis and 21/21 tests 12f, Dart transport, Chrome to Dart integration .tmp83-mobile-1797862522016.log, 10 widget captures, targeted ESLint, quick checks and diff hygiene. FAIL Android missing android-36. NOT TESTED native devices and iOS.
 
-Outstanding · NOT TESTED interactive trusted hook firing, Claude model sessions and external servers. Manual trust required. Per-task model tokens unavailable. No unresolved verification failures.
+Outstanding · Android build failed missing platform 36. No APK, signing identity, AVD or attached target. iOS NOT TESTED on Windows. No hosted acceptance. See docs/PHASE_12_TEST_MATRIX.md.
 
-Services · No task processes or servers. Nine loopback ports clear. Pre-existing Node 16280 untouched.
+Services · No task services. Doctor ADB shut down, no active Java or Dart tests. Nine loopback ports clear.
 
-Decisions · Reuse local harnesses, opt-in trusted hooks, single primary agent. Prior Phase 10 recovery preserved under docs/archive/phase-10.
+Decisions · Separate apps/mobile. Existing Next transport. Preserve 94 existing paths at c709d79.
 
-Restrictions · Preserve 103 initial working paths. Tooling only. No new phases, live writes, external activation, secrets, paid services, commits, pushes or deployment.
+Restrictions · No live changes, providers, minors, AI phases, billing, signing keys, publication, commits or deployment.

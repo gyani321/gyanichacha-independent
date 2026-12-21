@@ -1,5 +1,11 @@
 # Changelog
 
+Phase 12 · Added apps/mobile, Android and iOS runners, localized student screens, isolated sync verification, widget captures and mobile release documentation. Web application business code unchanged.
+
+## Phase 11 · Production readiness
+
+Updated Next and lint patch. Added body, throttle, indexing and startup guards, correlation logging, privacy request and export controls, bilingual policy, admin counts, learner accessibility fix, benchmark and offline release lane. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 Added performance, activity, rule-based next steps, goals, notification centre, bilingual report history, authorized PDF export and Super Admin reporting. Added synthetic recipient, mock mail and job checks. No hosted activation.

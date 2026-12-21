@@ -1,5 +1,11 @@
 # API Contracts
 
+Phase 12 · See [mobile operations](MOBILE_API_CONTRACTS.md) for the Dart subset. No mobile-only authentication bypass or alternate database.
+
+## Phase 11 · Production readiness
+
+GET /api/ready returns configured (200) or unavailable (503) without secrets or a database call. POST /api/backend/accountPrivacy accepts data containing op export or status, or op request with confirm true and kind access, correction, withdrawal, deletion or grievance. Only verified active callers, own account only. Returns basic account fields, open kinds or open status respectively. No target UID. Backend JSON limit 1,000,000 bytes. Keep the X-Request-Id for support. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 The existing authenticated callable transport allowlists three operations. Request bodies use the existing data envelope. Do not include user IDs as proof of ownership.

@@ -1,5 +1,11 @@
 # Known Issues and Limitations
 
+Phase 12 · Android needs compile platform 36, owner-managed signing and a test target. Monitor the Flutter KGP migration warnings for Firebase Auth and Core. iOS needs an Apple builder. Native authentication, lifecycle, file export and playback require device acceptance. See [gates](MOBILE_RELEASE_CHECKLIST.md).
+
+## Phase 11 · Production readiness
+
+No live acceptance, trusted edge limits, managed recovery or production identity verification. Privacy fulfillment is manual. Seven provisional CLI 16 advisories were superseded by 13 moderate development findings on Java-compatible CLI 15. See [audit](PRODUCTION_SECURITY_AUDIT.md) for the scoped tar override. Layout shift on younger themes, writer load variability, incomplete PDF accessibility, sampled engagement and inline CSP remain open. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 Older undated activity and missing historical topic projections cannot be reconstructed. Bounded windows can omit older rows. Administrative learning metrics use a labeled sample. Downloaded PDFs are image-based. Live guardian verification, delivery, unattended scheduling and production index readiness remain unverified. See [limits](PHASE_10_REPORT.md).

@@ -1,6 +1,6 @@
 # GyaniChacha · project instructions
 
-Work only on the current owner-approved task. Phase 10 is locally complete. AI phases 9.2 and 9.3 are on hold. Do not start Phase 11, advance the roadmap or activate providers without separate approval. Resolve conflicting project instructions with the owner. Preserve unfamiliar and uncommitted work. Never automatically reset, clean, stash, commit, rewrite history, create remotes, push or deploy.
+Work only on the current owner-approved task. Phase 11 is locally complete. Phase 12 covers the isolated Flutter student client. AI phases 9.2 and 9.3 are on hold. Do not go beyond Phase 12, advance the roadmap or activate providers without separate approval. Resolve conflicting project instructions with the owner. Preserve unfamiliar and uncommitted work. Never automatically reset, clean, stash, commit, rewrite history, create remotes, push or deploy.
 
 ## Permanent recovery protocol
 

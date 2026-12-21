@@ -25,6 +25,7 @@ setGlobalOptions({
 
 export { studentInsights } from "./modules/reporting/reports";
 export { learningInbox } from "./modules/reporting/inbox";
+export {accountPrivacy} from "./modules/accounts/privacy";
 export { reportingAdmin } from "./modules/reporting/admin";
 export { studentTutor,tutorAdmin } from "./modules/tutor/api";
 export { studentBilling, billingAdmin } from "./modules/billing/api";

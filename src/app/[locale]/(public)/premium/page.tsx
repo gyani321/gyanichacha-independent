@@ -1,9 +1,10 @@
+import {publicMeta} from "@/config/indexing";
 import { useLocale } from "next-intl";
 import { Link } from "@/i18n/navigation";
 export default function Premium() {
   const hi = useLocale() === "hi";
   return (
-    <main className="mx-auto max-w-4xl space-y-8 px-5 py-14 text-ink">
+    <section className="mx-auto max-w-4xl space-y-8 px-5 py-14 text-ink">
       <p className="font-semibold text-brand">GyaniChacha · {hi ? "सदस्यता" : "Membership"}</p>
       <h1 className="font-display text-4xl font-bold">
         {hi ? "निःशुल्क सीखें, अपनी गति से" : "Learn for free, at your own pace"}
@@ -45,6 +46,9 @@ export default function Premium() {
       <Link className="inline-block font-semibold text-brand underline" href="/">
         {hi ? "मुखपृष्ठ" : "Back to home"}
       </Link>
-    </main>
+    </section>
   );
 }
+
+export async function generateMetadata({params}:{params:Promise<{locale:string}>}){
+ const {locale}=await params;return publicMeta(locale,"/premium",locale==="hi"?"सदस्यता":"Membership",locale==="hi"?"सदस्यता की जानकारी। भुगतान बंद है।":"Learning access and membership options. Payments are disabled.")}

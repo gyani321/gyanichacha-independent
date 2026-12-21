@@ -1,5 +1,11 @@
 # Project Context
 
+Phase 12 adds a native Flutter client under apps/mobile. See [mobile setup](MOBILE_SETUP_GUIDE.md) for isolated operation. Phase 11 web evidence remains historical. Hosted acceptance, native distribution and deferred providers remain gated.
+
+## Phase 11 · Production readiness
+
+Phase 11 supersedes historical stop-before-11 notes. The release gate is local verification only, with owner acceptance pending. AI phases 9.2 and 9.3 remain deferred. Phase 12 is outside scope. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 The owner approved Phase 10 as one consolidated local reporting phase after the Phase 9.1 foundation. Phases 9.2 and 9.3 are deferred by owner decision. No external services, real minor participation or Phase 11 work. Earlier status headings below are historical.

@@ -1,5 +1,9 @@
 # Firestore Database Schema
 
+## Phase 11 · Production readiness
+
+privacyRequests/{uid}_{kind} is a server-only slot with authenticated uid, validated kind, status open and requestedAt server timestamp. Idempotent concurrent open and audit in one transaction. Restricted manual closure after verification. Reopening replaces the slot. Keep the separate restricted case record and audit. No direct client rules, hard deletion or migration. See [Phase 11](PHASE_11_REPORT.md).
+
 ## Phase 10 · Learning analytics and family reports
 
 Server-only records extend existing learner data. Review the checked-in indexes before any approved rollout.
