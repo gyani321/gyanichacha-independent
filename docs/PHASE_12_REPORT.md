@@ -1,6 +1,14 @@
 # Phase 12 · Flutter student application
 
-The shared student client is implemented and exercised locally with synthetic adults. Android packaging is blocked. Native acceptance and launch remain open. No APK, IPA, signing key, new backend or provider enrollment.
+The shared student client has a verified local debug APK. Device acceptance and launch remain open. No production signing or distribution.
+
+## Verified local Android artifact
+
+- Path on this machine `C:\Users\MAYUR\Desktop\gyanichacha\apps\mobile\build\app\outputs\flutter-apk\app-debug.apk`
+- 167,855,076 bytes. SHA-256 `9C366024FACD86D8724B703FA747FE8F9470F9B14589A28D1A85F77B3594976D`
+- `com.gyanichacha.app` version 0.1.0, code 1. Android Debug signer, v2 verified. Minimum API 24, target and compile API 36. armeabi-v7a, arm64-v8a and x86_64.
+- Debug only. ENV=demo and USB=true require ADB reverse for Next on 3001 and Firebase Auth emulator on 9099. Follow [installation instructions](MOBILE_SETUP_GUIDE.md#native-client). Use disposable adults only. The build output is ignored by Git and can be removed by a clean build.
+- Doctor recognizes SDK 36.0.0. Some Android licenses remain unaccepted. No manual license acceptance was needed for this build. If future tooling requires one, the owner must review it interactively with `flutter doctor --android-licenses`. No AVD or connected device was available. No install, launch or native screenshots claimed.
 
 ## What is ready to review
 
@@ -12,8 +20,8 @@ Public video uses a confirmed handoff to the system YouTube player. Embedded pla
 
 ## Owner actions in order
 
-1. Review [Android prerequisites](ANDROID_BUILD_GUIDE.md). Gradle installed NDK 28.2.13676358 alongside earlier versions during its retry. Platform 36 is missing. Approve the required SDK components and provide a controlled test device and existing authorized test signing identity. Recheck merged permissions and native file handling before distribution.
+1. Connect a trusted test target and follow the [Android acceptance checks](ANDROID_BUILD_GUIDE.md). Verify file handling, lifecycle, restrictions and synchronization before distribution.
 2. Confirm the proposed identifier com.gyanichacha.app, provision the [Apple build environment](IOS_BUILD_GUIDE.md) and run both native acceptance lists. Use only the isolated backend for initial verification.
 3. Complete the independent web hosting acceptance and [mobile release checklist](MOBILE_RELEASE_CHECKLIST.md) before considering staging registration. Keep release networking closed until reviewed. No real minors, Google provider, FCM, live AI, payments, unattended delivery or store submission approved. AI phases 9.2 and 9.3 remain deferred.
 
-The existing web application and rules were preserved. Changes to the verification harness reuse the same isolated setup, sequential workers and targeted checks. The goal meter sampled during handover reported 268,922 tokens and 7,620 seconds of goal time. This is an interim session measurement. No controlled comparison or savings estimate.
+The existing web application and rules were preserved. Changes to the verification harness reuse the same isolated setup, sequential workers and targeted checks. The earlier Flutter implementation goal meter sampled during the original handover reported 268,922 tokens and 7,620 seconds of goal time. This is an interim session measurement. No controlled comparison or savings estimate.

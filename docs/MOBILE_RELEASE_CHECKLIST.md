@@ -2,6 +2,10 @@
 
 Current state is a local development package. No store submission, real registrations, live keys, payment or external delivery. Carry forward the [Phase 11 gates](PRODUCTION_READINESS_CHECKLIST.md). Each requires recorded owner acceptance.
 
+## Local Android gate
+
+Use only the [debug acceptance procedure](ANDROID_BUILD_GUIDE.md) and [isolated connections](MOBILE_SETUP_GUIDE.md#native-client). Require verified signature, package name and compatible device ABI. Default debug signing is authorized for this task only. Keep the debug keystore out of Git. No production signing, live provider access or store upload. Record real device results separately from widget and CLI evidence.
+
 ## Before internal distribution
 
 - Confirm the identifier com.gyanichacha.app, store name, support URL, ownership, version, target SDK and minimum OS. Check dependencies, license assets and signing controls. Review native application metadata and localized icons, launch and dark mode. Package Android and iOS under separate deployment identities from any real pilot.

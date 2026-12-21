@@ -1,6 +1,6 @@
 # Known Issues and Limitations
 
-Phase 12 · Android needs compile platform 36, owner-managed signing and a test target. Monitor the Flutter KGP migration warnings for Firebase Auth and Core. iOS needs an Apple builder. Native authentication, lifecycle, file export and playback require device acceptance. See [gates](MOBILE_RELEASE_CHECKLIST.md).
+Phase 12 · Android debug packaging verified. Device acceptance, optional license review and any future production signing remain outstanding. Monitor the Flutter KGP migration warnings for Firebase Auth and Core. iOS needs an Apple builder. Native authentication, lifecycle, file export and playback require device acceptance. See [gates](MOBILE_RELEASE_CHECKLIST.md).
 
 ## Phase 11 · Production readiness
 

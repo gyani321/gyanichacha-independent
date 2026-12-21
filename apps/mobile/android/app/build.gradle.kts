@@ -30,8 +30,7 @@ android {
     }
 
     buildTypes {
-        // This repository must never generate a private signing key.
-        debug { signingConfig = null }
+        // Use the Android plugin default debug identity only for local testing.
         release { signingConfig = null }
     }
 }

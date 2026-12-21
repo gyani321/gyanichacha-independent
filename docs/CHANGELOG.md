@@ -1,5 +1,7 @@
 # Changelog
 
+Phase 12 Android · Restored standard Android debug signing and generated the isolated USB demo APK. Release signing remains disabled.
+
 Phase 12 · Added apps/mobile, Android and iOS runners, localized student screens, isolated sync verification, widget captures and mobile release documentation. Web application business code unchanged.
 
 ## Phase 11 · Production readiness

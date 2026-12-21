@@ -40,18 +40,31 @@ For an attended session run `node scripts/phase83-verify.mjs mobile-demo` instea
 
 ## Native client
 
-After native prerequisites and owner signing approval, open apps/mobile and use the debug configuration. Android virtual devices use 10.0.2.2 for host loopback. A trusted USB device can use adb reverse with USB=true. Never expose the emulator on a public network.
+Use the prebuilt debug APK with one trusted, non-production Android test target. For a physical phone, open Settings → About phone and tap Build number seven times. Enable USB debugging under Developer options, use a data cable, unlock and authorize this computer after checking its RSA fingerprint. Install the OEM Windows USB driver if required. Alternatively start a compatible x86_64 AVD in Device Manager. No network ADB or public port forwarding.
+
+1. In a root PowerShell terminal use the environment above. Start `node scripts/phase83-verify.mjs mobile-demo` and wait for MOBILE READY as described above. Keep the terminal open. This holder seeds demo data, performs the synchronization check and expires after 20 minutes.
+2. In another root PowerShell with the same PATH run the commands below. Substitute the serial shown with state `device`. Do not install over a production account or differently signed app. On a signature mismatch use a separate clean test device. If a reverse mapping already exists, investigate it before proceeding.
 
 ```powershell
-flutter.bat devices
-flutter.bat run -d emulator-5554 --dart-define-from-file=config/demo.json
-# Alternative for a single trusted USB device, use its actual serial
-adb reverse tcp:3001 tcp:3001
-adb reverse tcp:9099 tcp:9099
-flutter.bat run -d DEVICE_SERIAL --dart-define=ENV=demo --dart-define=USB=true
-adb reverse --remove tcp:3001
-adb reverse --remove tcp:9099
+adb devices -l
+$serial = 'DEVICE_SERIAL'
+$apk = (Resolve-Path 'apps/mobile/build/app/outputs/flutter-apk/app-debug.apk').Path
+adb -s $serial reverse --list
+adb -s $serial reverse --no-rebind tcp:3001 tcp:3001
+adb -s $serial reverse --no-rebind tcp:9099 tcp:9099
+adb -s $serial install -r $apk
+adb -s $serial shell am start -W -n com.gyanichacha.app/.MainActivity
 ```
+
+3. Require Success on install and a successful launch. Use the disposable account above. This build uses ENV=demo and USB=true for both phone and emulator. The two loopback mappings reach Next and Auth. Firestore stays behind Next. No direct Firestore mapping. If login fails, check the holder deadline and mappings before retrying. A restarted holder uses fresh identities.
+4. Follow the [Android acceptance checks](ANDROID_BUILD_GUIDE.md). Sign out before stopping the holder. Remove only mappings you created. Disable USB debugging and revoke computer authorization on a shared phone.
+
+```powershell
+adb -s $serial reverse --remove tcp:3001
+adb -s $serial reverse --remove tcp:9099
+```
+
+For a separate emulator-only source run without reverse mappings, use `flutter.bat run -d emulator-5554 --dart-define-from-file=config/demo.json` from apps/mobile. This alternative uses 10.0.2.2 and may replace the default output APK. Preserve the verified build separately if needed.
 
 For an iOS simulator on the same Mac as the backend use `flutter run -d SIMULATOR_ID --dart-define=ENV=demo`. Debug access is loopback only. Do not relax ATS globally. Repeat the smoke test with lesson completion in each direction and inspect ledger counts. Confirm logout and restored sessions on actual hardware.
 

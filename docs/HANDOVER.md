@@ -1,5 +1,7 @@
 # Handover — GyaniChacha
 
+Phase 12 Android · Use the [verified APK](ANDROID_BUILD_GUIDE.md) and [device connection instructions](MOBILE_SETUP_GUIDE.md#native-client). Device acceptance pending.
+
 Phase 12 · Start with [local setup](MOBILE_SETUP_GUIDE.md), [test evidence](PHASE_12_TEST_MATRIX.md) and [native gates](MOBILE_RELEASE_CHECKLIST.md). Preserve the uncommitted Phase 11 work. Do not publish, activate cloud services or create signing keys.
 
 ## Phase 11 · Production readiness

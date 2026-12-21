@@ -15,10 +15,14 @@ Use [setup](MOBILE_SETUP_GUIDE.md) for commands. Log names are local evidence on
 | PASS | PDF | English and Hindi widgets re-read authorization and emitted PDF bytes to a mocked file channel. No native save assertion. |
 | PASS | Transport | From apps/mobile with port 3001 free run `dart.bat tool/transport.dart`. Stub verifies single refresh, permanent expiry, 403, redirect rejection, malformed response, cancellation, offline and no replay on 503. |
 | PASS | Chrome to Dart | .tmp83-mobile-1797862522016.log. Auth and Firestore emulators, Next, Chrome and Dart CLI. Catalogue grades 1–12, inactive rows, streams, publication, progress, reward deduplication, bookmarks, discovery, key exclusion for a practice item, answer persistence, grading, premium and administratively withdrawn lesson denial, goals, quiet hours, weekly and monthly report retry and cross-account denial, insights, inbox, membership, billing history, deletion request, other account and wrong-grade denial. |
-| FAIL | Android debug arm64 | .agent-local/build12guard.log. Initial Kotlin download TLS error. Automatic retry reached missing android-36. No APK. |
-| BLOCKED | Android runtime | No AVD or attached target, compile platform or approved signing setup |
+| FAIL | Historical Android debug arm64, resolved below | .agent-local/build12guard.log. Initial Kotlin download TLS error. Automatic retry reached missing android-36. No APK. |
+| PASS | SDK provisioning | Platform 36 revision 2 installed via SDK Manager. Build-Tools 36.0.0 reused. Doctor still flags outstanding licenses that did not block this build. All three NDK versions preserved. |
+| PASS | Android debug build | .agent-local/native-build1.log. Flutter assembleDebug 1538.7s. Standard debug signing restored. Release signing remains disabled. |
+| PASS | Binary verification | .agent-local/native-verify.log and native-badging.log. apksigner v2 Android Debug, zipalign -c 4, aapt package and launcher. [File and hash](ANDROID_BUILD_GUIDE.md). Merged manifest denies backup and unrestricted cleartext. |
+| BLOCKED | Android runtime | ADB reported zero devices and emulator -list-avds returned no profiles. No native screenshots. |
+| NOT TESTED | Device workflows | Startup, authentication, onboarding, navigation, lessons, bookmarks, playback, assessments, rewards, reports, file picker, notifications, English and Hindi, network recovery, privacy, premium and moderation. Prior widget and CLI results remain separate. |
 | NOT TESTED | iOS | Windows has no Xcode, simulator or Apple signing environment |
-| NOT TESTED | Native acceptance | FlutterFire session persistence, device background/resume, player launch, TalkBack, VoiceOver, signed binary, real file pickers, external sharing and hosted acceptance |
+| NOT TESTED | Native acceptance | FlutterFire session persistence, device background/resume, player launch, TalkBack, VoiceOver, installation, real file pickers, external sharing and hosted acceptance |
 | NOT TESTED | Additional mobile combinations | Manual grading release, paywall change and moderation during reading, leaderboard consent, actual redemption, guardian revocation and large multi-page reports on devices |
 | NOT TESTED | Full web suites this task | Preserved Phase 11 evidence of 246 unit, 20 Firebase, 278 publishing requests and 231 generated pages. Web business sources unchanged. |
 

@@ -1,5 +1,7 @@
 # Project Progress
 
+Phase 12 Android · Debug APK built and verified. Platform 36 installed. No test device or AVD.
+
 Phase 12 · Flutter student workflows, native shells, fixture tests and the Chrome to Dart synchronization harness are in the workspace. See the [matrix](PHASE_12_TEST_MATRIX.md) before relying on device behavior.
 
 ## Phase 11 · Production readiness

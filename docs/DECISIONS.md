@@ -1,5 +1,7 @@
 # Architecture Decision Log
 
+Phase 12 Android · Use Android plugin debug signing and USB loopback reverse mappings for isolated device tests. Never distribute this artifact as a release.
+
 Phase 12 · Reuse Firebase Auth and the existing bearer transport. Keep protected data in memory. Use native widgets, platform document pickers and a confirmed external player. Avoid new Firestore clients, signing identities and production connections. See [mobile design](MOBILE_ARCHITECTURE.md).
 
 ## Phase 11 · Production readiness
