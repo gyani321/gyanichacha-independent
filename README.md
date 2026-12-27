@@ -8,16 +8,16 @@ roles. The first public release is scoped to CBSE Classes 6–8 Mathematics and 
 English and Hindi. Longer-term direction includes competitive-examination programs
 (JEE/NEET/foundation) as separate learning programs — documented, not implemented.
 
-> **Status: under development — not production-ready.** Current milestone **v0.8.0**
-> (Phases 0–4B.6 complete, emulator-first). Implemented and tested locally: bilingual
-> (EN/HI) landing page, Firebase Authentication (email/password + Google, verification,
-> reset), server-side account provisioning, parent/guardian accounts with a consent state
-> machine (synthetic emulator verification only — not legal consent), academic onboarding,
-> and protected personalized dashboards for the four age themes. There is **no live
-> deployment**: no cloud rules/functions/hosting deployed, no Blaze billing, no real
-> student accounts or content, and cloud account creation is disabled in the app.
-> Public previews use synthetic data only. See `docs/PHASE_04B6_REPORT.md`,
-> `docs/SECURITY_AUDIT.md` and `docs/HANDOVER.md`.
+> **Status: under development — not production-ready.** The web package is
+> currently version **0.12.0**. The development records describe an implemented
+> bilingual web platform and a Flutter student client (Phase 12). The Phase 12
+> report records a local debug Android APK and earlier Flutter unit/widget test
+> results; native device acceptance, iOS verification, and release approval remain
+> outstanding. These are documented prior development results, not a fresh test run.
+> Use synthetic data only. Live AI providers, payments, and production distribution
+> are outside this open-source contribution scope. See
+> [Phase 12 report](docs/PHASE_12_REPORT.md), [security](docs/SECURITY.md),
+> and [mobile release checklist](docs/MOBILE_RELEASE_CHECKLIST.md).
 
 ## Stack
 
@@ -101,6 +101,13 @@ Start with `docs/HANDOVER.md` (current status), `docs/PROGRESS.md`,
 `docs/ACADEMIC_ONBOARDING.md`, `docs/DASHBOARD_ARCHITECTURE.md`,
 `docs/FIREBASE_SETUP.md` and `docs/DATABASE_SCHEMA.md`.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, issue reporting, pull requests,
+and validation expectations. Please use synthetic data and preserve the project's
+privacy and security safeguards. Report suspected vulnerabilities privately through
+[SECURITY.md](SECURITY.md).
+
 ## Security
 
 Do not commit secrets, real student data, Firebase Admin credentials, payment secrets or
@@ -111,5 +118,9 @@ never be imported into production or presented as legal parental consent. See
 
 ## License
 
-License and ownership terms are to be decided by the project owner. No open-source
-license has been granted yet; the intended first GitHub repository is **private**.
+Original project software is distributed under the [MIT License](LICENSE).
+Third-party components and assets retain their respective licenses and notices,
+including the font licenses in `apps/mobile/assets/`. The licence does not grant
+permission to use third-party trademarks or redistribute third-party content
+without applicable rights. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution
+and review guidelines.
